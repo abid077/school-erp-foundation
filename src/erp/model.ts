@@ -1,0 +1,109 @@
+export type Company = { id: string; name: string };
+export type Named = { code: string; name: string };
+export type Account = Named & { category: string; purpose: string };
+export type Student = {
+  number: string;
+  name: string;
+  branch: string;
+  grade: string;
+  session: string;
+};
+export type Kind = "Invoice" | "Receipt" | "Journal" | "Reversal";
+export type Line = { account: string; paise: number; fee?: string | null };
+export type Preview = {
+  lines: Line[];
+  amount: number;
+  branch: string;
+  student: string | null;
+};
+export type Posted = Preview & {
+  number: string;
+  kind: Kind;
+  posting_date: string;
+  memo: string;
+  posted_at: string;
+  applies_to: string | null;
+  reverses: string | null;
+  reversed_by: string | null;
+  remaining: number | null;
+};
+export type Workspace = {
+  role: "Owner" | "Accountant" | "Viewer";
+  branches: Named[];
+  series: { kind: string; prefix: string; next_no: number }[];
+  periods: { starts: string; ends: string; closed: boolean }[];
+  accounts: Account[];
+  fees: (Named & { income: string })[];
+  students: Student[];
+  documents: Posted[];
+  members: { email: string; role: string }[];
+};
+export type Body = Record<string, unknown>;
+export async function call<T>(
+  op: string,
+  c: string | null = null,
+  p: Body = {},
+) {
+  const { supabase } = await import("../integrations/supabase/client");
+  // Isolate the custom RPC contract from the generated starter types.
+  const rpc = supabase as unknown as {
+    rpc: (
+      name: "school_erp",
+      args: { op: string; c: string | null; p: Body },
+    ) => Promise<{ data: T; error: { message: string; code: string } | null }>;
+  };
+  const { data, error } = await rpc.rpc("school_erp", { op, c, p });
+  if (error)
+    throw new Error(
+      error.code === "23505"
+        ? "This number or code already exists."
+        : error.message,
+    );
+  return data;
+}
+export const message = (e: unknown) =>
+  e instanceof Error ? e.message : "Request failed. Try again.";
+export function today() {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(
+    new Date(),
+  );
+}
+export function yearStart() {
+  const date = today();
+  return (
+    Number(date.slice(0, 4)) - (date.slice(5, 7) < "04" ? 1 : 0) + "-04-01"
+  );
+}
+export function paise(value: string) {
+  if (!/^\d{1,10}(\.\d{1,2})?$/.test(value))
+    throw new Error("Enter rupees with up to two decimal places.");
+  const [whole, fraction = ""] = value.split(".");
+  const amount = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  if (amount < 1) throw new Error("Enter an amount greater than zero.");
+  return amount;
+}
+const currency = new Intl.NumberFormat("en-IN", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+export const money = (p: number) => currency.format(p / 100);
+export const dateLabel = (d: string) => d.split("-").reverse().join("/");
+export const named = (a: Named) => a.code + " · " + a.name;
+export const studentName = (s: Student) => s.number + " · " + s.name;
+export function balances(docs: Posted[], control: string) {
+  const accounts = new Map<string, { debit: number; credit: number }>();
+  const students = new Map<string, number>();
+  for (const doc of docs)
+    for (const line of doc.lines) {
+      const row = accounts.get(line.account) ?? { debit: 0, credit: 0 };
+      row.debit += Math.max(0, line.paise);
+      row.credit += Math.max(0, -line.paise);
+      accounts.set(line.account, row);
+      if (doc.student && line.account === control)
+        students.set(
+          doc.student,
+          (students.get(doc.student) ?? 0) + line.paise,
+        );
+    }
+  return { accounts, students };
+}
