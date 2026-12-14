@@ -644,3 +644,141 @@
     white-space: normal;
   }
 }
+
+/* Role Center and compact financial registers */
+.erp{--teal:#007e87;--dark:#00676e;--gutter:clamp(18px,3vw,58px);--company-width:clamp(208px,18vw,355px)}
+.erp .appbar{height:48px;min-height:48px;background:#050505;gap:10px;padding:0 16px 0 0}
+.erp .appbar .brand{font-size:15px;gap:20px;border:0}
+.erp .appbar .brand svg{background:white;color:var(--teal);height:48px!important;width:48px!important;padding:9px}
+.erp .appbar button{min-width:38px}
+.erp .appbar select{position:absolute;top:53px;left:var(--gutter);z-index:4;width:var(--company-width);max-width:none;height:40px;background:#fff;color:#202325;font-size:19px;font-weight:600;padding-left:0;text-overflow:ellipsis}
+.erp .user{display:grid;line-height:1.2;font-size:11px;margin-left:auto;margin-right:10px}
+.erp .user small{font-size:10px}
+.erp .badgeUser{display:grid;place-items:center;border:1px solid #ccc;border-radius:50%;height:30px;width:30px;font-size:12px}
+.erp nav{padding:0 var(--gutter) 0 calc(var(--gutter) + var(--company-width) + 22px);min-height:50px;border:0;border-bottom:1px solid #e8e8e8}
+.erp nav:before{content:"";border-left:1px solid #aaa;height:24px;position:absolute;left:calc(var(--gutter) + var(--company-width) + 12px)}
+.erp nav summary,.erp nav>button{font-size:15px;font-weight:400;color:#43484a;gap:2px;padding-inline:8px}
+.erp nav summary svg{color:#898f91;width:14px!important}
+.erp nav .active{color:var(--teal);background:white}
+.erp nav details[open] summary{background:#eef1f1}
+.erp .work{max-width:none;padding:0 var(--gutter) 42px}
+.erp .work>.heading{padding-top:15px}
+.erp .work>.heading h1{font-size:22px}
+.erp .bcShortcuts{display:flex;align-items:center;gap:clamp(13px,1.6vw,33px);overflow-x:auto}
+.erp .bcShortcuts button,.erp .bcActions button{color:var(--teal);padding:0;background:white;gap:4px;font-size:15px;font-weight:400;justify-content:flex-start}
+.erp .bcShortcuts button{min-height:40px}
+.erp .bcShortcuts button:hover,.erp .bcActions button:hover{text-decoration:underline;color:var(--dark)}
+.erp .bcShortcuts button:last-child{margin-left:auto}
+.erp .bcIntro{display:grid;grid-template-columns:50% 1fr;gap:20px;min-height:228px;padding:26px 0 18px}
+.erp .bcIntro small{font-size:13px;color:#50595b}
+.erp .bcIntro h1{font-size:clamp(35px,2.7vw,52px);font-family:"Segoe UI Light","Segoe UI",sans-serif;letter-spacing:-.026em;font-weight:300;color:#242627;margin-top:6px}
+.erp .bcIntro>div:first-child{display:flex;flex-direction:column;justify-content:flex-start}
+.erp .headlineDots{display:flex;gap:6px;align-items:center;margin-top:auto;padding-top:20px}
+.erp .headlineDots button{height:9px;width:9px;min-height:0;border:1px solid #858e90;border-radius:50%;padding:0}
+.erp .headlineDots button[aria-pressed=true]{background:#858e90}
+.erp .bcActions{display:grid;grid-template-columns:repeat(auto-fit,minmax(174px,1fr));gap:0 10px}
+.erp .bcActions button{min-height:30px}
+.erp .bcActions button:disabled{opacity:.55}
+.erp .activityTitle,.erp .lowerGroups h2{display:flex;align-items:center;justify-content:space-between;min-height:36px;border-bottom:1px solid #4e5d64;margin-bottom:8px}
+.erp .activityTitle h2,.erp .lowerGroups h2{font-weight:600;font-size:17px;letter-spacing:0}
+.erp .activityTitle select{max-width:190px;color:var(--teal);height:30px;border:0}
+.erp .bcGroups,.erp .bcGroups>div>div{display:flex;align-items:flex-start;flex-wrap:wrap;gap:24px 32px}
+.erp .bcGroups>div>div{gap:6px}
+.erp .bcGroups h4{font-weight:600;margin:0 0 6px;color:#222;font-size:13px}
+.erp .bcGroups{margin-bottom:clamp(34px,4vw,58px)}
+.erp .bcGroups>div{max-width:100%}
+.erp .activityTile{display:flex;align-items:stretch;flex-direction:column;justify-content:flex-start;gap:0;
+ width:clamp(100px,6.35vw,128px);height:clamp(122px,7.25vw,143px);background:#007f8b;color:white;text-align:left;
+ border-radius:0;padding:8px 9px;white-space:normal;line-height:1.19;font-size:13px;font-weight:400}
+.erp .activityTile span{height:32px;overflow:hidden}
+.erp .activityTile strong{font:300 clamp(34px,2.6vw,52px)/1.1 "Segoe UI Light","Segoe UI",sans-serif;letter-spacing:-.04em;overflow-wrap:anywhere}
+.erp .amountTile{width:clamp(145px,9.5vw,195px);container-type:inline-size}
+.erp .amountTile strong{font-size:clamp(15px,15cqw,29px);letter-spacing:-.025em}
+.erp .activityTile i{display:flex;margin-top:auto;padding-top:6px;border-top:1px solid #c4eeeb}
+.erp .activityTile i svg{width:14px!important;height:14px!important;margin-left:-3px}
+.erp .activityTile.warning{background:#c94536}
+.erp .activityTile:hover{background:#005d67;color:#fff}
+.erp .activityTile.warning:hover{background:#a83428}
+.erp .lowerGroups{column-gap:38px}
+.erp:has(.ledgerWork){background:#f5f6f7}
+.erp:has(.ledgerWork) nav{background:white}
+.erp .ledgerWork{padding-bottom:0}
+.erp .register{display:flex;flex-direction:column;height:calc(100dvh - 99px);min-height:450px}
+.erp .register.wide{position:fixed;inset:0;background:#f5f6f7;z-index:12;height:100dvh;padding:0 18px}
+.erp .ribbon,.erp .views>div{display:flex;align-items:center;gap:5px}
+.erp .ribbon{min-height:40px;border-bottom:1px solid #bbb;overflow-x:auto;flex:none}
+.erp .ribbon strong{font-size:13px;font-weight:600;color:#222;white-space:nowrap}
+.erp .ribbon button{font-size:13px;padding:4px 7px;min-height:30px;font-weight:400}
+.erp .ribbon button:first-of-type{color:var(--teal);border-right:1px solid #bfc7c8;margin-right:8px;padding-right:15px}
+.erp .ribbon input{width:180px;flex:none;height:29px}
+.erp .ribbon svg,.erp .views svg{color:var(--teal)}
+.erp .ribbon button[aria-pressed=true]{background:#dceff0}
+.erp .push{margin-left:auto}
+.erp .ledgerBody{display:flex;min-height:0;flex:1;gap:clamp(14px,2.1vw,42px);padding:22px 0 10px}
+.erp .views{flex:0 0 clamp(205px,13vw,250px);overflow:auto;max-height:100%;padding-right:4px}
+.erp .views>div{margin-bottom:6px}
+.erp .views b{margin-right:auto;font-weight:600;color:#4d5962}
+.erp .views button,.erp .views summary{color:#00747d;font-weight:400;justify-content:flex-start;padding:0;min-height:31px;font-size:14px;text-align:left}
+.erp .views>div button{padding:0 5px}
+.erp .views>div button:first-child{margin-right:auto}
+.erp .views .picked{font-weight:600;text-decoration:underline}
+.erp .views details{border-top:1px solid #babfc0;padding:2px 0}
+.erp .views details:first-of-type{margin-top:10px}
+.erp .views details:last-of-type{border-bottom:1px solid #babfc0}
+.erp .views label{margin-bottom:9px;font-size:12px;gap:2px}
+.erp .views select,.erp .views input{height:29px;padding:2px 6px;font-size:13px}
+.erp .ledgerMain{flex:1;min-width:0;display:flex;flex-direction:column}
+.erp .ledgerScroll{overflow:auto;min-height:0;flex:1;scrollbar-color:#939899 transparent}
+.erp .ledgerScroll table{font-size:13px;color:#252b2f;text-align:left}
+.erp .ledgerScroll td,.erp .ledgerScroll th{padding:0 8px;border-bottom:1px solid #d1d7d8;height:34px;max-width:370px;overflow:hidden;text-overflow:ellipsis}
+.erp .ledgerScroll td{min-width:110px}
+.erp .ledgerScroll th{background:#f5f6f7;padding:0;height:53px;vertical-align:bottom;color:#454e54;font-size:12px;font-weight:400}
+.erp .ledgerScroll th button{display:flex;white-space:normal;justify-content:flex-start;text-align:left;line-height:1.25;font-size:12px;max-width:145px;min-width:102px;padding:6px 8px}
+.erp .ledgerScroll td button{display:block;color:var(--teal);min-height:30px;padding:0;max-width:330px;font-size:13px;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.erp .ledgerScroll td button:hover{text-decoration:underline;background:none}
+.erp .ledgerScroll tbody tr:hover{background:white}
+.erp .ledgerScroll tr[aria-selected=true]{background:#afe7ed}
+.erp .ledgerScroll td:nth-child(4) button{color:#253135;text-decoration:underline dotted;text-underline-offset:3px}
+.erp .sums{font-size:12px;padding:6px 0;color:#40565c;border-top:1px solid #cfd6d6}
+.erp .facts{border-left:1px solid #ccc;padding-left:12px;font-size:12px}
+@media(max-width:1250px){
+ .erp nav summary,.erp nav>button{font-size:13px;padding-inline:5px}
+ .erp .bcGroups{column-gap:18px}
+ .erp .bcActions button{font-size:14px}
+ .erp .bcIntro{grid-template-columns:43% 1fr}
+}
+@media(max-width:1050px){
+ .erp nav{padding:42px var(--gutter) 4px}
+ .erp nav:before{display:none}
+ .erp .register{height:calc(100dvh - 143px)}
+ .erp .ledgerBody{gap:14px}
+ .erp .appbar select{width:80vw}
+ .erp .bcGroups>div>div{gap:5px}
+}
+@media(max-width:760px){
+ .erp .bcIntro{grid-template-columns:1fr;min-height:auto;padding-top:10px;gap:18px}
+ .erp .bcIntro h1{font-size:32px}
+ .erp .bcActions{grid-template-columns:1fr 1fr}
+ .erp .bcActions button{font-size:12px;white-space:normal;text-align:left}
+ .erp .activityTile{width:calc((100vw - var(--gutter)*2 - 15px)/4);height:114px;font-size:12px;padding:6px}
+ .erp .amountTile{width:calc((100vw - var(--gutter)*2 - 6px)/2)}
+ .erp .activityTile span{height:42px}
+ .erp .activityTile strong{font-size:26px}
+ .erp .amountTile strong{font-size:17px}
+ .erp .ledgerBody{flex-direction:column;padding-top:6px}
+ .erp .ledgerMain{min-height:260px}
+ .erp .views{flex:0 0 auto;max-height:150px}
+ .erp .views>button{display:inline-flex;margin-right:13px}
+ .erp .appbar .brand{gap:5px;font-size:14px}
+ .erp .user{display:none}
+ .erp .appbar .brand{margin-right:auto}
+ .erp .badgeUser{display:none}
+ .erp .appbar{padding-right:5px;gap:3px}
+ .erp nav{flex-wrap:wrap}
+ .erp .bcGroups{margin-bottom:26px}
+}
+@media print{
+ .erp .register{height:auto}
+ .erp .ledgerScroll{overflow:visible}
+ .erp .views,.erp .ribbon{display:none}
+}
