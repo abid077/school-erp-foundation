@@ -9,8 +9,8 @@ type Column = {title:string; get:(r:Row)=>string|number; cash?:boolean; date?:bo
 type Filters={view:string;query:string;from:string;through:string;account:string;source:string;branch:string};
 const empty:Filters={view:"All",query:"",from:"",through:"",account:"",source:"",branch:""};
 
-export function Ledger({page,data,scope,initial,open,party,account,actions}:{
- page:string;data:Workspace;scope:string;initial:Partial<Filters>;open:(d:Posted)=>void;
+export function Ledger({page,data,scope,initial,onBranch,open,party,account,actions}:{
+ page:string;data:Workspace;scope:string;initial:Partial<Filters>;onBranch:(branch:string)=>void;open:(d:Posted)=>void;
  party:(d:Posted)=>void;account:(a:Account)=>void;actions:ReactNode;
 }){
  const gl=page===glPage,vendor=page===apPage;
@@ -22,7 +22,8 @@ export function Ledger({page,data,scope,initial,open,party,account,actions}:{
   try{localStorage.setItem(key,JSON.stringify(views))}catch{window.alert("Browser storage is unavailable. This view will last until you leave the page.")}
   setSaved(views);
  }
- const [f,set]=useState<Filters>({...empty,...initial});
+ const [f,update]=useState<Filters>({...empty,...initial});
+ function set(next:Filters){update(next);if(next.branch!==f.branch)onBranch(next.branch)}
  const [chosen,select]=useState("");
  const [sort,order]=useState({index:0,dir:-1});
  const [side,toggle]=useState(true),[detail,inspect]=useState(false),[full,expand]=useState(false);
@@ -151,7 +152,7 @@ export function Ledger({page,data,scope,initial,open,party,account,actions}:{
   <tbody>{shown.map(r=><tr key={r.id} aria-selected={r.id===selected?.id} onClick={()=>select(r.id)} onDoubleClick={()=>open(r.d)}>
    {cols.map(c=>{
     const v=c.get(r);
-    const label=c.cash?money(Number(v)):c.date?dateText(String(v)):String(v);
+    const label=c.cash?money(Number(v)||0):c.date?dateText(String(v)):String(v);
     return <td key={c.title} title={label} className={c.cash?"num":""}>
       {c.click&&label?<button onClick={()=>c.click?.(r)}>{label}</button>:label}
     </td>;

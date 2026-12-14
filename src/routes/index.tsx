@@ -295,7 +295,7 @@ function Companies({ user }: { user: User }) {
             <span>Company</span>
           </button>
         )}
-        <span className="user"><small>Environment</small>{window.location.hostname.endsWith("localhost") || window.location.hostname==="127.0.0.1" ? "Development" : "School ERP"}</span>
+        <span className="user"><small>Environment</small>{window.location.hostname==="school-erp-foundation.vercel.app" || window.location.hostname==="school-erp-foundation-abidnasim2016-7349.vercel.app" ? "Production" : "Preview"}</span>
         {active && <button title="Tell Me (Alt+Q)" onClick={()=>window.dispatchEvent(new Event("erp:search"))}><Search/></button>}
         <span className="badgeUser" title={user.email}>{user.email?.slice(0,2).toUpperCase()}</span>
         <button

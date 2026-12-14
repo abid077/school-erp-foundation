@@ -47,7 +47,7 @@ export function Posting({
   const purchase = kind === "Purchase";
   const paying = kind === "Payment";
   const [vendor,setVendor] = useState(draft.vendor ?? "");
-  const invoices = data.documents.filter(d => d.kind === (paying ? "Purchase" : "Invoice") && (d.remaining ?? 0)>0);
+  const invoices = data.documents.filter(d => (!draft.branch || d.branch===draft.branch || d.number===draft.reference) && d.kind === (paying ? "Purchase" : "Invoice") && (d.remaining ?? 0)>0);
   const supplier = data.vendors?.find(v=>v.number===vendor);
   const [reference, setReference] = useState(draft.reference ?? "");
   const invoice = invoices.find((d) => d.number === reference);
@@ -141,7 +141,7 @@ export function Posting({
                   <option value="" disabled>
                     Select student…
                   </option>
-                  {data.students.map((s) => (
+                  {data.students.filter(s=>!draft.branch||s.branch===draft.branch||s.number===draft.student).map((s) => (
                     <option key={s.number} value={s.number}>
                       {studentName(s)}
                     </option>

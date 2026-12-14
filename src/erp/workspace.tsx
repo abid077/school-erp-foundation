@@ -253,8 +253,9 @@ function Books({userName,userId,
 }) {
   const [head,setHead]=useState(0);
   const [scope,setScope]=useState<{view?:string;source?:string;account?:string}>({});
-  function drill(page:string,filters:typeof scope){setScope(filters);go(page)}
-  useEffect(()=>{if(!registers.includes(page))setScope({})},[page]);
+  const [target,setTarget]=useState("");
+  function drill(page:string,filters:typeof scope){setScope(filters);setTarget(page);go(page)}
+  useEffect(()=>{if(page!==target){setScope({});setTarget("")}},[page,target]);
   const [query, setQuery] = useState("");
   const [branch, filterBranch] = useState("");
   const [asOf, setAsOf] = useState("");
@@ -430,8 +431,8 @@ function Books({userName,userId,
   );
   const invoice = (
     <button
-      disabled={!data.students.length}
-      title={data.students.length ? "Bill a student" : "Add a student first"}
+      disabled={!pupils.length}
+      title={pupils.length ? "Bill a student" : "Add a student first"}
       onClick={() => draft({ kind: "Invoice" })}
     >
       <FileText />
@@ -593,7 +594,7 @@ function Books({userName,userId,
         <div className="activityTitle"><h2>Recent Documents</h2><button className="link" onClick={()=>go(posted)}>View all <ArrowRight/></button></div>
         {documentGrid(docs.slice(0,8),true)}
       </>}
-      {registers.includes(page)&&<Ledger key={page+JSON.stringify(scope)} page={page} data={data} scope={company.id+":"+userId} initial={{...scope,branch}}
+      {registers.includes(page)&&<Ledger key={page+JSON.stringify(scope)} page={page} data={data} scope={company.id+":"+userId} initial={{...(page===target?scope:{}),branch}} onBranch={filterBranch}
         open={d=>view([d.number])} account={accountCard}
         party={d=>{if(d.vendor)vendorCard(vendorById.get(d.vendor)!);else if(d.student)studentCard(studentById.get(d.student)!)}}
         actions={canPost&&(page===gl?journal:page===ledger?<>{invoice}{receipt}</>:<>{purchase}{payment}</>)}/>}
@@ -922,25 +923,25 @@ function Books({userName,userId,
             {dateLabel(selected.posting_date)} · {selected.branch} ·{" "}
             {selected.memo}
           </p>
-          {selected.vendor&&<p>{selected.vendor} · {nameOf(selected)} {selected.external_no&&" · Vendor Invoice No. "+selected.external_no}</p>}
+          {selected.vendor&&<p><button className="link" onClick={()=>vendorCard(vendorById.get(selected.vendor!)!)}>{selected.vendor} · {nameOf(selected)}</button> {selected.external_no&&" · Vendor Invoice No. "+selected.external_no}</p>}
           {selected.control&&<p>{selected.posting_group} → {selected.control}{selected.due_date&&" · Due "+dateLabel(selected.due_date)}</p>}
           {selected.applies_to&&<button className="link" onClick={()=>view([selected.applies_to!])}>Applied to {selected.applies_to}</button>}
           {selected.student && (
             <p>
-              {selected.student} · {nameOf(selected)}{" "}
+              <button className="link" onClick={()=>studentCard(studentById.get(selected.student!)!)}>{selected.student} · {nameOf(selected)}</button>
 
             </p>
           )}
-          {selected.reverses && <p>Reverses {selected.reverses}</p>}
+          {selected.reverses && <button className="link" onClick={()=>view([selected.reverses!])}>Reverses {selected.reverses}</button>}
           {selected.reversed_by && (
-            <p role="alert">Reversed by {selected.reversed_by}</p>
+            <p role="alert">Reversed by <button className="link" onClick={()=>view([selected.reversed_by!])}>{selected.reversed_by}</button></p>
           )}
           <h3>
             Amount ₹{money(selected.amount)}
             {selected.remaining !== null &&
               " · Remaining ₹" + money(selected.remaining)}
           </h3>
-          {selected.kind === "Receipt" ? (
+          {selected.kind === "Receipt" && (
             <p>
               Received in{" "}
               {
@@ -948,9 +949,11 @@ function Books({userName,userId,
                   ?.name
               }
             </p>
-          ) : (
-            <Lines lines={selected.lines} accounts={data.accounts} />
           )}
+          <details className="glBreakdown" open={selected.kind!=="Receipt"}>
+            <summary>General Ledger Entries</summary>
+            <Lines lines={selected.lines} accounts={data.accounts} />
+          </details>
           {["Purchase","Invoice"].includes(selected.kind)&&<><h3>Applied Entries</h3>
             {data.documents.filter(d=>d.applies_to===selected.number).map(d=><button key={d.number} className="link" onClick={()=>view([d.number])}>
               {d.number} · {dateLabel(d.posting_date)} · ₹{money(d.amount)} {d.reversed_by?" · Reversed":""}</button>)}
