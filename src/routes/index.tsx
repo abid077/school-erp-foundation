@@ -12,6 +12,7 @@ import { call, message, yearStart, type Company } from "../erp/model";
 import { FormCard } from "../erp/controls";
 import { RoleCenter } from "../erp/workspace";
 import erpCss from "../erp/erp.css?url";
+import { registerEmail, resendConfirmation } from "../erp/confirmation";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -67,6 +68,13 @@ function Login({ loading }: { loading: boolean }) {
     [busy, setBusy] = useState(false);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  const [showResend, setShowResend] = useState(false);
+  const [cooldown, setCooldown] = useState(false);
+  useEffect(() => {
+    if (!cooldown) return;
+    const timer = window.setTimeout(() => setCooldown(false), 60000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
   return (
     <main className="welcome">
       <section className="identity">
@@ -124,14 +132,20 @@ function Login({ loading }: { loading: boolean }) {
               const { supabase } =
                 await import("../integrations/supabase/client");
               const result = register
-                ? await supabase.auth.signUp(credentials)
+                ? await registerEmail(supabase.auth, credentials)
                 : await supabase.auth.signInWithPassword(credentials);
-              if (result.error) throw result.error;
+              if (result.error) {
+                if (result.error.code === "email_not_confirmed")
+                  setShowResend(true);
+                throw result.error;
+              }
               if (register && !result.data.session) {
                 setNotice(
                   "Check your email to confirm your account, then sign in here.",
                 );
                 setRegister(false);
+                setShowResend(true);
+                setCooldown(true);
               }
             } catch (err) {
               setError(message(err));
@@ -183,12 +197,51 @@ function Login({ loading }: { loading: boolean }) {
             type="button"
             onClick={() => {
               setRegister(!register);
+              setShowResend(false);
               setError("");
               setNotice("");
             }}
+            disabled={busy}
           >
             {register ? "Already registered? Sign in" : "Create an account"}
           </button>
+          {showResend && !register && (
+            <button
+              className="link"
+              type="button"
+              disabled={busy || loading || cooldown}
+              onClick={async (e) => {
+                const input = e.currentTarget.form?.elements.namedItem("email");
+                if (
+                  !(input instanceof HTMLInputElement) ||
+                  !input.reportValidity()
+                )
+                  return;
+                const email = input.value.trim();
+                setBusy(true);
+                setNotice("");
+                setError("");
+                try {
+                  const { supabase } =
+                    await import("../integrations/supabase/client");
+                  const result = await resendConfirmation(supabase.auth, email);
+                  if (result.error) throw result.error;
+                  setNotice(
+                    "If your email still needs confirmation, use the newest link in your inbox.",
+                  );
+                  setCooldown(true);
+                } catch (err) {
+                  setError(message(err));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {cooldown
+                ? "Resend available after one minute"
+                : "Resend confirmation email"}
+            </button>
+          )}
         </form>
       </section>
     </main>
