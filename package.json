@@ -88,7 +88,7 @@
   },
   "private": true,
   "scripts": {
-    "build": "vite build",
+    "build": "tsc --noEmit && vitest run && vite build",
     "build:dev": "vite build --mode development",
     "dev": "vite dev",
     "format": "prettier --write .",

@@ -14,8 +14,10 @@ import {
   type Body,
   type Preview,
 } from "./model";
-export type Draft = { kind: Kind; reference?: string; student?: string };
+export type Draft = { kind: Kind; reference?: string; vendor?: string; branch?: string; student?: string };
 export const labels = {
+  Purchase: "Purchase Invoice",
+  Payment: "Payment Journal",
   Invoice: "Fee Invoice",
   Receipt: "Cash Receipt Journal",
   Journal: "General Journal",
@@ -42,7 +44,11 @@ export function Posting({
     body: Body;
     result: Preview;
   } | null>(null);
-  const invoices = data.documents.filter((d) => (d.remaining ?? 0) > 0);
+  const purchase = kind === "Purchase";
+  const paying = kind === "Payment";
+  const [vendor,setVendor] = useState(draft.vendor ?? "");
+  const invoices = data.documents.filter(d => d.kind === (paying ? "Purchase" : "Invoice") && (d.remaining ?? 0)>0);
+  const supplier = data.vendors?.find(v=>v.number===vendor);
   const [reference, setReference] = useState(draft.reference ?? "");
   const invoice = invoices.find((d) => d.number === reference);
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -68,7 +74,9 @@ export function Posting({
         memo: get("memo"),
         request: crypto.randomUUID(),
       };
-      if (kind === "Invoice" || kind === "Journal") {
+      if (purchase || kind === "Invoice" || kind === "Journal") {
+        if (get("due")) body["due"]=get("due");
+        if (purchase) {body["vendor"]=vendor;body["external"]=get("external");}
         if (kind === "Invoice") body["student"] = get("student");
         else body["branch"] = get("branch");
         body["lines"] = ids.map((id) => ({
@@ -79,12 +87,13 @@ export function Posting({
         }));
       } else {
         body["reference"] = reference;
-        if (kind === "Receipt") {
+        if (kind === "Receipt" || paying) {
           body["amount"] = paise(get("amount"));
           body["account"] = get("account");
         }
       }
       const result = await call<Preview>("preview", company, body);
+      if(result.control) body["expectedControl"]=result.control;
       setPreview({ body, result });
     } catch (err) {
       setError(message(err));
@@ -140,10 +149,18 @@ export function Posting({
                 </select>
               </label>
             )}
-            {kind === "Journal" && (
+            {purchase && <>
+              <label>Buy-from Vendor<select value={vendor} onChange={e=>setVendor(e.target.value)} required>
+                <option disabled value="">Select a vendor…</option>
+                {data.vendors.map(v=><option key={v.number} value={v.number}>{v.number} · {v.name}</option>)}
+              </select></label>
+              <label>Vendor Invoice No.<input name="external" maxLength={50} required /></label>
+            </>}
+            {(purchase || isInvoice) && <label>Due Date<input name="due" type="date"/><small>Default · {purchase?(supplier?.terms ?? 30)+" days from posting":"Posting date"}</small></label>}
+            {(purchase || kind === "Journal") && (
               <label>
                 Branch
-                <select name="branch" required>
+                <select name="branch" defaultValue={draft.branch || "MAIN"} required>
                   {data.branches.map((b) => (
                     <option key={b.code} value={b.code}>
                       {named(b)}
@@ -152,7 +169,7 @@ export function Posting({
                 </select>
               </label>
             )}
-            {kind === "Receipt" && (
+            {(paying || kind === "Receipt") && (
               <>
                 <label>
                   Open invoice
@@ -168,7 +185,7 @@ export function Posting({
                       <option key={d.number} value={d.number}>
                         {d.number} ·{" "}
                         {
-                          data.students.find((s) => s.number === d.student)
+                          paying ? data.vendors.find(v=>v.number===d.vendor)?.name : data.students.find((s) => s.number === d.student)
                             ?.name
                         }{" "}
                         · ₹{money(d.remaining!)}
@@ -177,7 +194,7 @@ export function Posting({
                   </select>
                 </label>
                 <label>
-                  Receive into
+                  {paying ? "Pay from" : "Receive into"}
                   <select name="account" required>
                     {data.accounts
                       .filter((a) => ["Bank", "Cash"].includes(a.purpose))
@@ -189,7 +206,7 @@ export function Posting({
                   </select>
                 </label>
                 <label>
-                  Received (₹)
+                  {paying ? "Payment (₹)" : "Received (₹)"}
                   <input
                     key={reference}
                     name="amount"
@@ -204,7 +221,7 @@ export function Posting({
               </>
             )}
           </div>
-          {(isInvoice || kind === "Journal") && (
+          {(purchase || isInvoice || kind === "Journal") && (
             <>
               <h3>Lines</h3>
               {ids.map((id, i) => (
@@ -220,14 +237,14 @@ export function Posting({
                     </option>
                     {(isInvoice
                       ? data.fees
-                      : data.accounts.filter((a) => a.purpose !== "Receivable")
+                      : data.accounts.filter((a) => purchase ? a.purpose==="General" && ["Asset","Expense"].includes(a.category) : !["Receivable","Payable"].includes(a.purpose))
                     ).map((a) => (
                       <option key={a.code} value={a.code}>
                         {named(a)}
                       </option>
                     ))}
                   </select>
-                  {!isInvoice && (
+                  {kind==="Journal" && (
                     <select
                       name={"side" + id}
                       aria-label={"Side " + (i + 1)}
@@ -246,7 +263,7 @@ export function Posting({
                   />
                   <button
                     type="button"
-                    disabled={ids.length <= (isInvoice ? 1 : 2)}
+                    disabled={ids.length <= (kind==="Journal" ? 2 : 1)}
                     aria-label="Remove line"
                     onClick={() => setIds(ids.filter((v) => v !== id))}
                   >
@@ -256,7 +273,7 @@ export function Posting({
               ))}
               <button
                 type="button"
-                disabled={ids.length >= (isInvoice ? 99 : 100)}
+                disabled={ids.length >= (kind==="Journal" ? 100 : 99)}
                 onClick={() => setIds([...ids, Math.max(...ids) + 1])}
               >
                 <Plus />
@@ -268,6 +285,7 @@ export function Posting({
         {preview && (
           <>
             <h3>Posting preview · {preview.result.branch}</h3>
+            {preview.result.control && <p>{preview.result.student ? "Student" : "Vendor"} {preview.result.student || preview.result.vendor} · {preview.result.posting_group} → G/L {preview.result.control} {preview.result.due_date && " · Due "+preview.result.due_date}</p>}
             <Lines lines={preview.result.lines} accounts={data.accounts} />
             <p>
               Balanced · ₹{money(preview.result.amount)} on each side. Posted

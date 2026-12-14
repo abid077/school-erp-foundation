@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   Building2,
-  GraduationCap,
+  GraduationCap, Grid3X3, Search,
   LogOut,
   Plus,
   ArrowRight,
@@ -274,10 +274,8 @@ function Companies({ user }: { user: User }) {
   return (
     <>
       <header className="appbar">
-        <span className="brand">
-          <GraduationCap />
-          School ERP
-        </span>
+        {active && <button aria-label="Explore pages" onClick={()=>window.dispatchEvent(new Event("erp:search"))}><Grid3X3/></button>}
+        <span className="brand"><GraduationCap />School ERP</span>
         {active && (
           <select
             aria-label="Company"
@@ -297,7 +295,9 @@ function Companies({ user }: { user: User }) {
             <span>Company</span>
           </button>
         )}
-        <span className="user">{user.email}</span>
+        <span className="user"><small>Environment</small>{window.location.hostname.endsWith("localhost") || window.location.hostname==="127.0.0.1" ? "Development" : "School ERP"}</span>
+        {active && <button title="Tell Me (Alt+Q)" onClick={()=>window.dispatchEvent(new Event("erp:search"))}><Search/></button>}
+        <span className="badgeUser" title={user.email}>{user.email?.slice(0,2).toUpperCase()}</span>
         <button
           title="Sign out"
           aria-label="Sign out"
@@ -325,7 +325,7 @@ function Companies({ user }: { user: User }) {
         </p>
       )}
       {active ? (
-        <RoleCenter company={active} key={active.id} />
+        <RoleCenter company={active} key={active.id} userId={user.id} userName={String(user.user_metadata?.["full_name"] || user.email?.split("@")[0] || "").replace(/[0-9]+$/,"").replace(/[._-]/g," ").replace(/\b\w/g,c=>c.toUpperCase())}/>
       ) : companies ? (
         <section className="first">
           <Building2 />

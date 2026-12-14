@@ -5,12 +5,19 @@ export type Student = {
   number: string;
   name: string;
   branch: string;
+  posting_group?: string;
   grade: string;
   session: string;
 };
-export type Kind = "Invoice" | "Receipt" | "Journal" | "Reversal";
+export type Vendor = { number: string; name: string; posting_group: string; terms: number };
+export type Group = Named & { party: "Student" | "Vendor"; account: string };
+export type Kind = "Purchase" | "Payment" | "Invoice" | "Receipt" | "Journal" | "Reversal";
 export type Line = { account: string; paise: number; fee?: string | null };
 export type Preview = {
+  vendor?: string | null;
+  control?: string | null;
+  posting_group?: string | null;
+  due_date?: string | null;
   lines: Line[];
   amount: number;
   branch: string;
@@ -19,6 +26,8 @@ export type Preview = {
 export type Posted = Preview & {
   number: string;
   kind: Kind;
+  movement?: number | null;
+  external_no?: string | null;
   posting_date: string;
   memo: string;
   posted_at: string;
@@ -34,6 +43,8 @@ export type Workspace = {
   periods: { starts: string; ends: string; closed: boolean }[];
   accounts: Account[];
   fees: (Named & { income: string })[];
+  groups: Group[];
+  vendors: Vendor[];
   students: Student[];
   documents: Posted[];
   members: { email: string; role: string }[];
@@ -93,17 +104,20 @@ export const studentName = (s: Student) => s.number + " · " + s.name;
 export function balances(docs: Posted[], control: string) {
   const accounts = new Map<string, { debit: number; credit: number }>();
   const students = new Map<string, number>();
+  const vendors = new Map<string, number>();
   for (const doc of docs)
     for (const line of doc.lines) {
       const row = accounts.get(line.account) ?? { debit: 0, credit: 0 };
       row.debit += Math.max(0, line.paise);
       row.credit += Math.max(0, -line.paise);
       accounts.set(line.account, row);
-      if (doc.student && line.account === control)
+      if (doc.student && line.account === (doc.control ?? control))
         students.set(
           doc.student,
           (students.get(doc.student) ?? 0) + line.paise,
         );
+      if (doc.vendor && line.account === doc.control)
+        vendors.set(doc.vendor, (vendors.get(doc.vendor) ?? 0) - line.paise);
     }
-  return { accounts, students };
+  return { accounts, students, vendors };
 }

@@ -139,7 +139,7 @@ export function FormCard({
   );
 }
 export type Cell = string | number;
-function exportRows(title: string, rows: Cell[][]) {
+export function exportRows(title: string, rows: Cell[][]) {
   const csv = rows
     .map((row) =>
       row

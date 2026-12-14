@@ -24,7 +24,7 @@ it("previews an invoice and posts the same request only on explicit confirmation
   const root = createRoot(host);
   const done = vi.fn();
   const data: Workspace = {
-    role: "Owner",
+    role: "Owner", groups: [], vendors: [],
     periods: [],
     members: [],
     documents: [],

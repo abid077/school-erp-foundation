@@ -76,6 +76,67 @@ begin
   raise exception 'Viewer can post';
  exception when raise_exception then if sqlerrm<>'Read-only access' then raise; end if; end;
 end $test$;
+do $trade$
+declare
+ c uuid; vendor_id text; bill jsonb; payment jsonb; reversal jsonb; books jsonb; inv jsonb; receipt jsonb; j jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
+ c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
+ vendor_id:=public.school_erp('vendor',c,'{"name":"Supply Co","terms":15}')->>'number';
+ bill:=jsonb_build_object('kind','Purchase','vendor',vendor_id,'external','B-123','memo','Electricity','branch','WEST',
+ 'date','2026-05-01','request',gen_random_uuid(),'lines','[{"account":"510300","amount":100000},{"account":"510200","amount":20000}]'::jsonb);
+ assert public.school_erp('preview',c,bill)#>>'{lines,2,account}'='210100';
+ assert public.school_erp('post',c,bill)->>'number'='PI-000001';
+ assert public.school_erp('post',c,bill)->>'number'='PI-000001';
+ begin
+  perform public.school_erp('post',c,bill||jsonb_build_object('request',gen_random_uuid()));
+  raise exception 'Duplicate accepted';
+ exception when raise_exception then if sqlerrm not like 'This vendor invoice%' then raise; end if; end;
+ perform public.school_erp('account',c,'{"code":"210900","name":"Contractors","purpose":"General","category":"Liability"}');
+ perform public.school_erp('group',c,'{"code":"CONTRACT","party":"Vendor","account":"210900","name":"Contractors"}');
+ perform public.school_erp('assign',c,jsonb_build_object('party','Vendor','group','CONTRACT','number',vendor_id));
+ assert public.school_erp('preview',c,bill||jsonb_build_object('external','B-124','request',gen_random_uuid()))->>'control'='210900';
+ payment:=jsonb_build_object('kind','Payment','account','110200','amount',70000,'reference','PI-000001','memo','Partial payment',
+ 'date','2026-05-04','request',gen_random_uuid());
+ assert public.school_erp('post',c,payment)->>'control'='210100';
+ books:=public.school_erp('workspace',c);
+ assert books#>>'{documents,0,movement}'='70000';
+ assert books#>>'{documents,1,movement}'='-120000';
+ assert books#>>'{documents,1,due_date}'='2026-05-16';
+ assert books#>>'{documents,1,remaining}'='50000';
+ begin
+  perform public.school_erp('post',c,payment||jsonb_build_object('request',gen_random_uuid()));
+  raise exception 'Vendor overpayment accepted';
+ exception when raise_exception then if sqlerrm not like 'Invoice unavailable%' then raise; end if; end;
+ begin
+  perform public.school_erp('post',c,payment||jsonb_build_object('kind','Receipt','amount',100,'request',gen_random_uuid()));
+  raise exception 'Receipt applied to purchase';
+ exception when raise_exception then if sqlerrm not like 'Invoice unavailable%' then raise; end if; end;
+ j:=jsonb_build_object('kind','Journal','request',gen_random_uuid(),'date','2026-04-03','memo','Expense','branch','MAIN',
+ 'lines','[{"account":"210100","side":"Debit","amount":1000},{"account":"110100","side":"Credit","amount":1000}]'::jsonb);
+ begin
+  perform public.school_erp('post',c,j);
+  raise exception 'Direct AP journal accepted';
+ exception when raise_exception then if sqlerrm not like 'Select a direct%' then raise; end if; end;
+ reversal:=jsonb_build_object('kind','Reversal','date','2026-05-06','memo','Correction','reference','PI-000001','request',gen_random_uuid());
+ begin
+  perform public.school_erp('post',c,reversal);
+  raise exception 'Applied purchase reversed';
+ exception when raise_exception then if sqlerrm not like 'Reverse applied%' then raise; end if; end;
+ perform public.school_erp('post',c,reversal||'{"reference":"PAY-000001"}'::jsonb);
+ assert public.school_erp('workspace',c)#>>'{documents,2,remaining}'='120000';
+ perform public.school_erp('post',c,reversal||jsonb_build_object('request',gen_random_uuid()));
+ assert public.school_erp('workspace',c)#>>'{documents,3,remaining}' is null;
+ perform public.school_erp('account',c,'{"code":"110900","name":"Boarders","purpose":"General","category":"Asset"}');
+ perform public.school_erp('group',c,'{"code":"BOARD","party":"Student","account":"110900","name":"Boarders"}');
+ perform public.school_erp('assign',c,'{"party":"Student","number":"PUP-000001","group":"BOARD"}');
+ inv:=jsonb_build_object('kind','Invoice','student','PUP-000001','date','2026-05-07','memo','May','request',gen_random_uuid(),
+ 'lines','[{"fee":"TUITION","amount":50000}]'::jsonb);
+ assert public.school_erp('post',c,inv)->>'control'='110900';
+ receipt:=payment||jsonb_build_object('kind','Receipt','reference','INV-000002','request',gen_random_uuid(),'amount',50000,'date','2026-05-08');
+ assert public.school_erp('post',c,receipt)->>'control'='110900';
+ assert public.school_erp('workspace',c)#>>'{documents,1,remaining}'='0';
+end $trade$;
 reset role;
 do $checks$
 begin

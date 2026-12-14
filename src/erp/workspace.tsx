@@ -38,34 +38,45 @@ import {
 } from "./model";
 import { Posting, labels, type Draft } from "./posting";
 import { Setup } from "./setup";
+import { Ledger } from "./ledger";
+import { ageInvoices, reconcile, isControl, glPage, arPage, apPage, tradeGroups, reconciliation, agingPage, overdue } from "./trade";
+import type { Vendor } from "./model";
+import { ChevronRight, Expand, LayoutList } from "lucide-react";
 
 const home = "Role Center",
   students = "Students",
   accounts = "Chart of Accounts",
   posted = "Posted Documents",
   trial = "Trial Balance",
-  gl = "G/L Entries",
+  gl = glPage,
   outstanding = "Open Invoices",
-  ledger = "Student Ledger Entries";
+  ledger = arPage, vendors = "Vendors", bills="Open Purchase Invoices", payments="Payments Today";
+const registers:string[]=[gl,ledger,apPage];
 const groups = [
   {
     name: "Students & Fees",
     pages: [students, outstanding, ledger, "Fee Posting Setup"],
   },
-  { name: "Finance", pages: [accounts, gl, posted, trial] },
+  { name: "Purchasing", pages: [vendors, bills, apPage] },
+  { name: "Finance", pages: [accounts, gl, trial,reconciliation,agingPage] },
+  { name: "Posted Documents", pages:[posted,"Posted Fee Invoices","Posted Purchase Invoices","Posted Receipts","Posted Payments"] },
+  { name: "Reports",pages:[trial,agingPage,reconciliation,"Received Today",payments] },
   {
     name: "Setup",
-    pages: ["Branches", "Accounting Periods", "Number Series", "User Setup"],
+    pages: [tradeGroups,"Branches", "Accounting Periods", "Number Series", "User Setup"],
   },
 ];
 type Panel =
+  | { type:"vendor"; vendor:Vendor }
+  | { type:"assign"; party:"Student"|"Vendor"; number:string; group:string }
+  | { type:"newVendor"|"studentGroup"|"vendorGroup" }
   | { type: "draft"; draft: Draft }
   | { type: "student"; student: Student }
   | { type: "account"; account: Account }
   | { type: "document"; number: string }
   | { type: "newStudent" | "newAccount" | "search" };
 
-export function RoleCenter({ company }: { company: Company }) {
+export function RoleCenter({company,userName,userId}:{company:Company;userName:string;userId:string}) {
   const [data, setData] = useState<Workspace>();
   const [revision, refresh] = useState(0);
   const [error, setError] = useState(""),
@@ -106,8 +117,10 @@ export function RoleCenter({ company }: { company: Company }) {
         show({ type: "search" });
       }
     }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    const search=()=>show({type:"search"});
+    window.addEventListener("erp:search",search);
+    window.addEventListener("keydown",key);
+    return ()=>{window.removeEventListener("keydown",key);window.removeEventListener("erp:search",search)};
   }, []);
   const done = (note: string) => {
     show(null);
@@ -191,32 +204,32 @@ export function RoleCenter({ company }: { company: Company }) {
           <RefreshCw />
         </button>
       </nav>
-      <main className="work">
+      <main className={"work"+(registers.includes(page)?" ledgerWork":"")}>
         {notice && (
           <div role="status">
             {notice}
             <button onClick={() => setNotice("")}>Dismiss</button>
           </div>
         )}
-        <div className="heading">
+        {page!==home && !registers.includes(page) && <div className="heading">
           {page !== home && (
             <button aria-label="Role Center" onClick={() => go(home)}>
               <ArrowLeft />
             </button>
           )}
-          <h1>{page === home ? company.name : page}</h1>
+          <h1>{page}</h1>
           <span>{data.role} · INR</span>
-        </div>
+        </div>}
         <Books
           {...{ company, data, page, go, panel, show, done, loading }}
-          pages={menu.flatMap((g) => g.pages)}
+          userName={userName} userId={userId} pages={[...new Set(menu.flatMap(g=>g.pages))]}
         />
       </main>
     </>
   );
 }
 
-function Books({
+function Books({userName,userId,
   company,
   data,
   page,
@@ -227,6 +240,7 @@ function Books({
   pages,
   loading,
 }: {
+  userName:string; userId:string;
   company: Company;
   data: Workspace;
   page: string;
@@ -237,6 +251,10 @@ function Books({
   pages: string[];
   loading: boolean;
 }) {
+  const [head,setHead]=useState(0);
+  const [scope,setScope]=useState<{view?:string;source?:string;account?:string}>({});
+  function drill(page:string,filters:typeof scope){setScope(filters);go(page)}
+  useEffect(()=>{if(!registers.includes(page))setScope({})},[page]);
   const [query, setQuery] = useState("");
   const [branch, filterBranch] = useState("");
   const [asOf, setAsOf] = useState("");
@@ -247,7 +265,15 @@ function Books({
     [data.documents, branch],
   );
   const pupils = data.students.filter((s) => !branch || s.branch === branch);
-  const open = docs.filter((d) => (d.remaining ?? 0) > 0);
+  const open = docs.filter(d=>d.kind==="Invoice" && (d.remaining??0)>0);
+  const openBills = docs.filter(d=>d.kind==="Purchase" && (d.remaining??0)>0);
+  const checks = reconcile(data.accounts,docs);
+  const vendorById=new Map(data.vendors.map(v=>[v.number,v]));
+  const vendorCard=(vendor:Vendor)=>show({type:"vendor",vendor});
+  const groupName=(code:string)=>{const group=data.groups.find(g=>g.code===code);return code+" · "+(group?.name??"")+" → "+(group?.account??"")};
+  function groupField(party:string){
+   return {...field("group",party+" Posting Group",data.groups.filter(g=>g.party===party).map(g=>[g.code,groupName(g.code)])),initial:party==="Student"?"TRADE-AR":"TRADE-AP"};
+  }
   const totals = useMemo(() => balances(docs, control), [docs, control]);
   const report = useMemo(
     () =>
@@ -262,11 +288,11 @@ function Books({
   const studentById = new Map(data.students.map((s) => [s.number, s]));
   const docById = new Map(data.documents.map((d) => [d.number, d]));
   const close = () => show(null);
-  const draft = (d: Draft) => show({ type: "draft", draft: d });
+  const draft = (d: Draft) => show({ type: "draft", draft: {...d,branch} });
   const view = (r: Cell[]) => show({ type: "document", number: String(r[0]) });
   const studentCard = (s: Student) => show({ type: "student", student: s });
   const accountCard = (a: Account) => show({ type: "account", account: a });
-  const nameOf = (d: Posted) => studentById.get(d.student ?? "")?.name ?? "";
+  const nameOf = (d: Posted) => d.vendor ? vendorById.get(d.vendor)?.name??"" : studentById.get(d.student ?? "")?.name ?? "";
   function documentGrid(list: Posted[], compact = false) {
     return (
       <Grid
@@ -277,7 +303,7 @@ function Books({
           "Posting date",
           "Type",
           "Description",
-          "Student",
+          "Source Name",
           "Branch",
           "Amount (₹)",
           "Status",
@@ -357,7 +383,7 @@ function Books({
             nameOf(d),
             d.kind,
             d.applies_to ?? d.reverses ?? "",
-            d.lines.find((l) => l.account === control)!.paise,
+            d.movement ?? 0,
           ])}
         open={view}
       />
@@ -369,6 +395,12 @@ function Books({
     (d) => d.kind === "Receipt" && !d.reversed_by && d.posting_date === day,
   );
   const received = receipts.reduce((n, d) => n + d.amount, 0);
+  const paidDocs=docs.filter(d=>d.kind==="Payment"&&!d.reversed_by&&d.posting_date===day);
+  const paid=paidDocs.reduce((v,d)=>v+d.amount,0);
+  const payables=openBills.reduce((v,d)=>v+d.remaining!,0);
+  const aged=ageInvoices(docs,asOf||day);
+  const hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",hourCycle:"h23"}).format(new Date()));
+  const headlines=["Good "+(hour<12?"morning":hour<17?"afternoon":"evening")+", "+userName+"!","₹"+money(due)+" in open student fees","₹"+money(payables)+" due to vendors"];
   const chart = data.accounts.map((a) => {
     const { debit, credit } = (page === trial ? report : totals).accounts.get(
       a.code,
@@ -378,6 +410,8 @@ function Books({
   const selected =
     panel?.type === "document" ? docById.get(panel.number) : undefined;
   const isBook = [
+    vendors,bills,payments,reconciliation,agingPage,tradeGroups,apPage,
+    "Posted Fee Invoices","Posted Purchase Invoices","Posted Receipts","Posted Payments",
     "Received Today",
     home,
     accounts,
@@ -406,7 +440,7 @@ function Books({
   );
   const receipt = (
     <button
-      disabled={!data.documents.some((d) => d.remaining)}
+      disabled={!open.length}
       title="Apply a payment to an open invoice"
       onClick={() => draft({ kind: "Receipt" })}
     >
@@ -420,14 +454,35 @@ function Books({
       General Journal
     </button>
   );
+  const addVendor=<button onClick={()=>show({type:"newVendor"})}><Plus/>New Vendor</button>;
+  const purchase=<button disabled={!data.vendors.length} title={data.vendors.length?"Purchase Invoice":"Add a vendor first"} onClick={()=>draft({kind:"Purchase"})}><Plus/>Purchase Invoice</button>;
+  const payment=<button disabled={!openBills.length} onClick={()=>draft({kind:"Payment"})}><Wallet/>Payment Journal</button>;
+  const pc=panel?.type==="vendor"?panel.vendor:undefined;
+  const groupParty=panel?.type==="vendorGroup"?"Vendor":panel?.type==="studentGroup"?"Student":null;
+  function tile(label:string,value:string|number,target:string,view=""){
+    const red=(view==="Overdue"||view==="alert")&&Number(value)>0;
+    return <button className={"activityTile"+(red?" warning":"")+(typeof value==="string"?" amountTile":"")} onClick={()=>{
+      if(registers.includes(target))drill(target,view?{view}:{});
+      else go(target);
+    }}>
+     <span>{label}</span><strong>{value}</strong><i><ChevronRight/></i>
+    </button>
+  }
   const needle = query.toLowerCase().trim();
   return (
     <>
-      {isBook && (
+      {isBook && page!==home && !registers.includes(page) && (
         <div className="actions">
           {canPost && (
             <>
-              {[home, students].includes(page) && newStudent}
+              {page===students && newStudent}
+              {page===vendors && addVendor}
+              {[vendors,bills,posted].includes(page) && purchase}
+              {[vendors,bills,posted].includes(page) && payment}
+              {page===tradeGroups && data.role==="Owner" && <>
+                <button onClick={()=>show({type:"studentGroup"})}><Plus/>Student Posting Group</button>
+                <button onClick={()=>show({type:"vendorGroup"})}><Plus/>Vendor Posting Group</button>
+              </>}
               {[home, students, posted, outstanding].includes(page) && invoice}
               {[home, ledger, posted, outstanding].includes(page) && receipt}
               {[home, accounts, gl, posted].includes(page) && journal}
@@ -453,7 +508,7 @@ function Books({
               ))}
             </select>
           </label>
-          {page === trial && (
+          {(page === trial || page===agingPage) && (
             <>
               <label>
                 Through
@@ -471,71 +526,122 @@ function Books({
           )}
         </div>
       )}
-      {page === home && (
-        <>
-          <div className="quick">
-            {[students, accounts, gl, trial, posted].map((p) => (
-              <button key={p} onClick={() => go(p)}>
-                {p}
-              </button>
-            ))}
+      {page===home && <>
+        <div className="bcShortcuts">
+         {[students,vendors,accounts,ledger,apPage,gl,posted,trial].map(title=>
+          <button key={title} onClick={()=>go(title)}>{title}</button>)}
+         <button title="Explore all pages" onClick={()=>show({type:"search"})}><Expand/></button>
+        </div>
+        <section className="bcIntro">
+          <div><small>Headline</small><h1>{headlines[head]}</h1>
+            <div className="headlineDots">{headlines.map((h,i)=><button aria-label={"Headline "+(i+1)} title={h} aria-pressed={i===head} key={i} onClick={()=>setHead(i)}/>)}</div>
           </div>
-          <h2>Activities</h2>
-          <section className="cues">
-            {(
-              [
-                [students, "Students", pupils.length],
-                [outstanding, "Open invoices", open.length],
-                [outstanding, "Outstanding", "₹" + money(due)],
-                ["Received Today", "Received today", "₹" + money(received)],
-              ] as const
-            ).map(([target, label, value]) => (
-              <button key={label} onClick={() => go(target)}>
-                <span>
-                  {label}
-                  <ArrowRight />
-                </span>
-                <strong>{value}</strong>
-              </button>
-            ))}
-          </section>
-          <div className="parts">
-            <section>
-              <div className="heading">
-                <h2>Recent documents</h2>
-                <button className="link" onClick={() => go(posted)}>
-                  View all
-                </button>
-              </div>
-              {documentGrid(docs.slice(0, 8), true)}
-            </section>
-            <aside>
-              <h2>Accounting periods</h2>
-              {data.periods.slice(0, 3).map((p) => (
-                <p key={p.starts}>
-                  {dateLabel(p.starts)} – {dateLabel(p.ends)}
-                  <b>{p.closed ? "Closed" : "Open"}</b>
-                </p>
-              ))}
-              <button className="link" onClick={() => go("Accounting Periods")}>
-                View periods <ArrowRight />
-              </button>
-              <h2>Setup</h2>
-              {["Fee Posting Setup", "Number Series", "Branches"].map((p) => (
-                <button key={p} className="link" onClick={() => go(p)}>
-                  {p}
-                </button>
-              ))}
-            </aside>
+          <div><small>Actions</small>
+            <div className="bcActions">
+            {canPost&&<>{newStudent}{invoice}{receipt}{journal}{addVendor}{purchase}{payment}</>}
+            <button onClick={()=>go(agingPage)}><ChevronRight/>Aged Balances</button>
+            <button onClick={()=>go(reconciliation)}><LayoutList/>Reconciliation</button>
+            <button onClick={()=>go(tradeGroups)}><ChevronRight/>Posting Groups</button>
+            </div>
           </div>
-        </>
-      )}
+        </section>
+        <section className="activities">
+         <div className="activityTitle"><h2>Activities</h2>
+          <select aria-label="Activity branch" value={branch} onChange={e=>filterBranch(e.target.value)}>
+          <option value="">All branches</option>
+          {data.branches.map(b=><option key={b.code} value={b.code}>{b.name}</option>)}</select>
+         </div>
+         <div className="bcGroups">
+          <div><h4>Students &amp; Fees</h4><div>
+           {tile("Students",pupils.length,students)}
+           {tile("Fee Invoices – Open",open.length,outstanding)}
+           {tile("Overdue Invoices",open.filter(d=>overdue(d,day)).length,ledger,"Overdue")}
+           {tile("Receipts Today",receipts.length,"Received Today")}
+          </div></div>
+          <div><h4>Purchasing</h4><div>
+           {tile("Vendors",data.vendors.length,vendors)}
+           {tile("Purchase Invoices – Open",openBills.length,bills)}
+           {tile("Overdue Bills",openBills.filter(d=>overdue(d,day)).length,apPage,"Overdue")}
+           {tile("Payments Today",paidDocs.length,payments)}
+          </div></div>
+          <div><h4>General Ledger</h4><div>
+           {tile("G/L Entries",docs.reduce((n,d)=>n+d.lines.length,0),gl)}
+           {tile("Journal Entries",docs.filter(d=>d.kind==="Journal").reduce((n,d)=>n+d.lines.length,0),gl,"General journals")}
+           {tile("Reversal Entries",docs.filter(d=>d.kind==="Reversal"||d.reversed_by).reduce((n,d)=>n+d.lines.length,0),gl,"Reversals")}
+          </div></div>
+         </div>
+        </section>
+        <div className="bcGroups lowerGroups">
+         <div><h2>Receivables</h2><h4>Student balances</h4><div>
+          {tile("Outstanding","₹"+money(due),outstanding)}
+          {tile("Received Today","₹"+money(received),"Received Today")}
+         </div></div>
+         <div><h2>Payables</h2><h4>Vendor balances</h4><div>
+          {tile("Outstanding","₹"+money(payables),bills)}
+          {tile("Paid Today","₹"+money(paid),payments)}
+         </div></div>
+         <div><h2>Reconciliation</h2><h4>Control accounts</h4><div>
+          {tile("Accounts Checked",checks.length,reconciliation)}
+          {tile("Out of Balance",checks.filter(x=>x.gl!==x.subledger||x.outstanding!==x.subledger).length,reconciliation,"alert")}
+          {tile("Unlinked Entries",checks.reduce((n,x)=>n+x.exceptions.length,0),reconciliation,"alert")}
+         </div></div>
+         <div><h2>Administration</h2><h4>{data.role} · INR</h4><div>
+          {tile("Branches",data.branches.length,"Branches")}
+          {tile("Posting Groups",data.groups.length,tradeGroups)}
+         </div></div>
+        </div>
+        <div className="activityTitle"><h2>Recent Documents</h2><button className="link" onClick={()=>go(posted)}>View all <ArrowRight/></button></div>
+        {documentGrid(docs.slice(0,8),true)}
+      </>}
+      {registers.includes(page)&&<Ledger key={page+JSON.stringify(scope)} page={page} data={data} scope={company.id+":"+userId} initial={{...scope,branch}}
+        open={d=>view([d.number])} account={accountCard}
+        party={d=>{if(d.vendor)vendorCard(vendorById.get(d.vendor)!);else if(d.student)studentCard(studentById.get(d.student)!)}}
+        actions={canPost&&(page===gl?journal:page===ledger?<>{invoice}{receipt}</>:<>{purchase}{payment}</>)}/>}
+      {page===vendors&&<Grid title={vendors} columns={["No.","Name","Vendor Posting Group","Terms (days)","Balance (₹)"]}
+       rows={data.vendors.map(v=>[v.number,v.name,v.posting_group,String(v.terms),totals.vendors.get(v.number)??0])}
+       open={r=>vendorCard(vendorById.get(String(r[0]))!)} empty="Choose New Vendor to enter your first supplier."/>}
+      {page===bills&&<>
+       <p>Trade payables · ₹{money(payables)}</p>
+       <Grid title={bills} columns={["Document No.","Vendor Invoice No.","Vendor","Name","Due date","Original (₹)","Remaining (₹)"]}
+       rows={openBills.map(d=>[d.number,d.external_no??"",d.vendor!,nameOf(d),dateLabel(d.due_date!),d.amount,d.remaining!])} open={view}/>
+      </>}
+      {page===payments&&documentGrid(paidDocs)}
+      {page==="Posted Fee Invoices"&&documentGrid(docs.filter(d=>d.kind==="Invoice"))}
+      {page==="Posted Purchase Invoices"&&documentGrid(docs.filter(d=>d.kind==="Purchase"))}
+      {page==="Posted Payments"&&documentGrid(docs.filter(d=>d.kind==="Payment"))}
+      {page==="Posted Receipts"&&documentGrid(docs.filter(d=>d.kind==="Receipt"))}
+      {page===tradeGroups&&<>
+       <p>Each group posts to its control account. Receipts and payments always use the original invoice’s account.</p>
+       <Grid title={page} columns={["G/L Account No.","Posting Group","Description","Source Type","Account Name","Direct Posting"]}
+        rows={data.groups.map(g=>[g.account,g.code,g.name,g.party,data.accounts.find(a=>a.code===g.account)!.name,"No"])}
+        open={r=>accountCard(data.accounts.find(a=>a.code===r[0])!)}/>
+      </>}
+      {page===reconciliation&&<>
+       <p>Positive amounts show what students owe and what the school owes vendors. Select an account to review its G/L entries.</p>
+       <Grid title={page} columns={["G/L Account No.","Name","G/L (₹)","Subledger (₹)","Open Invoices (₹)","G/L Difference (₹)","Open Difference (₹)","Unlinked"]}
+        rows={checks.map(x=>[x.a.code,x.a.name,x.gl,x.subledger,x.outstanding,x.gl-x.subledger,x.subledger-x.outstanding,String(x.exceptions.length)])}
+        open={r=>drill(gl,{account:String(r[0])})}/>
+       <h3>Entries without a matching subledger movement</h3>
+       <Grid compact title="Exceptions" columns={["Document No.","Posting date","G/L Account","Description","Amount (₹)"]}
+        rows={checks.flatMap(x=>x.exceptions.map(d=>[d.number,dateLabel(d.posting_date),x.a.code,d.memo,d.lines.reduce((n,l)=>n+(l.account===x.a.code?l.paise:0),0)]))}
+        open={view} empty="Every control entry has a matching subledger movement."/>
+      </>}
+      {page===agingPage&&<>
+       <p>Outstanding as at {dateLabel(asOf||day)} · Days past due · INR</p>
+       {["Student","Vendor"].map(p=>{
+          const lines=aged.filter(x=>p==="Vendor"?x.d.vendor:x.d.student);
+          return <section key={p}><h3>{p==="Student"?"Trade Receivables":"Trade Payables"} · ₹{money(lines.reduce((n,x)=>n+x.amount,0))}</h3>
+          <Grid title={p+" aging"} columns={["Invoice No.",p,"Due date","Current","1–30","31–60","61–90","Over 90","Total (₹)"]}
+           rows={lines.map(x=>[x.d.number,nameOf(x.d),dateLabel(x.d.due_date??x.d.posting_date),...[0,1,2,3,4].map(i=>x.bucket===i?x.amount:0),x.amount])} open={view}/></section>
+       })}
+      </>}
       {page === students && (
         <Grid
           title={page}
           columns={[
             "No.",
             "Name",
+            "Posting Group",
             "Class / section",
             "Session",
             "Branch",
@@ -544,6 +650,7 @@ function Books({
           rows={pupils.map((s) => [
             s.number,
             s.name,
+            s.posting_group??"TRADE-AR",
             s.grade,
             s.session,
             s.branch,
@@ -554,9 +661,9 @@ function Books({
         />
       )}
       {page === posted && documentGrid(docs)}
-      {page === ledger && studentEntries()}
+
       {page === "Received Today" && documentGrid(receipts)}
-      {page === gl && entries()}
+
       {page === outstanding && (
         <>
           <p>Outstanding · ₹{money(due)}</p>
@@ -599,7 +706,7 @@ function Books({
             a.name,
             a.category,
             a.purpose,
-            a.code === control ? "No" : "Yes",
+            isControl(a) ? "No" : "Yes",
             net,
           ])}
           open={(r) => accountCard(data.accounts.find((a) => a.code === r[0])!)}
@@ -642,11 +749,38 @@ function Books({
         />
       )}
 
+      {panel?.type==="newVendor"&&<FormCard title="New Vendor" close={close}
+       fields={[{name:"name",label:"Vendor Name"},groupField("Vendor"),{name:"terms",label:"Payment Terms (days)",initial:"30",pattern:"[0-9]{1,3}"}]}
+       save={async v=>{const x=await call<{number:string}>("vendor",company.id,v);done("Vendor "+x.number+" created.")}}/>}
+      {groupParty&&<FormCard title={"New "+groupParty+" Posting Group"} close={close}
+        description="Choose a matching control account or an unused general account. Creating this group prevents direct journal postings to the selected account."
+        fields={[{name:"code",label:"Code",pattern:"[a-zA-Z0-9_]{1,20}"},{name:"name",label:"Description"},
+          field("account",groupParty==="Vendor"?"Payables Account":"Receivables Account",data.accounts.filter(a=>
+           a.category===(groupParty==="Vendor"?"Liability":"Asset")&&(isControl(a)||(a.purpose==="General"&&!data.documents.some(d=>d.lines.some(l=>l.account===a.code))))).map(a=>[a.code,named(a)]))]}
+        save={async v=>{await call("group",company.id,{...v,party:groupParty});done("Posting group created.")}}/>}
+      {panel?.type==="assign"&&<FormCard title={"Posting Group · "+panel.number} close={close}
+       description="This change applies to future invoices. Existing entries keep their original posting group."
+       fields={[{...groupField(panel.party),initial:panel.group}]}
+       save={async v=>{await call("assign",company.id,{...v,number:panel.number,party:panel.party});done("Posting group changed.")}}/>}
+      {pc&&<Dialog title={"Vendor Card · "+pc.number} close={close}>
+       <h2>{pc.name}</h2>
+       <p>Payment terms · {pc.terms} days</p>
+       <p>{groupName(pc.posting_group)}</p>
+       <h3>Balance · ₹{money(totals.vendors.get(pc.number)??0)}</h3>
+       <div className="actions">
+        {canPost&&<button className="primary" onClick={()=>draft({kind:"Purchase",vendor:pc.number})}>New Purchase Invoice</button>}
+        <button onClick={()=>drill(apPage,{source:pc.number})}>Ledger Entries</button>
+        {data.role==="Owner"&&<button onClick={()=>show({type:"assign",number:pc.number,group:pc.posting_group,party:"Vendor"})}>Change Posting Group</button>}
+       </div>
+       <h3>Vendor Ledger Entries</h3>
+       <Grid compact title={apPage} columns={["Document No.","Posting date","Description","Amount (₹)","Remaining (₹)"]}
+        rows={docs.filter(d=>d.vendor===pc.number).map(d=>[d.number,dateLabel(d.posting_date),d.memo,d.movement!,d.remaining? -d.remaining:0])} open={view}/>
+      </Dialog>}
       {panel?.type === "newStudent" && (
         <FormCard
           title="New Student"
           fields={[
-            { name: "name", label: "Student name" },
+            { name: "name", label: "Student name" }, groupField("Student"),
             { name: "grade", label: "Class / section", pattern: ".{1,40}" },
             {
               name: "session",
@@ -725,6 +859,9 @@ function Books({
               New Fee Invoice
             </button>
           )}
+          <p>{groupName(panel.student.posting_group??"TRADE-AR")}</p>
+          <div className="actions"><button onClick={()=>drill(ledger,{source:panel.student.number})}>Ledger Entries</button>
+          {data.role==="Owner"&&<button onClick={()=>show({type:"assign",number:panel.student.number,group:panel.student.posting_group??"TRADE-AR",party:"Student"})}>Change Posting Group</button>}</div>
           <h3>{ledger}</h3>
           {studentEntries(panel.student.number)}
         </Dialog>
@@ -739,6 +876,9 @@ function Books({
             {panel.account.category} · {panel.account.purpose} ·{" "}
             {branch || "All branches"}
           </p>
+          <div className="actions"><button onClick={()=>drill(gl,{account:panel.account.code})}>General Ledger Entries</button>
+          {isControl(panel.account)&&<button onClick={()=>drill(panel.account.purpose==="Payable"?apPage:ledger,{account:panel.account.code})}>
+           {panel.account.purpose==="Payable"?apPage:ledger}</button>}</div>
           <h3>G/L Entries</h3>
           {entries(panel.account.code)}
         </Dialog>
@@ -782,10 +922,13 @@ function Books({
             {dateLabel(selected.posting_date)} · {selected.branch} ·{" "}
             {selected.memo}
           </p>
+          {selected.vendor&&<p>{selected.vendor} · {nameOf(selected)} {selected.external_no&&" · Vendor Invoice No. "+selected.external_no}</p>}
+          {selected.control&&<p>{selected.posting_group} → {selected.control}{selected.due_date&&" · Due "+dateLabel(selected.due_date)}</p>}
+          {selected.applies_to&&<button className="link" onClick={()=>view([selected.applies_to!])}>Applied to {selected.applies_to}</button>}
           {selected.student && (
             <p>
               {selected.student} · {nameOf(selected)}{" "}
-              {selected.applies_to && " · Applied to " + selected.applies_to}
+
             </p>
           )}
           {selected.reverses && <p>Reverses {selected.reverses}</p>}
@@ -808,6 +951,10 @@ function Books({
           ) : (
             <Lines lines={selected.lines} accounts={data.accounts} />
           )}
+          {["Purchase","Invoice"].includes(selected.kind)&&<><h3>Applied Entries</h3>
+            {data.documents.filter(d=>d.applies_to===selected.number).map(d=><button key={d.number} className="link" onClick={()=>view([d.number])}>
+              {d.number} · {dateLabel(d.posting_date)} · ₹{money(d.amount)} {d.reversed_by?" · Reversed":""}</button>)}
+            {!data.documents.some(d=>d.applies_to===selected.number)&&<p>No applications.</p>}</>}
           <footer>
             <button onClick={() => window.print()}>
               <Printer />
@@ -829,10 +976,10 @@ function Books({
               <button
                 className="primary"
                 onClick={() =>
-                  draft({ kind: "Receipt", reference: selected.number })
+                  draft({ kind: selected.vendor?"Payment":"Receipt", reference: selected.number })
                 }
               >
-                Receive Payment
+                {selected.vendor?"Pay Vendor":"Receive Payment"}
               </button>
             )}
           </footer>
@@ -885,6 +1032,8 @@ function Books({
                     {s.number} · {s.name}
                   </button>
                 ))}
+            {needle&&data.vendors.filter(v=>(v.number+" "+v.name).toLowerCase().includes(needle)).slice(0,8).map(v=>
+              <button key={v.number} onClick={()=>{setQuery("");vendorCard(v)}}>{v.number} · {v.name}</button>)}
             {needle &&
               data.accounts
                 .filter((a) => named(a).toLowerCase().includes(needle))
