@@ -1,0 +1,88 @@
+-- Run in a test SQL session as database owner. All fixtures are rolled back.
+begin;
+select set_config('test.owner',gen_random_uuid()::text,true),
+       set_config('test.other',gen_random_uuid()::text,true);
+insert into auth.users(id,email,email_confirmed_at)
+select id::uuid,id||'@example.invalid',now() from
+ (values(current_setting('test.owner')),(current_setting('test.other'))) t(id);
+set local role authenticated;
+do $test$
+declare
+ owner_id text:=current_setting('test.owner'); other_id text:=current_setting('test.other');
+ c uuid; s text; inv jsonb; rec jsonb; journal jsonb; state jsonb; undo jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',owner_id,true);
+ c:=(public.school_erp('create',null,'{"name":"Test campus","starts":"2026-04-01"}')->>'id')::uuid;
+ perform public.school_erp('branch',c,'{"code":"WEST","name":"West"}');
+ perform public.school_erp('series',c,'{"kind":"Student","code":"PUP"}');
+ s:=public.school_erp('student',c,'{"branch":"WEST","name":"Test student","grade":"X A","session":"2026-27"}')->>'number';
+ assert s='PUP-000001';
+ inv:=jsonb_build_object('kind','Invoice','student',s,'date','2026-04-01','memo','April','request',gen_random_uuid(),
+  'lines','[{"fee":"TUITION","amount":300000},{"fee":"TRANS","amount":100000}]'::jsonb);
+ assert public.school_erp('preview',c,inv)->>'amount'='400000';
+ assert public.school_erp('workspace',c)->'documents'='[]'::jsonb;
+ perform public.school_erp('post',c,inv);
+ assert public.school_erp('post',c,inv)->>'number'='INV-000001';
+ rec:=jsonb_build_object('kind','Receipt','reference','INV-000001','amount',250000,'account','110200',
+   'date','2026-04-02','memo','Bank transfer','request',gen_random_uuid());
+ perform public.school_erp('post',c,rec);
+ state:=public.school_erp('workspace',c);
+ assert jsonb_array_length(state->'documents')=2;
+ assert state#>>'{documents,1,remaining}'='150000';
+ assert state#>>'{documents,0,branch}'='WEST';
+ begin
+  perform public.school_erp('post',c,rec||jsonb_build_object('request',gen_random_uuid()));
+  raise exception 'Overpayment accepted';
+ exception when raise_exception then if sqlerrm not like 'Invoice unavailable%' then raise; end if; end;
+ journal:=jsonb_build_object('kind','Journal','request',gen_random_uuid(),'date','2026-04-03','memo','Expense','branch','MAIN',
+  'lines','[{"account":"510300","side":"Debit","amount":12345},{"account":"110100","side":"Credit","amount":12344}]'::jsonb);
+ begin
+  perform public.school_erp('post',c,journal);
+  raise exception 'Unbalanced journal accepted';
+ exception when raise_exception then if sqlerrm not like 'Provide 2%' then raise; end if; end;
+ journal:=jsonb_set(journal,'{lines,1,amount}','12345');
+ begin
+  perform public.school_erp('post',c,jsonb_set(journal,'{lines,1,account}','"110300"'));
+  raise exception 'Control posting accepted';
+ exception when raise_exception then if sqlerrm not like 'Select a direct%' then raise; end if; end;
+ perform public.school_erp('lock',c,'{"starts":"2026-04-01","closed":true}');
+ begin
+  perform public.school_erp('post',c,journal);
+  raise exception 'Locked period accepted';
+ exception when raise_exception then if sqlerrm not like 'Choose a date%' then raise; end if; end;
+ perform public.school_erp('lock',c,'{"starts":"2026-04-01","closed":false}');
+ assert public.school_erp('post',c,journal)->>'number'='GJ-000001';
+ undo:=jsonb_build_object('kind','Reversal','date','2026-04-04','memo','Correction','reference','INV-000001','request',gen_random_uuid());
+ begin
+  perform public.school_erp('post',c,undo);
+  raise exception 'Applied invoice reversed';
+ exception when raise_exception then if sqlerrm not like 'Reverse applied%' then raise; end if; end;
+ perform public.school_erp('post',c,undo||'{"reference":"REC-000001"}'::jsonb);
+ assert public.school_erp('workspace',c)#>>'{documents,3,remaining}'='400000';
+ perform public.school_erp('post',c,undo||jsonb_build_object('request',gen_random_uuid()));
+ assert public.school_erp('workspace',c)#>>'{documents,4,remaining}' is null;
+ perform set_config('request.jwt.claim.sub',other_id,true);
+ assert public.school_erp('companies')='[]'::jsonb;
+ begin
+  perform public.school_erp('workspace',c);
+  raise exception 'Other user can read';
+ exception when raise_exception then if sqlerrm<>'No company access' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',owner_id,true);
+ perform public.school_erp('member',c,jsonb_build_object('email',other_id||'@example.invalid','role','Viewer'));
+ perform set_config('request.jwt.claim.sub',other_id,true);
+ assert public.school_erp('workspace',c)->>'role'='Viewer';
+ begin
+  perform public.school_erp('post',c,inv);
+  raise exception 'Viewer can post';
+ exception when raise_exception then if sqlerrm<>'Read-only access' then raise; end if; end;
+end $test$;
+reset role;
+do $checks$
+begin
+ assert not has_function_privilege('anon','public.school_erp(text,uuid,jsonb)','execute');
+ assert not has_table_privilege('authenticated','school.entries','insert');
+ assert not has_function_privilege('authenticated','school.post(uuid,jsonb,boolean)','execute');
+ assert not exists(select from school.entries group by company,document having sum(paise)<>0);
+end $checks$;
+select 'School ERP checks passed' as result;
+rollback;
