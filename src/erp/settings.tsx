@@ -166,22 +166,6 @@ export function Settings({
                     ))}
                   </select>
                 </label>
-                <label>
-                  Branch
-                  <select
-                    value={personal.branch}
-                    onChange={(e) =>
-                      mine({ ...personal, branch: e.target.value })
-                    }
-                  >
-                    <option value="">All branches</option>
-                    {data.branches.map((b) => (
-                      <option key={b.code} value={b.code}>
-                        {named(b)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
                 <h3>Show on home page</h3>
                 {sections.map((x) => (
                   <label key={x} className="inlineCheck">

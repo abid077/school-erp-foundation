@@ -45,8 +45,6 @@ import { exportRows } from "./controls";
 type Common = {
   data: Workspace;
   docs: Posted[];
-  branch: string;
-  setBranch: (s: string) => void;
   go: (p: string) => void;
   open: (p: Posted) => void;
   enter: (f: Format) => void;
@@ -92,26 +90,6 @@ export function PeriodSelect({
         ))}
       </select>
     </label>
-  );
-}
-function Branch({
-  data,
-  branch,
-  setBranch,
-}: Pick<Common, "data" | "branch" | "setBranch">) {
-  return (
-    <select
-      aria-label="Branch"
-      value={branch}
-      onChange={(e) => setBranch(e.target.value)}
-    >
-      <option value="">All branches</option>
-      {data.branches.map((b) => (
-        <option key={b.code} value={b.code}>
-          {b.name}
-        </option>
-      ))}
-    </select>
   );
 }
 const totalOpen = (list: Posted[]) =>
@@ -219,7 +197,6 @@ export function FinanceHome(props: HomeProps) {
               <option key={p}>{p}</option>
             ))}
           </select>
-          <Branch {...props} />
         </div>
         {posting && (
           <button className="primary" onClick={() => enter("Expense")}>
@@ -388,9 +365,7 @@ export function FinanceHome(props: HomeProps) {
               () => drill(apPage, { view: "Overdue", through }),
               true,
             )}
-            {task("Unposted batches · All branches", pending, () =>
-              go("Journal Batches"),
-            )}
+            {task("Unposted batches", pending, () => go("Journal Batches"))}
             {task(
               "Unlinked entries",
               entries,
@@ -567,7 +542,6 @@ export function Book(
       [
         company,
         page,
-        props.branch || "All branches",
         from || "Inception",
         through || "All dates",
         account || "All accounts",
@@ -656,10 +630,6 @@ export function Book(
             onChange={(e) => setDates({ ...dates, through: e.target.value })}
           />
         </label>
-        <label>
-          Branch
-          <Branch {...props} />
-        </label>
         {isCash ? (
           <label>
             Account
@@ -706,8 +676,7 @@ export function Book(
       ) : (
         <>
           <p className="reportCaption">
-            {company} · {props.branch || "All branches"} ·{" "}
-            {from ? dateLabel(from) : "Inception"} –{" "}
+            {company} · {from ? dateLabel(from) : "Inception"} –{" "}
             {through ? dateLabel(through) : "All dates"} · INR
           </p>
           <div className="bookTotals">

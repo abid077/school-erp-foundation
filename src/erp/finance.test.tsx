@@ -21,7 +21,6 @@ vi.mock("./model", async (original) => ({
 
 const demo: Workspace = {
   role: "Owner",
-  branches: [{ code: "MAIN", name: "Main" }],
   documents: [],
   students: [],
   series: [],
@@ -64,7 +63,6 @@ function doc(
     number,
     kind: "Journal",
     memo: "Test",
-    branch: "MAIN",
     student: null,
     amount,
     applies_to: null,

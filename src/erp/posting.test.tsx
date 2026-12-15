@@ -24,16 +24,16 @@ it("previews an invoice and posts the same request only on explicit confirmation
   const root = createRoot(host);
   const done = vi.fn();
   const data: Workspace = {
-    role: "Owner", groups: [], vendors: [],
+    role: "Owner",
+    groups: [],
+    vendors: [],
     periods: [],
     members: [],
     documents: [],
-    branches: [],
     series: [],
     students: [
       {
         number: "STU",
-        branch: "MAIN",
         name: "Test",
         grade: "X",
         session: "2026",
@@ -46,7 +46,6 @@ it("previews an invoice and posts the same request only on explicit confirmation
   };
   vi.mocked(call)
     .mockResolvedValueOnce({
-      branch: "MAIN",
       amount: 115,
       lines: [
         { account: "110", paise: 115 },

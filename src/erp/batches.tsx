@@ -58,7 +58,6 @@ type Sheet = {
   memo: string;
   rows: Row[];
   title: string;
-  branch: string;
   party: string;
   fee: string;
   bank: string;
@@ -90,7 +89,6 @@ type Result = {
 type Props = {
   company: string;
   initialStatus: string;
-  branch: string;
   data: Workspace;
   page: string;
   done: (s: string) => void;
@@ -110,7 +108,6 @@ const modeOf = (page: string) => modes[journals.indexOf(page)]!;
 const initialForm = (mode: Mode, data: Workspace): Sheet => ({
   kind: mode,
   title: "",
-  branch: data.branches[0]?.code || "",
   date: today(),
   due: "",
   memo: "",
@@ -366,9 +363,7 @@ function JournalLines({
               const applying =
                 (student && r.side === "Credit") ||
                 (vendor && r.side === "Debit");
-              const parties = student
-                ? data.students.filter((s) => s.branch === form.branch)
-                : data.vendors;
+              const parties = student ? data.students : data.vendors;
               const accounts = third
                 ? parties.map((p) => ({ code: p.number, name: p.name }))
                 : r.type === "Bank Account"
@@ -398,7 +393,6 @@ function JournalLines({
                     : direct.filter((a) => a.code !== r.account);
               const invoices = data.documents.filter(
                 (d) =>
-                  d.branch === form.branch &&
                   !!d.remaining &&
                   (student ? d.student : d.vendor) === r.account &&
                   d.kind === (student ? "Invoice" : "Purchase"),
@@ -724,7 +718,6 @@ export function BatchList({
           "Batch Name",
           "Template",
           "Posting date",
-          "Branch",
           "Lines",
           "Status",
           "Modified (IST)",
@@ -734,7 +727,6 @@ export function BatchList({
           b.title,
           pageOf(b),
           dateLabel(b.payload.date),
-          b.payload.branch,
           String(b.payload.rows.length),
           b.state,
           new Date(b.changed_at).toLocaleString("en-IN", {
@@ -789,8 +781,7 @@ export function BatchList({
           close={() => setCurrent(undefined)}
         >
           <p>
-            {current.payload.memo} · {dateLabel(current.payload.date)} ·{" "}
-            {current.payload.branch}
+            {current.payload.memo} · {dateLabel(current.payload.date)}
           </p>
           <p>
             Prepared by {current.prepared_by.slice(0, 8)} · Posted by{" "}
@@ -826,7 +817,6 @@ export function Worksheet({
   done,
   go,
   start,
-  branch,
 }: Props) {
   const kind = modeOf(page),
     journal = kind === "Journal",
@@ -836,7 +826,6 @@ export function Worksheet({
   const [form, change] = useState<Sheet>(
     initial?.payload ?? {
       ...initialForm(kind, data),
-      branch: branch || data.branches[0]?.code || "",
     },
   );
   const [id] = useState(() => initial?.id ?? crypto.randomUUID());
@@ -851,7 +840,7 @@ export function Worksheet({
   const pending = batch?.state === "Pending Approval",
     locked = data.role === "Viewer" || pending;
   const canPost = data.role !== "Viewer" && (!pending || data.role === "Owner");
-  const pupils = data.students.filter((s) => s.branch === form.branch);
+  const pupils = data.students;
   const cohort = pupils.filter((s) => !session || s.session === session);
   const parties = vendor ? data.vendors : pupils;
   const party = (id: string) =>
@@ -868,7 +857,6 @@ export function Worksheet({
     : data.documents
         .filter(
           (d) =>
-            d.branch === form.branch &&
             d.kind === (vendor ? "Purchase" : "Invoice") &&
             (vendor ? d.vendor : d.student) === form.party &&
             !!d.remaining,
@@ -1043,8 +1031,7 @@ export function Worksheet({
         <p role="status">
           Suggest Students includes{" "}
           {cohort.filter((s) => !grade || s.grade === grade).length} students in{" "}
-          {grade || "all classes"} across {session || "all sessions"} for this
-          branch.
+          {grade || "all classes"} across {session || "all sessions"}.
         </p>
       )}
       {!journal &&
@@ -1100,29 +1087,9 @@ export function Worksheet({
                 />
               </label>
               <label>
-                Branch
-                <select
-                  value={form.branch}
-                  onChange={(e) => {
-                    edit({
-                      branch: e.target.value,
-                      party: "",
-                      grade: "",
-                      session: "",
-                      rows: journal ? form.rows : [],
-                    });
-                  }}
-                >
-                  {data.branches.map((b) => (
-                    <option key={b.code} value={b.code}>
-                      {named(b)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
                 Description
                 <input
+                  aria-label="Batch description"
                   maxLength={180}
                   value={form.memo}
                   onChange={(e) => edit({ memo: e.target.value })}
@@ -1133,6 +1100,7 @@ export function Worksheet({
                   <label>
                     {vendor ? "Vendor" : "Student"}
                     <select
+                      aria-label={vendor ? "Vendor" : "Student"}
                       value={form.party}
                       onChange={(e) =>
                         edit({ party: e.target.value, rows: [] })
@@ -1393,7 +1361,7 @@ export function Worksheet({
           locked={busy}
         >
           <h3>
-            {form.title} · {form.date} · {form.branch}
+            {form.title} · {form.date}
           </h3>
           <Grid
             compact

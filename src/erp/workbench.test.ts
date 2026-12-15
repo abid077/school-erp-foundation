@@ -35,13 +35,25 @@ const accounts = [
   },
 ];
 const data: Workspace = {
-  accounts, role: "Owner", branches: [], documents: [], series: [], groups: [],
-  fees: [], students: [], vendors: [], members: [], periods: []
+  accounts,
+  role: "Owner",
+  documents: [],
+  series: [],
+  groups: [],
+  fees: [],
+  students: [],
+  vendors: [],
+  members: [],
+  periods: [],
 };
 const base = {
-  branch: "MAIN", memo: "Tuition", posted_at: "2026-04-01T00:00:00Z",
-  applies_to: null, reversed_by: null, reverses: null, remaining: null,
-  control: "110300"
+  memo: "Tuition",
+  posted_at: "2026-04-01T00:00:00Z",
+  applies_to: null,
+  reversed_by: null,
+  reverses: null,
+  remaining: null,
+  control: "110300",
 };
 const docs: Posted[] = [
   {
@@ -52,7 +64,6 @@ const docs: Posted[] = [
     amount: 10000,
     student: "S1",
     remaining: 10000,
-    branch: "MAIN",
     movement: 10000,
     lines: [{ account: "110300", paise: 10000 }],
   },

@@ -72,7 +72,6 @@ type Filters = {
   through: string;
   account: string;
   source: string;
-  branch: string;
 };
 const empty: Filters = {
   view: "All",
@@ -81,7 +80,6 @@ const empty: Filters = {
   through: "",
   account: "",
   source: "",
-  branch: "",
 };
 
 export function Ledger({
@@ -89,7 +87,6 @@ export function Ledger({
   data,
   scope,
   initial,
-  onBranch,
   open,
   party,
   account,
@@ -107,7 +104,6 @@ export function Ledger({
   data: Workspace;
   scope: string;
   initial: Partial<Filters>;
-  onBranch: (branch: string) => void;
   open: (d: Posted) => void;
   party: (d: Posted) => void;
   account: (a: Account) => void;
@@ -136,7 +132,6 @@ export function Ledger({
   const [f, update] = useState<Filters>({ ...empty, ...initial });
   function set(next: Filters) {
     update(next);
-    if (next.branch !== f.branch) onBranch(next.branch);
   }
   const [choose, customize] = useState(false);
   const [prefs, setPrefs] = useState<{ hidden: string[]; freeze: boolean }>(
@@ -175,12 +170,8 @@ export function Ledger({
     [data.documents, f.through],
   );
   const running = useMemo(
-    () =>
-      balancesByEntry(
-        effective.filter((d) => !f.branch || f.branch === d.branch),
-        gl,
-      ),
-    [effective, gl, f.branch],
+    () => balancesByEntry(effective, gl),
+    [effective, gl],
   );
   const rows: Row[] = useMemo(() => {
     const accounts = new Map(data.accounts.map((a) => [a.code, a.name]));
@@ -303,7 +294,6 @@ export function Ledger({
     },
     { title: "Posting Group", get: (r) => r.d.posting_group || "" },
     { title: "External Document No.", get: (r) => r.d.external_no || "" },
-    { title: "Branch Code", get: (r) => r.d.branch },
     {
       title: "Applies to Doc. No.",
       get: (r) => r.d.applies_to ?? r.d.reverses ?? "",
@@ -379,7 +369,6 @@ export function Ledger({
       (views[f.view]?.(r.d) ?? true) &&
       (!f.from || r.d.posting_date >= f.from) &&
       (!f.through || r.d.posting_date <= f.through) &&
-      (!f.branch || f.branch === r.d.branch) &&
       (!f.account || r.account === f.account) &&
       (!f.source || r.d.vendor === f.source || r.d.student === f.source) &&
       constraints.every(([name, filter]) => {
@@ -420,10 +409,7 @@ export function Ledger({
     : [];
   const selectedParty = selected?.d.vendor || selected?.d.student;
   const partyDocs = effective.filter(
-    (d) =>
-      selectedParty &&
-      (vendor ? d.vendor : d.student) === selectedParty &&
-      (!f.branch || d.branch === f.branch),
+    (d) => selectedParty && (vendor ? d.vendor : d.student) === selectedParty,
   );
   const statementDocs = partyDocs
     .filter((d) => !f.from || d.posting_date >= f.from)
@@ -686,8 +672,7 @@ export function Ledger({
                 {selected.d.number} · {kindText(selected.d)}
               </h3>
               <p>
-                {dateText(selected.d.posting_date)} · {selected.d.memo} ·{" "}
-                {selected.d.branch}
+                {dateText(selected.d.posting_date)} · {selected.d.memo}
               </p>
               <div className="actions">
                 <button
@@ -764,7 +749,6 @@ export function Ledger({
                 {selected.name} · {selectedParty}
               </h3>
               <p>
-                {f.branch || "All branches"} ·{" "}
                 {modal === "statement" && f.from
                   ? dateText(f.from)
                   : "Inception"}{" "}
@@ -773,7 +757,7 @@ export function Ledger({
               {modal === "statement" && (
                 <p>
                   Opening balance ₹{money(opening)} · All movements for this
-                  party within the date and branch filters
+                  party for the selected dates
                 </p>
               )}
               <div className="scroll">
@@ -852,7 +836,6 @@ export function Ledger({
                       [
                         selectedParty ?? "",
                         selected.name,
-                        f.branch || "All branches",
                         f.through || "All dates",
                       ],
                       ["Opening", modal === "statement" ? opening / 100 : 0],
@@ -972,20 +955,6 @@ export function Ledger({
             ))}
             <details open>
               <summary>Filter list by…</summary>
-              <label>
-                Branch
-                <select
-                  value={f.branch}
-                  onChange={(e) => set({ ...f, branch: e.target.value })}
-                >
-                  <option value="">All branches</option>
-                  {data.branches.map((b) => (
-                    <option key={b.code} value={b.code}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <label>
                 {gl ? "G/L Account No." : "Control account"}
                 <select

@@ -245,18 +245,8 @@
   border-right: 1px solid #ffffff49;
   padding-right: 20px;
 }
-.erp .appbar select {
-  color: white;
-  background: transparent;
-  border: 0;
-  width: auto;
-  max-width: 32vw;
-  font-size: 15px;
-}
-.erp .appbar option {
-  color: #202b2e;
-  background: white;
-}
+
+
 .erp .appbar button:hover {
   background: #ffffff20;
   color: white;
@@ -559,10 +549,7 @@
   .erp .appbar {
     gap: 2px;
   }
-  .erp .appbar select {
-    flex: 1;
-    max-width: none;
-  }
+  
   .erp .appbar .brand {
     font-size: 15px;
     padding-right: 8px;
@@ -646,17 +633,17 @@
 }
 
 /* Role Center and compact financial registers */
-.erp{--teal:#007e87;--dark:#00676e;--gutter:clamp(18px,3vw,58px);--company-width:clamp(208px,18vw,355px)}
+.erp{--teal:#007e87;--dark:#00676e;--gutter:clamp(18px,3vw,58px)}
 .erp .appbar{height:48px;min-height:48px;background:#050505;gap:10px;padding:0 16px 0 0}
 .erp .appbar .brand{font-size:15px;gap:20px;border:0}
 .erp .appbar .brand svg{background:white;color:var(--teal);height:48px!important;width:48px!important;padding:9px}
 .erp .appbar button{min-width:38px}
-.erp .appbar select{position:absolute;top:53px;left:var(--gutter);z-index:4;width:var(--company-width);max-width:none;height:40px;background:#fff;color:#202325;font-size:19px;font-weight:600;padding-left:0;text-overflow:ellipsis}
+
 .erp .user{display:grid;line-height:1.2;font-size:11px;margin-left:auto;margin-right:10px}
 .erp .user small{font-size:10px}
 .erp .badgeUser{display:grid;place-items:center;border:1px solid #ccc;border-radius:50%;height:30px;width:30px;font-size:12px}
-.erp nav{padding:0 var(--gutter) 0 calc(var(--gutter) + var(--company-width) + 22px);min-height:50px;border:0;border-bottom:1px solid #e8e8e8}
-.erp nav:before{content:"";border-left:1px solid #aaa;height:24px;position:absolute;left:calc(var(--gutter) + var(--company-width) + 12px)}
+.erp nav{padding:0 var(--gutter);min-height:50px;border:0;border-bottom:1px solid #e8e8e8}
+
 .erp nav summary,.erp nav>button{font-size:15px;font-weight:400;color:#43484a;gap:2px;padding-inline:8px}
 .erp nav summary svg{color:#898f91;width:14px!important}
 .erp nav .active{color:var(--teal);background:white}
@@ -748,11 +735,11 @@
  .erp .bcIntro{grid-template-columns:43% 1fr}
 }
 @media(max-width:1050px){
- .erp nav{padding:42px var(--gutter) 4px}
- .erp nav:before{display:none}
+ .erp nav{padding:4px var(--gutter)}
+ 
  .erp .register{height:calc(100dvh - 143px)}
  .erp .ledgerBody{gap:14px}
- .erp .appbar select{width:80vw}
+ 
  .erp .bcGroups>div>div{gap:5px}
 }
 @media(max-width:760px){
@@ -958,7 +945,7 @@
 .erp .worksheetBody fieldset:disabled{opacity:.78}
 .erp .register .sheet:has(table){width:min(93vw,1080px)}
 @media (min-width:1051px) and (max-width:1260px){
- .erp nav{padding-left:calc(var(--gutter) + var(--company-width) + 16px)}
+ 
  .erp nav summary,.erp nav>button{font-size:12px;padding-inline:3px}
  .erp .views{flex-basis:185px}
 }
@@ -1094,4 +1081,34 @@
  .erp .financeBook .dayRows td {white-space:normal;overflow:visible}
  .erp .financeBook .dayRows {font-size:10px}
  .erp .financeBook .dayRows tr {break-inside:avoid}
+}
+
+/* A single school name and five functional menus */
+.erp .schoolName{display:block;margin-right:10px;border-right:1px solid #c6cecf;padding-right:22px;font-weight:600;font-size:19px;max-width:28vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.erp nav details>div.moduleMenu{padding:10px;max-height:calc(100dvh - 165px);overflow:auto;min-width:234px}
+.erp .moduleMenu section>strong,.erp .navResults h3{display:block;margin:0;padding:6px 10px;font-size:13px;font-weight:600;letter-spacing:0;color:#45565d;border-bottom:1px solid var(--rule)}
+.erp nav .moduleMenu section+section{margin-top:8px}
+.erp nav details .moduleMenu button{font-size:14px;min-height:32px;padding:5px 10px;font-weight:400;text-align:left;white-space:normal;justify-content:flex-start;width:100%}
+.erp nav details:has(.accountingMenu){position:static}
+.erp nav details[open]>div.accountingMenu{left:var(--gutter);right:auto;width:min(930px,94vw);padding:14px 18px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:16px}
+.erp .accountingMenu section:nth-child(1){grid-row:1/3}
+.erp .accountingMenu section:nth-child(5){grid-row:2;grid-column:2}
+.erp nav .accountingMenu section+section{margin-top:0}
+.erp .navResults{overflow:auto;max-height:55dvh}
+.erp .navResults button{justify-content:space-between;gap:16px;font-weight:400;color:var(--dark);min-height:34px;padding:6px 10px}
+.erp .navResults button small{color:#526268}
+.erp .navResults section+section{margin-top:12px}
+@media(max-width:1000px){
+ .erp .schoolName{font-size:16px;max-width:23vw;margin-right:5px;padding-right:12px}
+ .erp nav details[open]>div.accountingMenu{width:auto;right:var(--gutter);grid-template-columns:repeat(2,minmax(0,1fr))}
+ .erp .accountingMenu section:nth-child(n){grid-row:auto;grid-column:auto}
+ .erp nav .moduleMenu section+section{margin-top:4px}
+}
+@media(max-width:720px){
+ .erp nav .schoolName{flex-basis:100%;max-width:100%;border:0;padding:4px 0}
+ .erp nav details{position:static}
+ .erp nav details[open]>div.moduleMenu{width:auto;left:var(--gutter);right:var(--gutter);padding:8px;max-height:calc(100dvh - 188px)}
+}
+@media(max-width:460px){
+ .erp nav details[open]>div.accountingMenu{grid-template-columns:1fr}
 }

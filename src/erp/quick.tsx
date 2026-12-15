@@ -54,7 +54,6 @@ const prompts = {
 export function QuickEntry({
   data,
   company,
-  branch,
   initial,
   copy,
   close,
@@ -63,7 +62,6 @@ export function QuickEntry({
 }: {
   data: Workspace;
   company: string;
-  branch: string;
   initial: Format;
   copy: Posted | undefined;
   close: () => void;
@@ -84,11 +82,6 @@ export function QuickEntry({
   );
   const [date, postDate] = useState(today);
   const [memo, describe] = useState(copy?.memo ?? "");
-  const [campus, setBranch] = useState(
-    copy?.branch ||
-      branch ||
-      (data.branches.length === 1 ? data.branches[0]!.code : ""),
-  );
   const [review, preview] = useState<{ body: Body; result: Preview }>();
   const [busy, setBusy] = useState(false),
     [error, warn] = useState("");
@@ -102,7 +95,6 @@ export function QuickEntry({
         d.kind === "Journal" &&
         !d.reversed_by &&
         d.posting_date === date &&
-        d.branch === campus &&
         d.amount === review.result.amount &&
         d.lines.length === 2 &&
         d.lines.some((l) => l.paise > 0 && l.account === dr) &&
@@ -125,12 +117,11 @@ export function QuickEntry({
         const r = await call<{ number: string }>("post", company, review.body);
         done(r.number);
       } else {
-        if (dateError || !memo.trim() || !campus)
-          throw Error(dateError || "Enter the branch and description.");
+        if (dateError || !memo.trim())
+          throw Error(dateError || "Enter a description.");
         const lines = quickLines(data, format, dr, cr, amount);
         const body = {
           kind: "Journal",
-          branch: campus,
           date,
           memo: memo.trim(),
           request: crypto.randomUUID(),
@@ -187,7 +178,7 @@ export function QuickEntry({
               {format} · ₹{money(review.result.amount)}
             </h3>
             <p>
-              {dateLabel(date)} · {campus} · {memo}
+              {dateLabel(date)} · {memo}
             </p>
             <Lines lines={review.result.lines} accounts={data.accounts} />
             {duplicate && (
@@ -262,21 +253,6 @@ export function QuickEntry({
                   value={date}
                   onChange={(e) => postDate(e.target.value)}
                 />
-              </label>
-              <label>
-                Branch
-                <select
-                  value={campus}
-                  onChange={(e) => setBranch(e.target.value)}
-                  required
-                >
-                  <option value="">Choose branch…</option>
-                  {data.branches.map((b) => (
-                    <option key={b.code} value={b.code}>
-                      {named(b)}
-                    </option>
-                  ))}
-                </select>
               </label>
               {select(format === "Transfer" ? "Cr" : "Dr")}
               {select(format === "Transfer" ? "Dr" : "Cr")}

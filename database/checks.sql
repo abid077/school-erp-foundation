@@ -12,10 +12,10 @@ declare
  c uuid; s text; inv jsonb; rec jsonb; journal jsonb; state jsonb; undo jsonb;
 begin
  perform set_config('request.jwt.claim.sub',owner_id,true);
- c:=(public.school_erp('create',null,'{"name":"Test campus","starts":"2026-04-01"}')->>'id')::uuid;
- perform public.school_erp('branch',c,'{"code":"WEST","name":"West"}');
+ c:=(public.school_erp('create',null,'{"name":"Test school","starts":"2026-04-01"}')->>'id')::uuid;
+
  perform public.school_erp('series',c,'{"kind":"Student","code":"PUP"}');
- s:=public.school_erp('student',c,'{"branch":"WEST","name":"Test student","grade":"X A","session":"2026-27"}')->>'number';
+ s:=public.school_erp('student',c,'{"name":"Test student","grade":"X A","session":"2026-27"}')->>'number';
  assert s='PUP-000001';
  inv:=jsonb_build_object('kind','Invoice','student',s,'date','2026-04-01','memo','April','request',gen_random_uuid(),
   'lines','[{"fee":"TUITION","amount":300000},{"fee":"TRANS","amount":100000}]'::jsonb);
@@ -29,12 +29,14 @@ begin
  state:=public.school_erp('workspace',c);
  assert jsonb_array_length(state->'documents')=2;
  assert state#>>'{documents,1,remaining}'='150000';
- assert state#>>'{documents,0,branch}'='WEST';
+ assert not (state?'branches') and not (state#>'{documents,0}'?'branch');
+ assert to_regclass('school.branches') is null;
+ assert not exists(select from information_schema.columns where table_schema='school' and column_name='branch');
  begin
   perform public.school_erp('post',c,rec||jsonb_build_object('request',gen_random_uuid()));
   raise exception 'Overpayment accepted';
  exception when raise_exception then if sqlerrm not like 'Invoice unavailable%' then raise; end if; end;
- journal:=jsonb_build_object('kind','Journal','request',gen_random_uuid(),'date','2026-04-03','memo','Expense','branch','MAIN',
+ journal:=jsonb_build_object('kind','Journal','request',gen_random_uuid(),'date','2026-04-03','memo','Expense',
   'lines','[{"account":"510300","side":"Debit","amount":12345},{"account":"110100","side":"Credit","amount":12344}]'::jsonb);
  begin
   perform public.school_erp('post',c,journal);
@@ -83,7 +85,7 @@ begin
  perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
  c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
  vendor_id:=public.school_erp('vendor',c,'{"name":"Supply Co","terms":15}')->>'number';
- bill:=jsonb_build_object('kind','Purchase','vendor',vendor_id,'external','B-123','memo','Electricity','branch','WEST',
+ bill:=jsonb_build_object('kind','Purchase','vendor',vendor_id,'external','B-123','memo','Electricity',
  'date','2026-05-01','request',gen_random_uuid(),'lines','[{"account":"510300","amount":100000},{"account":"510200","amount":20000}]'::jsonb);
  assert public.school_erp('preview',c,bill)#>>'{lines,2,account}'='210100';
  assert public.school_erp('post',c,bill)->>'number'='PI-000001';
@@ -112,7 +114,7 @@ begin
   perform public.school_erp('post',c,payment||jsonb_build_object('kind','Receipt','amount',100,'request',gen_random_uuid()));
   raise exception 'Receipt applied to purchase';
  exception when raise_exception then if sqlerrm not like 'Invoice unavailable%' then raise; end if; end;
- j:=jsonb_build_object('kind','Journal','request',gen_random_uuid(),'date','2026-04-03','memo','Expense','branch','MAIN',
+ j:=jsonb_build_object('kind','Journal','request',gen_random_uuid(),'date','2026-04-03','memo','Expense',
  'lines','[{"account":"210100","side":"Debit","amount":1000},{"account":"110100","side":"Credit","amount":1000}]'::jsonb);
  begin
   perform public.school_erp('post',c,j);
@@ -142,7 +144,7 @@ declare c uuid; x jsonb; a jsonb; v jsonb; r jsonb; id uuid:=gen_random_uuid(); 
 begin
  perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
  c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
- x:='{"title":"June","date":"2026-06-01","branch":"WEST","kind":"Invoice","memo":"June charges","fee":"TUITION","rows":[{"student":"PUP-000001","amount":10000}]}'::jsonb;
+ x:='{"title":"June","date":"2026-06-01","kind":"Invoice","memo":"June charges","fee":"TUITION","rows":[{"student":"PUP-000001","amount":10000}]}'::jsonb;
  for i in 1..2 loop
   a:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload',x);
   perform public.school_erp('batch_save',c,a);
@@ -152,7 +154,7 @@ begin
   assert r=public.school_erp('batch_post',c,a);
  end loop;
  n:=jsonb_array_length(public.school_erp('workspace',c)->'documents');
- x:='{"title":"Fees paid","date":"2026-06-05","branch":"WEST","kind":"Receipt","memo":"June receipt","bank":"110200","party":"PUP-000001","total":15000,"rows":[{"reference":"INV-000003","amount":10000},{"reference":"INV-000004","amount":5000}]}'::jsonb;
+ x:='{"title":"Fees paid","date":"2026-06-05","kind":"Receipt","memo":"June receipt","bank":"110200","party":"PUP-000001","total":15000,"rows":[{"reference":"INV-000003","amount":10000},{"reference":"INV-000004","amount":5000}]}'::jsonb;
  a:=jsonb_build_object('id',id,'revision',0,'payload',x);
  perform public.school_erp('batch_save',c,a);
  begin
@@ -173,7 +175,7 @@ begin
  assert public.school_erp('workspace',c)#>>'{documents,3,remaining}'='0';
  perform public.school_erp('member',c,jsonb_build_object('email',current_setting('test.other')||'@example.invalid','role','Accountant'));
  perform set_config('request.jwt.claim.sub',current_setting('test.other'),true);
- a:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload','{"title":"Office","kind":"Journal","date":"2026-06-06","memo":"Utilities","branch":"MAIN","rows":[{"account":"510300","side":"Debit","amount":2000},{"account":"110100","side":"Credit","amount":2000}]}'::jsonb);
+ a:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload','{"title":"Office","kind":"Journal","date":"2026-06-06","memo":"Utilities","rows":[{"account":"510300","side":"Debit","amount":2000},{"account":"110100","side":"Credit","amount":2000}]}'::jsonb);
  perform public.school_erp('batch_save',c,a);
  perform public.school_erp('batch_submit',c,a||'{"revision":1}'::jsonb);
  a:=a||'{"revision":2}'::jsonb;
@@ -187,12 +189,12 @@ begin
  assert public.school_erp('batch_post',c,a)->>'amount'='2000';
  -- Verify a vendor payment across two bills and rollback after a bad second line.
  x:=jsonb_build_object('kind','Purchase','vendor',public.school_erp('workspace',c)#>>'{vendors,0,number}',
-      'memo','School utilities','branch','WEST','date','2026-06-01','lines','[{"account":"510300","amount":12000}]'::jsonb);
+      'memo','School utilities','date','2026-06-01','lines','[{"account":"510300","amount":12000}]'::jsonb);
  for i in 2..3 loop
   perform public.school_erp('post',c,x||jsonb_build_object('request',gen_random_uuid(),'external','JUNE-'||i));
  end loop;
  n:=jsonb_array_length(public.school_erp('workspace',c)->'documents');
- x:='{"title":"June bills","date":"2026-06-06","branch":"WEST","kind":"Payment","memo":"Bill settlement","bank":"110200","total":25000,
+ x:='{"title":"June bills","date":"2026-06-06","kind":"Payment","memo":"Bill settlement","bank":"110200","total":25000,
      "rows":[{"reference":"PI-000002","amount":12000},{"reference":"PI-000003","amount":13000}]}'::jsonb||jsonb_build_object('party',x->>'vendor');
  a:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload',x);
  perform public.school_erp('batch_save',c,a);
@@ -219,7 +221,7 @@ begin
  perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
  c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
  vendor:=public.school_erp('workspace',c)#>>'{vendors,0,number}';
- x:='{"style":"Vouchers","title":"July","kind":"Journal","date":"2026-07-01","branch":"WEST","memo":"July batch","rows":[
+ x:='{"style":"Vouchers","title":"July","kind":"Journal","date":"2026-07-01","memo":"July batch","rows":[
   {"type":"Student","account":"PUP-000001","bal":"TUITION","amount":85000,"side":"Debit"},
   {"type":"Vendor","external":"VENDOR-42","bal":"510300","amount":23000,"side":"Credit"},
   {"type":"Bank Account","account":"110200","bal":"110100","amount":5000,"side":"Credit"},
@@ -237,7 +239,7 @@ begin
  n:=(docs#>>'{0,lines,0,entry}')::bigint;
  m:=(docs#>>'{1,lines,1,entry}')::bigint;
  assert n is not null and m is not null and n<>m;
- flags:='{"code":"110100","name":"Campus cash","subgroup":"Cash and bank","revision":1,"review_mode":"Match","direct":true,"blocked":false}';
+ flags:='{"code":"110100","name":"Office cash","subgroup":"Cash and bank","revision":1,"review_mode":"Match","direct":true,"blocked":false}';
  perform public.school_erp('account_settings',c,flags);
  begin
   perform public.school_erp('review',c,jsonb_build_object('entries',array[n]));
@@ -249,7 +251,7 @@ begin
  assert public.school_erp('unreview',c,review)->>'count'='2';
  perform public.school_erp('account_settings',c,flags||'{"revision":2,"blocked":true}'::jsonb);
  begin
-  perform public.school_erp('preview',c,jsonb_build_object('request',gen_random_uuid(),'date','2026-07-03','branch','WEST','memo','Blocked',
+  perform public.school_erp('preview',c,jsonb_build_object('request',gen_random_uuid(),'date','2026-07-03','memo','Blocked',
     'kind','Journal','lines','[{"account":"110100","side":"Debit","amount":500},{"account":"110200","side":"Credit","amount":500}]'::jsonb));
   raise exception 'blocked cash allowed';
  exception when raise_exception then if sqlerrm not like 'Account is blocked%' then raise; end if; end;
@@ -309,9 +311,9 @@ declare c uuid; x jsonb;
 begin
  perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
  c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
- x:='{"revision":0,"config":{"branch":"WEST","period":"Last month","sections":["Totals"],"shortcuts":["Day Book"],"watch":["110200"]}}';
+ x:='{"revision":0,"config":{"period":"Last month","sections":["Totals"],"shortcuts":["Day Book"],"watch":["110200"]}}';
  perform public.school_erp('personalize',c,x);
- assert public.school_erp('workspace',c)#>>'{personal,branch}'='WEST';
+ assert public.school_erp('workspace',c)#>>'{personal,period}'='Last month';
  x:='{"revision":0,"config":{"bank":"110200","income":"410100","expense":"510300","statement":"Profit and Loss","templates":[{"name":"Utilities","debit":"510300","credit":"110200","memo":"Monthly bill"}]}}';
  begin
   perform public.school_erp('finance_setup',c,jsonb_set(x,'{config,templates,0,debit}','"110300"'));

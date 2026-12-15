@@ -25,7 +25,6 @@ export function Setup({
   const code = { name: "code", label: "Code", pattern: ".{1,20}" };
   const name = { name: "name", label: "Name" };
   const buttons: Record<string, typeof edit> = {
-    Branches: { op: "branch", title: "New Branch", fields: [code, name] },
     "Fee Posting Setup": {
       op: "fee",
       title: "New Fee Head",
@@ -70,13 +69,6 @@ export function Setup({
             {add.title}
           </button>
         </div>
-      )}
-      {page === "Branches" && (
-        <Grid
-          title={page}
-          columns={["Code", "Name"]}
-          rows={data.branches.map((b) => [b.code, b.name])}
-        />
       )}
       {page === "Fee Posting Setup" && (
         <>

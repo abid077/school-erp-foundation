@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   Building2,
-  GraduationCap, Grid3X3, Search,
+  GraduationCap,
+  Grid3X3,
   LogOut,
-  Plus,
   ArrowRight,
 } from "lucide-react";
 import { call, message, yearStart, type Company } from "../erp/model";
@@ -86,8 +86,7 @@ function Login({ loading }: { loading: boolean }) {
           <span>FINANCE &amp; ADMINISTRATION</span>
           <h1>Accounting &amp; finance</h1>
           <p>
-            Manage transactions, banking and financial reports in one
-            workspace.
+            Manage transactions, banking and financial reports in one workspace.
           </p>
         </div>
         <svg
@@ -250,13 +249,6 @@ function Login({ loading }: { loading: boolean }) {
 
 function Companies({ user }: { user: User }) {
   const [companies, setCompanies] = useState<Company[]>();
-  const [selected, setSelected] = useState("");
-  const companyKey = "erp.company." + user.id;
-  function switchCompany(id:string) {
-    if(document.querySelector('[data-unsaved="true"]') && !window.confirm("Switch companies and discard unsaved changes?")) return;
-    setSelected(id);
-    try { sessionStorage.setItem(companyKey,id); } catch { /* Browser storage disabled */ }
-  }
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
@@ -266,9 +258,6 @@ function Companies({ user }: { user: User }) {
       .then((items) => {
         if (live) {
           setCompanies(items);
-          let previous: string | null = null;
-          try { previous = sessionStorage.getItem(companyKey); } catch { /* Browser storage disabled */ }
-          setSelected((id) => items.find(item=>item.id===(id||previous))?.id || items[0]?.id || "");
         }
       })
       .catch((err) => {
@@ -277,35 +266,35 @@ function Companies({ user }: { user: User }) {
     return () => {
       live = false;
     };
-  }, [reload,companyKey]);
-  const active = companies?.find((x) => x.id === selected);
+  }, [reload]);
+  const active = companies?.[0];
   return (
     <>
       <header className="appbar">
-        {active && <button aria-label="Explore pages" onClick={()=>window.dispatchEvent(new Event("erp:search"))}><Grid3X3/></button>}
-        <span className="brand"><GraduationCap />School ERP</span>
         {active && (
-          <select
-            aria-label="Company"
-            value={selected}
-            onChange={(e) => switchCompany(e.target.value)}
+          <button
+            aria-label="Explore pages"
+            onClick={() => window.dispatchEvent(new Event("erp:search"))}
           >
-            {companies?.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-        )}
-        {companies && (
-          <button onClick={() => setAdding(true)} title="Create company">
-            <Plus />
-            <span>Company</span>
+            <Grid3X3 />
           </button>
         )}
-        <span className="user"><small>Environment</small>{window.location.hostname==="school-erp-foundation.vercel.app" || window.location.hostname==="school-erp-foundation-abidnasim2016-7349.vercel.app" ? "Production" : "Preview"}</span>
-        {active && <button title="Tell Me (Alt+Q)" onClick={()=>window.dispatchEvent(new Event("erp:search"))}><Search/></button>}
-        <span className="badgeUser" title={user.email}>{user.email?.slice(0,2).toUpperCase()}</span>
+        <span className="brand">
+          <GraduationCap />
+          School ERP
+        </span>
+
+        <span className="user">
+          <small>Environment</small>
+          {window.location.hostname === "school-erp-foundation.vercel.app" ||
+          window.location.hostname ===
+            "school-erp-foundation-abidnasim2016-7349.vercel.app"
+            ? "Production"
+            : "Preview"}
+        </span>
+        <span className="badgeUser" title={user.email}>
+          {user.email?.slice(0, 2).toUpperCase()}
+        </span>
         <button
           title="Sign out"
           aria-label="Sign out"
@@ -333,32 +322,43 @@ function Companies({ user }: { user: User }) {
         </p>
       )}
       {active ? (
-        <RoleCenter company={active} key={active.id} userId={user.id} userName={String(user.user_metadata?.["full_name"] || user.email?.split("@")[0] || "").replace(/[0-9]+$/,"").replace(/[._-]/g," ").replace(/\b\w/g,c=>c.toUpperCase())}/>
+        <RoleCenter
+          company={active}
+          key={active.id}
+          userId={user.id}
+          userName={String(
+            user.user_metadata?.["full_name"] ||
+              user.email?.split("@")[0] ||
+              "",
+          )
+            .replace(/[0-9]+$/, "")
+            .replace(/[._-]/g, " ")
+            .replace(/\b\w/g, (c) => c.toUpperCase())}
+        />
       ) : companies ? (
         <section className="first">
           <Building2 />
           <h1>Set up your school</h1>
           <p>
-            Create a company to start its own books in Indian rupees. If you're
-            joining a school, ask its owner to add your verified email under
-            User Setup.
+            Set up your books in Indian rupees. If you’re joining a school, ask
+            its owner to add your verified email under User Setup.
           </p>
           <button className="primary" onClick={() => setAdding(true)}>
-            Create company
+            Set up school
           </button>
           <button onClick={() => setReload((r) => r + 1)}>
             Refresh access
           </button>
         </section>
       ) : (
-        !error && <p className="empty">Loading companies…</p>
+        !error && <p className="empty">Loading workspace…</p>
       )}
       {adding && (
         <FormCard
-          title="New Company"
-          description="Creates a main campus, an initial 12-month accounting period, number series, a chart of accounts and four fee heads."
+          title="School setup"
+          description="Set up the financial year and opening chart of accounts."
           fields={[
-            { name: "name", label: "Company name" },
+            { name: "name", label: "School name" },
             {
               name: "starts",
               label: "Financial year starts",
@@ -369,11 +369,8 @@ function Companies({ user }: { user: User }) {
           close={() => setAdding(false)}
           save={async (values) => {
             const { id } = await call<{ id: string }>("create", null, values);
-            setCompanies((list) => [
-              ...(list ?? []),
-              { id, name: values["name"]! },
-            ]);
-            switchCompany(id);
+            setCompanies([{ id, name: values["name"]! }]);
+
             setAdding(false);
           }}
         />

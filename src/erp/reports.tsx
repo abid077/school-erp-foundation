@@ -79,8 +79,6 @@ export function Report({
   page,
   data,
   company,
-  branch,
-  setBranch,
   drill,
   card,
   add,
@@ -90,8 +88,6 @@ export function Report({
   page: string;
   data: Workspace;
   company: string;
-  branch: string;
-  setBranch: (s: string) => void;
   drill: (code: string, from: string, to: string, side?: string) => void;
   card: (a: Account) => void;
   add: () => void;
@@ -111,7 +107,7 @@ export function Report({
   const [q, search] = useState(""),
     [focus, select] = useState("");
   const [fold, collapse] = useState<string[]>([]);
-  const docs = data.documents.filter((d) => !branch || d.branch === branch);
+  const docs = data.documents;
   const r = calculate(data.accounts, docs, from, to);
   const list = (page === cash ? r.liquid : r.all).filter(
     (x) =>
@@ -184,13 +180,7 @@ export function Report({
   const invalid = !!from && !!to && from > to;
   function download() {
     const rows: (string | number)[][] = [
-      [
-        company,
-        titleFor(page, data),
-        branch || "All branches",
-        from || "Inception",
-        to || "All dates",
-      ],
+      [company, titleFor(page, data), from || "Inception", to || "All dates"],
       ["No.", "Name", "Category", ...headers],
       ...list.map((x) => [
         x.a.code,
@@ -275,17 +265,6 @@ export function Report({
           {page === bs ? "As of" : "Ending Date"}
           <input type="date" value={to} onChange={(e) => end(e.target.value)} />
         </label>
-        <label>
-          Branch
-          <select value={branch} onChange={(e) => setBranch(e.target.value)}>
-            <option value="">All branches</option>
-            {data.branches.map((b) => (
-              <option key={b.code} value={b.code}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
         {(page === coa || page === cash) && (
           <label>
             Search accounts
@@ -311,8 +290,7 @@ export function Report({
       ) : (
         <>
           <p className="reportCaption">
-            {company} · {branch || "All branches"} ·{" "}
-            {from && dateLabel(from) + " – "}
+            {company} · {from && dateLabel(from) + " – "}
             {to ? dateLabel(to) : "All dates"} · INR
           </p>
           <div className="reportBody">

@@ -60,7 +60,7 @@ export function Bank({
     warn("");
   };
   const matches = unmatched.filter((l) =>
-    [l.d.number, l.d.memo, l.d.branch, money(l.amount)]
+    [l.d.number, l.d.memo, money(l.amount)]
       .join(" ")
       .toLowerCase()
       .includes(q.toLowerCase().trim()),
@@ -74,7 +74,6 @@ export function Bank({
         l.d.posting_date,
         l.d.number,
         l.d.memo,
-        l.d.branch,
         l.amount / 100,
         cleared.has(l.id) ? "Cleared" : "Outstanding",
       ]);
@@ -122,8 +121,8 @@ export function Bank({
   return (
     <section className="financeBook bankSheet">
       <p>
-        Match the entries on your bank statement across all branches. Unchecked
-        entries carry forward. This does not post a journal.
+        Match entries to your bank statement. Unchecked entries carry forward.
+        This does not post a journal.
       </p>
       <div className="reportFilters">
         <label>
@@ -232,7 +231,6 @@ export function Bank({
               <th>Posting Date</th>
               <th>Document No.</th>
               <th>Description</th>
-              <th>Branch</th>
               <th className="num">Money In</th>
               <th className="num">Money Out</th>
             </tr>
@@ -262,7 +260,6 @@ export function Bank({
                   </button>
                 </td>
                 <td>{d.memo}</td>
-                <td>{d.branch}</td>
                 <td className="num">{amount > 0 ? money(amount) : "–"}</td>
                 <td className="num">{amount < 0 ? money(-amount) : "–"}</td>
               </tr>
@@ -308,7 +305,6 @@ export function Bank({
                     "Date",
                     "Document",
                     "Description",
-                    "Branch",
                     "Amount (₹)",
                     "Status",
                   ].map((h) => (
@@ -354,14 +350,7 @@ export function Bank({
                       "Book balance",
                       inspect.book_balance / 100,
                     ],
-                    [
-                      "Date",
-                      "Document",
-                      "Description",
-                      "Branch",
-                      "Amount",
-                      "Status",
-                    ],
+                    ["Date", "Document", "Description", "Amount", "Status"],
                     ...statementRows(inspect),
                   ],
                 )

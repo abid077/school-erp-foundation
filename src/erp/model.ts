@@ -1,18 +1,39 @@
 export type Company = { id: string; name: string };
 export type Named = { code: string; name: string };
-export type Account = Named & { category: string; purpose: string; direct?:boolean; blocked?:boolean; subgroup?:string; review_mode?:string; revision?:number };
+export type Account = Named & {
+  category: string;
+  purpose: string;
+  direct?: boolean;
+  blocked?: boolean;
+  subgroup?: string;
+  review_mode?: string;
+  revision?: number;
+};
 export type Student = {
   number: string;
   name: string;
-  branch: string;
   posting_group?: string;
   grade: string;
   session: string;
 };
-export type Vendor = { number: string; name: string; posting_group: string; terms: number };
+export type Vendor = {
+  number: string;
+  name: string;
+  posting_group: string;
+  terms: number;
+};
 export type Group = Named & { party: "Student" | "Vendor"; account: string };
-export type Kind = "Purchase" | "Payment" | "Invoice" | "Receipt" | "Journal" | "Reversal";
-export type Line = { entry?:number; review?:string|null; reviewer?:string|null; reviewed_at?:string|null; account: string; paise: number; fee?: string | null };
+export type Kind =
+  "Purchase" | "Payment" | "Invoice" | "Receipt" | "Journal" | "Reversal";
+export type Line = {
+  entry?: number;
+  review?: string | null;
+  reviewer?: string | null;
+  reviewed_at?: string | null;
+  account: string;
+  paise: number;
+  fee?: string | null;
+};
 export type Preview = {
   vendor?: string | null;
   control?: string | null;
@@ -20,12 +41,11 @@ export type Preview = {
   due_date?: string | null;
   lines: Line[];
   amount: number;
-  branch: string;
   student: string | null;
 };
 export type Posted = Preview & {
-  batch?:string|null;
-  posted_by?:string;
+  batch?: string | null;
+  posted_by?: string;
   number: string;
   kind: Kind;
   movement?: number | null;
@@ -39,12 +59,11 @@ export type Posted = Preview & {
   remaining: number | null;
 };
 export type Workspace = {
-  personal?:import("./accounting").Preferences|null;
-  finance?:import("./accounting").FinanceSettings|null;
+  personal?: import("./accounting").Preferences | null;
+  finance?: import("./accounting").FinanceSettings | null;
   statements?: import("./accounting").Statement[];
   batches?: import("./batches").Batch[];
   role: "Owner" | "Accountant" | "Viewer";
-  branches: Named[];
   series: { kind: string; prefix: string; next_no: number }[];
   periods: { starts: string; ends: string; closed: boolean }[];
   accounts: Account[];

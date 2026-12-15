@@ -187,7 +187,6 @@ export type FinanceSettings = {
 export type Preferences = {
   revision: number;
   period: string;
-  branch: string;
   shortcuts: string[];
   sections: string[];
   watch: string[];
@@ -204,16 +203,12 @@ export const sections = [
 export const personalDefaults: Preferences = {
   revision: 0,
   period: "Financial year",
-  branch: "",
   shortcuts: [
     "Chart of Accounts",
     "General Ledger Entries",
     "General Journals",
     dayBook,
-    "Cash & Bank Book",
     "Trial Balance",
-    "Income & Expenditure",
-    "Balance Sheet",
   ],
   sections,
   watch: [],

@@ -61,8 +61,8 @@ const flags = [
   "Trade Payables",
   "Blocked",
 ];
-import {canDirect,titleFor} from "./accounting";
-export {canDirect};
+import { canDirect, titleFor } from "./accounting";
+export { canDirect };
 export function rangeFilter(
   rows: Totals[],
   from: string,
@@ -85,10 +85,9 @@ export function rangeFilter(
   };
 }
 export function Chart({
-  period, data,
+  period,
+  data,
   company,
-  branch,
-  setBranch,
   card,
   add,
   done,
@@ -96,10 +95,9 @@ export function Chart({
   drill,
   go,
 }: {
-  period?: {from:string;through:string}|undefined;data: Workspace;
+  period?: { from: string; through: string } | undefined;
+  data: Workspace;
   company: string;
-  branch: string;
-  setBranch: (s: string) => void;
   card: (a: Account) => void;
   add: () => void;
   done: (s: string) => void;
@@ -108,10 +106,12 @@ export function Chart({
   go: (p: string) => void;
 }) {
   const [from, setFrom] = useState(
-    period?.from??data.periods.find((p) => p.starts <= today() && p.ends >= today())
-      ?.starts ?? yearStart(),
+    period?.from ??
+      data.periods.find((p) => p.starts <= today() && p.ends >= today())
+        ?.starts ??
+      yearStart(),
   );
-  const [through, setThrough] = useState(period?.through??today());
+  const [through, setThrough] = useState(period?.through ?? today());
   const [view, setView] = useState("All"),
     [query, search] = useState(""),
     [cat, category] = useState("");
@@ -126,7 +126,7 @@ export function Chart({
     [error, warn] = useState("");
   const [fold, setFold] = useState<string[]>([]),
     [flat, layout] = useState(false);
-  const docs = data.documents.filter((d) => !branch || branch === d.branch);
+  const docs = data.documents;
   const all = calculate(data.accounts, docs, from, through).all;
   const rows = all.filter(
     ({ a, dr, cr }) =>
@@ -305,7 +305,7 @@ export function Chart({
           disabled={invalid}
           onClick={() =>
             exportRows("Chart of Accounts", [
-              [branch || "All branches", from, through],
+              [from, through],
               [...columns, "Subcategory"],
               ...rows.map((x) => [
                 x.a.code,
@@ -368,20 +368,6 @@ export function Chart({
             <details open>
               <summary>Filter totals by…</summary>
               <label>
-                Branch
-                <select
-                  value={branch}
-                  onChange={(e) => setBranch(e.target.value)}
-                >
-                  <option value="">All branches</option>
-                  {data.branches.map((b) => (
-                    <option key={b.code} value={b.code}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
                 Starting Date
                 <input
                   type="date"
@@ -414,7 +400,6 @@ export function Chart({
                 category("");
                 search("");
                 setView("All");
-                setBranch("");
                 setFrom("");
                 setThrough("");
                 setFold([]);
@@ -543,7 +528,7 @@ export function Chart({
             <h3>Reports</h3>
             {[bs, pl].map((p) => (
               <button key={p} onClick={() => go(p)}>
-                {titleFor(p,data)}
+                {titleFor(p, data)}
               </button>
             ))}
           </section>
