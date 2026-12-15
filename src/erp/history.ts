@@ -1,0 +1,60 @@
+import type { Posted } from "./model";
+import { ageInvoices } from "./trade";
+
+// Rebuild open balances from movements effective by cutoff. Filtering the
+// visible list must not change applications or the running account balance.
+export function atDate(docs: Posted[], cutoff: string) {
+  if (!cutoff) return docs;
+  const eligible = docs.filter((d) => d.posting_date <= cutoff);
+  const open = new Map(
+    ageInvoices(eligible, cutoff).map((x) => [x.d.number, x.amount]),
+  );
+  const reversed = new Map(
+    eligible.filter((d) => d.reverses).map((d) => [d.reverses, d.number]),
+  );
+  return eligible.map((d) => ({
+    ...d,
+    reversed_by: reversed.get(d.number) ?? null,
+    remaining:
+      ["Purchase", "Invoice"].includes(d.kind) && !reversed.has(d.number)
+        ? (open.get(d.number) ?? 0)
+        : null,
+  }));
+}
+export function balancesByEntry(docs: Posted[], gl: boolean) {
+  const totals = new Map<string, number>(),
+    entries = new Map<string, number>();
+  for (const d of [...docs].sort(
+    (x, y) =>
+      x.posting_date.localeCompare(y.posting_date) ||
+      x.posted_at.localeCompare(y.posted_at) ||
+      x.number.localeCompare(y.number),
+  )) {
+    if (!gl && !d.vendor && !d.student) continue;
+    (gl ? d.lines : [{ account: d.control!, paise: d.movement! }]).forEach(
+      (l, i) => {
+        const key = gl ? l.account : d.vendor || d.student!;
+        const amount = (totals.get(key) ?? 0) + l.paise;
+        totals.set(key, amount);
+        entries.set(d.number + "-" + i, amount);
+      },
+    );
+  }
+  return entries;
+}
+export function applications(docs: Posted[], doc: Posted) {
+  const byNo = new Map(docs.map((d) => [d.number, d]));
+  const base = byNo.get(doc.reverses ?? "") ?? doc;
+  const target = byNo.get(base.applies_to ?? "") ?? base;
+  const linked = new Set([
+    target.number,
+    ...docs.filter((d) => d.applies_to === target.number).map((d) => d.number),
+  ]);
+  return docs
+    .filter((d) => linked.has(d.number) || linked.has(d.reverses ?? ""))
+    .sort(
+      (a, b) =>
+        a.posting_date.localeCompare(b.posting_date) ||
+        a.posted_at.localeCompare(b.posted_at),
+    );
+}

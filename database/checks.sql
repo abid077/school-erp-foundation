@@ -212,6 +212,59 @@ begin
  assert public.school_erp('workspace',c)#>>'{documents,2,remaining}'='2000';
  assert public.school_erp('workspace',c)#>>'{documents,3,remaining}'='0';
 end $batch$;
+do $ledger$
+declare
+ c uuid; a jsonb; x jsonb; b jsonb; v jsonb; docs jsonb; flags jsonb; vendor text; n bigint; m bigint; review jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
+ c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
+ vendor:=public.school_erp('workspace',c)#>>'{vendors,0,number}';
+ x:='{"style":"Vouchers","title":"July","kind":"Journal","date":"2026-07-01","branch":"WEST","memo":"July batch","rows":[
+  {"type":"Student","account":"PUP-000001","bal":"TUITION","amount":85000,"side":"Debit"},
+  {"type":"Vendor","external":"VENDOR-42","bal":"510300","amount":23000,"side":"Credit"},
+  {"type":"Bank Account","account":"110200","bal":"110100","amount":5000,"side":"Credit"},
+  {"type":"G/L Account","account":"110100","bal":"110200","amount":5000,"side":"Credit"}
+ ]}';
+ x:=jsonb_set(x,'{rows,1,account}',to_jsonb(vendor));
+ a:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload',x);
+ perform public.school_erp('batch_save',c,a);
+ a:=a||'{"revision":1}';
+ v:=public.school_erp('batch_preview',c,a);
+ assert v#>>'{items,0,control}'='110900' and v#>>'{items,1,control}'='210900';
+ b:=public.school_erp('batch_post',c,a||jsonb_build_object('preview',v->'items'));
+ assert b->>'amount'='118000';
+ docs:=public.school_erp('workspace',c)->'documents';
+ n:=(docs#>>'{0,lines,0,entry}')::bigint;
+ m:=(docs#>>'{1,lines,1,entry}')::bigint;
+ assert n is not null and m is not null and n<>m;
+ flags:='{"code":"110100","name":"Campus cash","subgroup":"Cash and bank","revision":1,"review_mode":"Match","direct":true,"blocked":false}';
+ perform public.school_erp('account_settings',c,flags);
+ begin
+  perform public.school_erp('review',c,jsonb_build_object('entries',array[n]));
+  raise exception 'unbalanced review accepted';
+ exception when raise_exception then if sqlerrm not like 'Selected debits%' then raise; end if; end;
+ review:=public.school_erp('review',c,jsonb_build_object('entries',array[n,m]));
+ assert review->>'count'='2';
+ assert public.school_erp('workspace',c)#>>'{documents,0,lines,0,review}'=review->>'review';
+ assert public.school_erp('unreview',c,review)->>'count'='2';
+ perform public.school_erp('account_settings',c,flags||'{"revision":2,"blocked":true}'::jsonb);
+ begin
+  perform public.school_erp('preview',c,jsonb_build_object('request',gen_random_uuid(),'date','2026-07-03','branch','WEST','memo','Blocked',
+    'kind','Journal','lines','[{"account":"110100","side":"Debit","amount":500},{"account":"110200","side":"Credit","amount":500}]'::jsonb));
+  raise exception 'blocked cash allowed';
+ exception when raise_exception then if sqlerrm not like 'Account is blocked%' then raise; end if; end;
+ x:=jsonb_set(x,'{rows}',jsonb_build_array(
+  jsonb_build_object('type','Student','account','PUP-000001','bal','110200','amount',30000,'side','Credit','reference',b#>>'{items,0,number}'),
+  jsonb_build_object('type','Vendor','account',vendor,'bal','110200','amount',23000,'side','Debit','reference',b#>>'{items,1,number}')));
+ a:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload',x);
+ perform public.school_erp('batch_save',c,a);
+ a:=a||'{"revision":1}';
+ v:=public.school_erp('batch_preview',c,a);
+ b:=public.school_erp('batch_post',c,a||jsonb_build_object('preview',v->'items'));
+ docs:=public.school_erp('workspace',c)->'documents';
+ assert docs#>>'{5,remaining}'='55000' and docs#>>'{4,remaining}'='0';
+ assert docs#>>'{1,movement}'='-30000' and docs#>>'{0,movement}'='23000';
+end $ledger$;
 reset role;
 do $checks$
 begin

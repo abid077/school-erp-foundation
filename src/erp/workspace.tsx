@@ -1,3 +1,4 @@
+import {Chart} from "./chart";
 import {Report,reports,pl,bs,cash,FinanceInsights} from "./reports";
 import {Worksheet,BatchList,type Batch,journals,registersPage,queue,pageOf} from "./batches";
 import { useState, useEffect, useMemo } from "react";
@@ -131,6 +132,7 @@ export function RoleCenter({company,userName,userId}:{company:Company;userName:s
     refresh((v) => v + 1);
   };
   function go(target: string) {
+    if(target!==page&&document.querySelector('.worksheet[data-unsaved="true"]')&&!window.confirm("Leave without saving your journal changes?"))return;
     setPage(target);
     setNotice("");
     show(null);
@@ -207,14 +209,14 @@ export function RoleCenter({company,userName,userId}:{company:Company;userName:s
           <RefreshCw />
         </button>
       </nav>
-      <main className={"work"+(registers.includes(page)?" ledgerWork":"")}>
+      <main className={"work"+((registers.includes(page)||page===accounts)?" ledgerWork":"")}>
         {notice && (
           <div role="status">
             {notice}
             <button onClick={() => setNotice("")}>Dismiss</button>
           </div>
         )}
-        {page!==home && !registers.includes(page) && <div className="heading">
+        {page!==home && page!==accounts && !registers.includes(page) && <div className="heading">
           {page !== home && (
             <button aria-label="Role Center" onClick={() => go(home)}>
               <ArrowLeft />
@@ -609,7 +611,9 @@ function Books({userName,userId,
         {documentGrid(docs.slice(0,8),true)}
       </>}
       {registers.includes(page)&&<Ledger key={page+JSON.stringify(scope)} page={page} data={data} scope={company.id+":"+userId} initial={{...(page===target?scope:{}),branch}} onBranch={filterBranch}
-        open={d=>view([d.number])} account={accountCard}
+        company={company.id} done={done} open={d=>view([d.number])} account={accountCard}
+        related={(d,toGL)=>drill(toGL?gl:d.vendor?apPage:ledger,{fields:{"Document No.":"="+d.number}})}
+        settle={d=>draft({kind:d.vendor?"Payment":"Receipt",reference:d.number})}
         party={d=>{if(d.vendor)vendorCard(vendorById.get(d.vendor)!);else if(d.student)studentCard(studentById.get(d.student)!)}}
         actions={canPost&&(page===gl?journal:page===ledger?<>{invoice}{receipt}</>:<>{purchase}{payment}</>)}/>}
       {page===vendors&&<Grid title={vendors} columns={["No.","Name","Vendor Posting Group","Terms (days)","Balance (₹)"]}
@@ -705,7 +709,10 @@ function Books({userName,userId,
           />
         </>
       )}
-      {reports.includes(page)&&<Report key={page} page={page} company={company.name} data={data}
+      {page===accounts&&<Chart data={data} branch={branch} setBranch={filterBranch} card={accountCard}
+        company={company.id} done={done} add={()=>show({type:"newAccount"})} open={d=>view([d.number])}
+        drill={filters=>drill(gl,filters)} go={go}/>}
+      {page!==accounts&&reports.includes(page)&&<Report key={page} page={page} company={company.name} data={data}
         period={page===target&&scope.from&&scope.through?{from:scope.from,through:scope.through}:undefined}
         branch={branch} setBranch={filterBranch} card={accountCard} add={()=>show({type:"newAccount"})}
         drill={(account,from,through)=>drill(gl,{account,from,through})}/>}

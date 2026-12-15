@@ -1,6 +1,6 @@
 export type Company = { id: string; name: string };
 export type Named = { code: string; name: string };
-export type Account = Named & { category: string; purpose: string };
+export type Account = Named & { category: string; purpose: string; direct?:boolean; blocked?:boolean; subgroup?:string; review_mode?:string; revision?:number };
 export type Student = {
   number: string;
   name: string;
@@ -12,7 +12,7 @@ export type Student = {
 export type Vendor = { number: string; name: string; posting_group: string; terms: number };
 export type Group = Named & { party: "Student" | "Vendor"; account: string };
 export type Kind = "Purchase" | "Payment" | "Invoice" | "Receipt" | "Journal" | "Reversal";
-export type Line = { account: string; paise: number; fee?: string | null };
+export type Line = { entry?:number; review?:string|null; reviewer?:string|null; reviewed_at?:string|null; account: string; paise: number; fee?: string | null };
 export type Preview = {
   vendor?: string | null;
   control?: string | null;

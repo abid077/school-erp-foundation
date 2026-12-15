@@ -900,3 +900,107 @@
 .erp .recordStats button.late{border-left-color:#c94536}
 .erp .recordStats button.late strong{color:#b33626}
 .erp .recordStats button:hover{background:#d8f2f4}
+
+
+/* Finance lists and journal worksheets */
+.erp .chart .ledgerScroll th{height:50px;min-width:115px;padding:4px 8px;white-space:normal;line-height:1.25}
+.erp .chart .ledgerScroll th:nth-child(2){min-width:225px}
+.erp .chart .ledgerScroll td.num button{color:#00747f;font-variant-numeric:tabular-nums;min-width:84px;text-align:right}
+.erp .chart .ledgerScroll td.num button:disabled{opacity:.76;color:#43545b}
+.erp .chart .ledgerScroll .accountBand td{font-weight:600;background:#e4ebee;box-shadow:none}
+.erp .chart .ledgerScroll .accountBand.sub td{background:#edf1f2}
+.erp .chart .ledgerScroll .accountBand button{display:flex;align-items:center;font-weight:600;color:#293b40}
+.erp .chart .ledgerScroll .accountBand td.num button{justify-content:flex-end}
+.erp .chart .ledgerScroll .sub td:first-child{padding-left:23px}
+.erp .chart .ledgerScroll td:nth-child(2) button{color:#223437}
+.erp .chart .ledgerScroll .accountBand svg{color:var(--teal);width:14px!important}
+.erp .chart .views.facts>.bigMoney{font-weight:300;font-size:24px;line-height:1.3}
+.erp .chart .facts .entryLink{display:flex;align-items:flex-start;justify-content:space-between;width:100%;border-bottom:1px solid #ced5d7;font-size:12px;gap:8px;padding:7px 0;white-space:normal}
+.erp .entryLink small{display:block;font-size:12px;color:#65747c}
+.erp .facts h3{font-size:14px;font-weight:600;border-bottom:1px solid #c4ccce;padding-bottom:6px}
+.erp .chart .facts h3:first-of-type{margin-top:15px;font-size:16px;overflow-wrap:anywhere}
+.erp .views>button{display:flex;width:100%;white-space:normal}
+.erp .register .reviewbar,.erp .journalFooter{display:flex;align-items:center;gap:9px;flex-wrap:wrap;border-bottom:1px solid #c5ced0;min-height:38px;font-size:13px}
+.erp .register .reviewbar{background:#e1f2f3}
+.erp .reviewbar button,.erp .journalFooter button{color:var(--teal);font-size:13px}
+.erp .reviewbar button:last-child,.erp .journalFooter span:last-child{margin-left:auto}
+.erp .ledgerScroll .reviewCheck,.erp .ledgerScroll th:has(input[type=checkbox]){width:44px;min-width:44px;padding:8px}
+.erp .ledgerScroll td button:focus-visible{outline-offset:-2px}
+.erp .ledgerScroll th{z-index:2}
+.erp .ledgerScroll.frozen th:first-child{z-index:3}
+.erp .register .views>details>summary{list-style:none}
+.erp .register .views>details>summary:after{content:"";width:7px;height:7px;border-right:1px solid;border-bottom:1px solid;transform:rotate(-45deg);margin-left:auto;margin-right:6px}
+.erp .register .views>details[open]>summary:after{transform:rotate(45deg)}
+.erp .register .sums{font-size:12px;min-height:31px;padding:6px 8px;color:#31464d}
+.erp .ribbon>svg{margin-left:2px}
+.erp .register .views>button.picked{color:#006972}
+.erp .journalActions button[aria-pressed=true]{border-bottom:2px solid var(--teal);color:#006f79;font-weight:600;background:#eaf7f7}
+.erp .journalActions label{display:flex;gap:6px;align-items:center;white-space:nowrap;margin-left:auto}
+.erp .journalActions select{min-width:140px;max-width:190px}
+.erp .journalGrid{max-height:48dvh;min-height:200px;background:#f5f6f7;border-bottom:1px solid #c3ccce}
+.erp .journalGrid .sheetGrid th{background:#ecf0f2;font-weight:400;height:38px}
+.erp .journalGrid .sheetGrid tr{background:white}
+.erp .journalGrid .sheetGrid tr:hover{background:#eef7f8}
+.erp .journalGrid .sheetGrid tr[aria-selected=true]{background:#b8e8ec}
+.erp .journalGrid .sheetGrid td{border-right:1px solid #dbe3e5;padding:1px 5px}
+.erp .journalGrid td:first-child,.erp .journalGrid th:first-child{position:sticky;left:0;background:inherit;z-index:1;border-right:1px solid #c0c9cc}
+.erp .journalGrid .sheetGrid th:first-child{z-index:2}
+.erp .journalGrid .sheetGrid select{max-width:190px;font-size:13px}
+.erp .journalGrid .sheetGrid input.amt{width:115px}
+.erp .journalGrid .sheetGrid input:not(.amt){min-width:128px}
+.erp .journalGrid .sheetGrid input:not(.amt):not([type=date]){width:185px}
+.erp .journalGrid .sheetGrid .amt:focus{outline:1px solid #007c87;background:white}
+.erp .journalFooter{padding:5px 0;color:#52656b;font-size:12px}
+.erp .worksheet textarea{width:100%;font:13px/1.5 monospace;border:1px solid #7d9094;padding:10px}
+.erp .worksheetBody aside dl>div:last-child{font-weight:600}
+.erp .worksheetBody aside dl>div:last-child dd{font-size:18px}
+.erp .worksheetBody aside dl>div{align-items:baseline}
+.erp .worksheetBody fieldset:disabled{opacity:.78}
+.erp .register .sheet:has(table){width:min(93vw,1080px)}
+@media (min-width:1051px) and (max-width:1260px){
+ .erp nav{padding-left:calc(var(--gutter) + var(--company-width) + 16px)}
+ .erp nav summary,.erp nav>button{font-size:12px;padding-inline:3px}
+ .erp .views{flex-basis:185px}
+}
+@media (max-width:760px){
+ .erp .register .views>button{width:auto;display:inline-flex}
+ .erp .register .views.facts{max-height:165px}
+ .erp .journalFooter span:last-child{margin:0}
+}
+@media print{
+ .erp .work:has(.register dialog[open])>.register{display:block!important;position:static;height:auto}
+ .erp .register:has(dialog[open])>:not(dialog){display:none!important}
+ .erp .register dialog[open] td button.link{display:block!important;color:black;font-size:12px}
+ .erp .register dialog[open] .scroll{overflow:visible;max-height:none}
+ .erp .register .sheet:has(table){width:100%}
+ .erp .register .reviewbar{display:none}
+ .erp .chart .ledgerScroll :is(td,th){white-space:normal;min-width:auto;padding:1px;font-size:9px}
+ .erp .chart .ledgerScroll td button,.erp .chart .ledgerScroll td.num button{min-width:auto;font-size:9px}
+}
+
+.erp .chart .ledgerScroll td:nth-child(4) button{color:var(--teal);text-decoration:none}
+.erp .chart .ledgerScroll th.num{white-space:normal;min-width:105px;max-width:116px}
+.erp .chart .ledgerScroll .accountBand td:not(:first-child){font-size:12px}
+.erp .journalSheet .fasttab{padding:10px 0 0;gap:7px 20px}
+.erp .journalSheet .journalGrid{min-height:150px}
+.erp .journalSheet h3{margin-top:15px}
+@media (min-width:861px) and (max-width:1420px){
+ .erp .journalSheet .fasttab{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .erp .journalSheet .fasttab label{grid-template-columns:109px minmax(0,1fr)}
+ .erp .journalSheet .sheetGrid input.amt{width:95px}
+ .erp .journalSheet .journalGrid .sheetGrid select{max-width:145px}
+ .erp .journalSheet .sheetGrid td,.erp .journalSheet .sheetGrid th{padding-inline:4px}
+ .erp .register .ribbon{scrollbar-width:thin}
+ .erp .register .ribbon button{padding-inline:5px;gap:4px}
+ .erp .chart .ledgerScroll th:nth-child(2){min-width:184px}
+ .erp .chart .ledgerScroll th:first-child{min-width:85px}
+}
+@media(max-width:1180px) and (min-width:761px){
+ .erp .ledgerBody .views{flex-basis:174px}
+ .erp .journalSheet{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ .erp .journalSheet aside{border:0;padding:0;min-height:0}
+ .erp .journalSheet aside dl{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+ .erp .journalSheet aside dl>div{gap:8px}
+ .erp .journalSheet aside h2{margin:0;font-size:14px}
+ .erp .journalSheet aside h3{margin-top:10px}
+}
