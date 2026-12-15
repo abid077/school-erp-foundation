@@ -21,10 +21,10 @@ export function calculate(accounts:Account[],docs:Posted[],from:string,to:string
  }
  const all=[...lines.values()];
  const total=(category:string,key:"change"|"closing")=>all.reduce((n,x)=>n+(x.a.category===category?x[key]:0),0);
- const income=-total("Income","change"),expenses=total("Expense","change");
- const retained=-total("Income","closing")-total("Expense","closing");
+ const income=0-total("Income","change"),expenses=total("Expense","change");
+ const retained=0-total("Income","closing")-total("Expense","closing");
  const assets=total("Asset","closing");
- const funding=-total("Liability","closing")-total("Fund","closing")+retained;
+ const funding=0-total("Liability","closing")-total("Fund","closing")+retained;
  const liquid=all.filter(x=>["Bank","Cash"].includes(x.a.purpose));
  return {all,income,expenses,retained,assets,funding,liquid};
 }

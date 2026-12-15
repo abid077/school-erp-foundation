@@ -1,3 +1,4 @@
+import {matches} from "./filters";
 import {expect,it} from "vitest";
 import {calculate} from "./reports";
 import type {Posted,Account} from "./model";
@@ -37,4 +38,16 @@ it("includes the reversing lines on the reversal date",()=>{
  expect(r.income).toBe(-30000);
  expect(r.assets).toBe(40000);
  expect(r.assets).toBe(r.funding);
+});
+
+it("filters exact amounts, ranges and comparisons in rupees",()=>{
+ expect(matches(150031,"1,500..1500.31",true)).toBe(true);
+ expect(matches(150031,">1500.31",true)).toBe(false);
+ expect(matches(-3001,"<=-30",true)).toBe(true);
+ expect(matches(0,"<>0",true)).toBe(false);
+});
+it("can include several document series or exclude an exact value",()=>{
+ expect(matches("INV-000045","inv*|REC*")).toBe(true);
+ expect(matches("PI-000045","INV*|REC*")).toBe(false);
+ expect(matches("Credit","<>credit")).toBe(false);
 });

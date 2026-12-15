@@ -6,7 +6,7 @@ The app uses the existing TanStack Start client and Supabase Auth. There is no i
 
 Use Node 24 and the existing Bun lockfile with `bun install --frozen-lockfile`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in an ignored .env.local for local development. Use the public browser key only. Run `npm run dev`. For checks use `npx tsc --noEmit`, `npm test` and `npm run build`.
 
-Migration 20261214162206 (school_finance_foundation) is already applied to the School ERP project. For a **fresh** Supabase instance, apply database/001_school_finance.sql followed by database/002_trade_subledgers.sql once each. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
+Migration 20261214162206 (school_finance_foundation) is already applied to the School ERP project. For a **fresh** Supabase instance, apply database/001_school_finance.sql then database/002_trade_subledgers.sql and database/003_accounting_worksheets.sql once each. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
 
 Run database/checks.sql as database owner in a test project in a single SQL session. The transaction rolls back the temporary users, company and posting tests. It exercises isolation, branch propagation, preview, partial payment, duplicate requests, closed periods, unbalanced journals, direct control account posting and reversals.
 
@@ -28,8 +28,22 @@ Run database/checks.sql as database owner in a test project in a single SQL sess
 5. Use Finance → Control Account Reconciliation to compare open invoices, signed ledger movements and control totals. Earlier manual journals stay visible as unlinked entries. Review these individually even if their net is zero. The aging report reconstructs open amounts through the cutoff, excluding reversals effective by that date. Pre-upgrade student fees use their posting date as the due date.
 6. In the ledger, select a source number to open its card or a document number to see applications and accounting lines. The bookmark action stores personal filter preferences in this browser. Use Alt+Q to find pages, students, vendors, accounts and documents.
 
+## Journals and approvals
+
+1. Use Journals → General Journals for a balanced, multi-line G/L voucher. Select a branch, posting date and description. The right pane totals debits and credits. Save an incomplete batch and resume from Journal Batches. The revision check protects another user's changes.
+2. Use Fee Generation Worksheet to bill a class or a manual selection. Set one fee head, amount, branch and due date. Suggest Students replaces the selection. Adjust individual amounts before posting. Each selected student gets a separate invoice. An empty due date defaults to the posting date. Check earlier runs before creating a new batch for the same month.
+3. For a single student or vendor, enter the bank or cash account and payment total. Apply Oldest First allocates in due-date order. Adjust individual lines to match remittance advice. The full payment must be allocated. Each applied amount creates a separate receipt or payment number within one register. No money is transferred by the application.
+4. Save, then Preview Posting. Review all entries. Post Batch commits the entire batch together. Each batch accepts up to 100 lines. An accountant can optionally choose Send for Approval. While pending, an owner other than the submitter must approve and post. The submitter or an owner can reopen it. This does not enforce review on all postings.
+5. Use G/L Registers to drill into a posted batch or find individual documents. Corrections use the existing document reversal workflow.
+
+## Financial reports and lists
+
+Trial Balance shows signed opening balances, movement and separate closing debits and credits. Income & Expenditure uses period activity. Balance Sheet carries cumulative surplus or deficit into funds. Use Cash & Bank Book for liquid account movements. Dates are inclusive. Select an amount for the account ledger and relevant date range. The ledger shows both sides of the account. Report CSV values are rupees.
+
+Choose Columns on a ledger to tailor its display and CSV export. Pin the first column for horizontal scrolling. Use field filters such as INV*|REC*, =MAIN, <>0 or 100..500. Monetary filters use rupees. Save views per browser, company, user and ledger.
+
 ## Scope
 
 Amounts are stored as whole paise. Branch filters apply to reports, not permissions. Accounting dates and academic sessions are independent. Both current totals and open invoices reflect all posted dates. Trial Balance supports an inclusive cutoff. All posting requests for one company serialize on its company record. A retry with the same request ID and payload returns the posted document. Separate new submissions get different IDs.
 
-This is a first working slice. The workspace loads company history as one snapshot. Before large deployments, add paged queries and server-side reporting, load tests, operational backups and a reviewed approval process. Recurring class billing, advances, concessions, refunds, bank statement matching and statutory reports are outside this release.
+The workspace loads company history as one snapshot. Before large deployments, add paged queries and server-side reporting, load tests, operational backups and a reviewed approval process. Recurring class billing, advances, concessions, refunds, bank statement matching and statutory reports are outside this release.

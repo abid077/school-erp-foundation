@@ -1,12 +1,14 @@
 import {useMemo,useState,type ReactNode} from "react";
 import {ArrowDown,ArrowUp,ChevronDown,Download,Filter,Info,Maximize2,Minimize2,PanelLeft,Search,X,FileSearch,BookmarkPlus,Trash2} from "lucide-react";
 import {money,today,type Workspace,type Posted,type Account} from "./model";
-import {exportRows} from "./controls";
+import {matches} from "./filters";
+import {Columns3,Pin} from "lucide-react";
+import {Dialog,exportRows} from "./controls";
 import {apPage,arPage,glPage,dateText,isOpen,kindText,partyOf,overdue} from "./trade";
 
 type Row = {d:Posted; id:string; account:string; amount:number; name:string; accountName:string; line:string};
 type Column = {title:string; get:(r:Row)=>string|number; cash?:boolean; date?:boolean; click?:(r:Row)=>void};
-type Filters={view:string;query:string;from:string;through:string;account:string;source:string;branch:string};
+type Filters={fields?:Record<string,string>;view:string;query:string;from:string;through:string;account:string;source:string;branch:string};
 const empty:Filters={view:"All",query:"",from:"",through:"",account:"",source:"",branch:""};
 
 export function Ledger({page,data,scope,initial,onBranch,open,party,account,actions}:{
@@ -24,6 +26,18 @@ export function Ledger({page,data,scope,initial,onBranch,open,party,account,acti
  }
  const [f,update]=useState<Filters>({...empty,...initial});
  function set(next:Filters){update(next);if(next.branch!==f.branch)onBranch(next.branch)}
+ const [choose,customize]=useState(false);
+ const [prefs,setPrefs]=useState<{hidden:string[];freeze:boolean}>(()=>{
+  try{
+   const x=JSON.parse(localStorage.getItem(key+":columns")??"null");
+   if(Array.isArray(x?.hidden))return {hidden:x.hidden,freeze:!!x.freeze}
+  }catch{}
+  return {hidden:[],freeze:false}
+ });
+ function preferences(next:typeof prefs){
+  setPrefs(next);
+  try{localStorage.setItem(key+":columns",JSON.stringify(next))}catch{}
+ }
  const [chosen,select]=useState("");
  const [sort,order]=useState({index:0,dir:-1});
  const [side,toggle]=useState(true),[detail,inspect]=useState(false),[full,expand]=useState(false);
@@ -78,6 +92,12 @@ export function Ledger({page,data,scope,initial,onBranch,open,party,account,acti
   {title:"Created",get:r=>new Date(r.d.posted_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})}
  );
  if(gl)cols.push({title:"Line No.",get:r=>r.line});
+ const batches=new Map(data.batches?.map(b=>[b.id,b.batch_no]));
+ cols.push({title:"Register No.",get:r=>String(batches.get(r.d.batch??"")??"")});
+ const visible=cols.filter(c=>!prefs.hidden.includes(c.title));
+ const fieldNames=cols.filter(c=>!c.date);
+ const [field,changeField]=useState("Document No.");
+ const constraints=Object.entries(f.fields??{}).filter(([,v])=>v.trim());
  const views:Record<string,(d:Posted)=>boolean>={
   All:()=>true,
   ...(gl?{"Student entries":(d:Posted)=>!!d.student,"Vendor entries":(d:Posted)=>!!d.vendor,"General journals":(d:Posted)=>d.kind==="Journal"}:
@@ -91,6 +111,10 @@ export function Ledger({page,data,scope,initial,onBranch,open,party,account,acti
   (views[f.view]?.(r.d)??true)&&(!f.from||r.d.posting_date>=f.from)&&(!f.through||r.d.posting_date<=f.through)
   &&(!f.branch||f.branch===r.d.branch)&&(!f.account||r.account===f.account)
   &&(!f.source||r.d.vendor===f.source||r.d.student===f.source)
+  &&constraints.every(([name,filter])=>{
+   const c=fieldNames.find(x=>x.title===name);
+   return !c||matches(c.get(r),filter,c.cash)
+  })
   &&(!query||cols.some(c=>String(c.cash?money(Number(c.get(r))):c.get(r)).toLowerCase().includes(query)))
  );
  const column=cols[sort.index]!;
@@ -100,6 +124,7 @@ export function Ledger({page,data,scope,initial,onBranch,open,party,account,acti
  });
  const selected=shown.find(r=>r.id===chosen)??shown[0];
  const total=shown.reduce((sum,r)=>sum+r.amount,0);
+ const debit=shown.reduce((n,r)=>n+Math.max(0,r.amount),0);
  const remaining=shown.reduce((sum,r)=>sum+(r.d.remaining??0),0);
  const sources=[...(page!==apPage?data.students:[]),...(page!==arPage?data.vendors:[])];
  return <section className={"register"+(full?" wide":"")}>
@@ -111,11 +136,21 @@ export function Ledger({page,data,scope,initial,onBranch,open,party,account,acti
   <button disabled={!selected} onClick={()=>selected&&open(selected.d)}><FileSearch/>Find entries…</button>
   {actions}
   <div className="push"/>
-  <button title="Export filtered entries" onClick={()=>exportRows(page,[cols.map(c=>c.title),...shown.map(r=>cols.map(c=>c.cash?Number(c.get(r))/100:c.get(r)))])}><Download/></button>
+  <button title="Personalize columns" onClick={()=>customize(true)}><Columns3/>Columns</button>
+  <button title="Freeze first column" aria-pressed={prefs.freeze} onClick={()=>preferences({...prefs,freeze:!prefs.freeze})}><Pin/></button>
+  <button title="Export filtered entries" onClick={()=>exportRows(page,[visible.map(c=>c.title),...shown.map(r=>visible.map(c=>c.cash?Number(c.get(r))/100:c.get(r)))])}><Download/></button>
   <button title="Filters and views" aria-pressed={side} onClick={()=>toggle(!side)}>{side?<Filter/>:<PanelLeft/>}</button>
   <button title="Entry details" aria-pressed={detail} onClick={()=>inspect(!detail)}><Info/></button>
   <button title="Focus mode" onClick={()=>expand(!full)}>{full?<Minimize2/>:<Maximize2/>}</button>
  </div>
+ {choose&&<Dialog title="Personalize columns" close={()=>customize(false)}>
+  <p>Choose the fields shown in this list and its CSV export. Your selection is saved on this device.</p>
+  <div className="fields">{cols.map(c=>{
+   const shown=!prefs.hidden.includes(c.title);
+   return <label className="inlineCheck" key={c.title}><input type="checkbox" checked={shown} disabled={shown&&visible.length===1} onChange={()=>preferences({...prefs,hidden:shown?[...prefs.hidden,c.title]:prefs.hidden.filter(x=>x!==c.title)})}/>{c.title}</label>
+  })}</div>
+  <footer><button onClick={()=>preferences({hidden:[],freeze:false})}>Restore defaults</button><button className="primary" onClick={()=>customize(false)}>Done</button></footer>
+ </Dialog>}
  <div className="ledgerBody">
  {side&&<section className="views">
   <div><b>Views</b><button title="Save this view on this device" onClick={()=>{
@@ -129,14 +164,17 @@ export function Ledger({page,data,scope,initial,onBranch,open,party,account,acti
   <label>Branch<select value={f.branch} onChange={e=>set({...f,branch:e.target.value})}><option value="">All branches</option>{data.branches.map(b=><option key={b.code} value={b.code}>{b.name}</option>)}</select></label>
   <label>{gl?"G/L Account No.":"Control account"}<select value={f.account} onChange={e=>set({...f,account:e.target.value})}><option value="">All accounts</option>{data.accounts.filter(a=>gl||a.purpose===(vendor?"Payable":"Receivable")).map(a=><option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</select></label>
   <label>{gl?"Source":vendor?"Vendor":"Student"}<select value={f.source} onChange={e=>set({...f,source:e.target.value})}><option value="">All</option>{sources.map(s=><option key={s.number} value={s.number}>{s.number} · {s.name}</option>)}</select></label>
+  <label>Field<select value={field} onChange={e=>changeField(e.target.value)}>{fieldNames.map(c=><option key={c.title}>{c.title}</option>)}</select></label>
+  <label>{field}<input type="search" placeholder={fieldNames.find(c=>c.title===field)?.cash?"e.g. 100..500 or >0":"e.g. INV*|REC*"} value={f.fields?.[field]??""} onChange={e=>set({...f,fields:{...f.fields,[field]:e.target.value}})}/></label>
+  {constraints.map(([name,value])=><button className="filterTag" key={name} title="Remove filter" onClick={()=>set({...f,fields:{...f.fields,[name]:""}})}>{name} · {value}<X/></button>)}
   </details>
-  <details><summary>Filter totals by…</summary>
+  <details open={!!f.from||!!f.through}><summary>Filter totals by…</summary>
   <label>From<input type="date" value={f.from} onChange={e=>set({...f,from:e.target.value})}/></label>
   <label>Through<input type="date" value={f.through} onChange={e=>set({...f,through:e.target.value})}/></label></details>
   <button onClick={()=>set(empty)}>Clear filters</button>
  </section>}
  <section className="ledgerMain">
-  <div className="ledgerScroll" tabIndex={0} onKeyDown={e=>{
+  <div className={prefs.freeze?"ledgerScroll frozen":"ledgerScroll"} tabIndex={0} onKeyDown={e=>{
    if(!selected)return;
    if(e.key==="Enter"&&e.target===e.currentTarget)open(selected.d);
    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
@@ -145,12 +183,12 @@ export function Ledger({page,data,scope,initial,onBranch,open,party,account,acti
    }
   }}>
   <table aria-label={page}>
-  <thead><tr>{cols.map((c,i)=><th key={c.title}>
-   <button onClick={()=>order({index:i,dir:i===sort.index?-sort.dir:1})}>{c.title}
-   {i===sort.index&&(sort.dir<0?<ArrowDown/>:<ArrowUp/>)}</button>
+  <thead><tr>{visible.map(c=><th key={c.title}>
+   <button onClick={()=>order({index:cols.indexOf(c),dir:cols.indexOf(c)===sort.index?-sort.dir:1})}>{c.title}
+   {cols.indexOf(c)===sort.index&&(sort.dir<0?<ArrowDown/>:<ArrowUp/>)}</button>
   </th>)}</tr></thead>
   <tbody>{shown.map(r=><tr key={r.id} aria-selected={r.id===selected?.id} onClick={()=>select(r.id)} onDoubleClick={()=>open(r.d)}>
-   {cols.map(c=>{
+   {visible.map(c=>{
     const v=c.get(r);
     const label=c.cash?money(Number(v)||0):c.date?dateText(String(v)):String(v);
     return <td key={c.title} title={label} className={c.cash?"num":""}>
@@ -161,7 +199,7 @@ export function Ledger({page,data,scope,initial,onBranch,open,party,account,acti
   </table>
   {!shown.length&&<p className="empty">{rows.length?"No entries match these filters.":"No entries have been posted yet."}</p>}
   </div>
-  <div className="sums">{shown.length} entries · Net ₹{money(total)}{!gl&&" · Remaining ₹"+money(remaining)}</div>
+  <div className="sums">{shown.length} entries · Debit ₹{money(debit)} · Credit ₹{money(debit-total)} · Net ₹{money(total)}{!gl&&" · Remaining ₹"+money(remaining)}</div>
  </section>
  {detail&&selected&&<section className="views facts">
   <div><b>Entry details</b><button onClick={()=>inspect(false)}><X/></button></div>

@@ -1,3 +1,4 @@
+import {Worksheet} from "./batches";
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {expect,it,vi} from "vitest";
@@ -47,5 +48,47 @@ it("drills from overdue vendor bills to the vendor card, purchase and payment jo
    expect(host.querySelector<HTMLInputElement>('input[name="amount"]')?.value).toBe("100.00");
  }finally{
    await act(async()=>root.unmount());host.remove();vi.useRealTimers();vi.unstubAllGlobals();
+ }
+});
+it("allocates a payment to oldest open bills and posts exactly the previewed lines",async()=>{
+ vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true);
+ Object.assign(HTMLDialogElement.prototype,{showModal(){},close(){}});
+ const data={...books,accounts:[...books.accounts,{code:"110200",category:"Asset",purpose:"Bank",name:"Bank"}],
+  documents:[{...bill,number:"PI-2",due_date:"2026-01-12"},bill]};
+ const host=document.createElement("div");
+ document.body.append(host);
+ const root=createRoot(host);
+ const go=vi.fn(),done=vi.fn();
+ const result={items:[{source:"PI-1",lines:bill.lines},{source:"PI-2",lines:bill.lines}],amount:15000};
+ vi.mocked(call).mockReset().mockResolvedValueOnce({id:"saved",revision:1,batch_no:1,state:"Open",title:"Vendor run"})
+   .mockResolvedValueOnce(result).mockResolvedValueOnce(result);
+ async function press(label:string){
+  const button=Array.from(host.querySelectorAll("button")).find(el=>el.textContent?.includes(label));
+  expect(button,label).toBeTruthy();await act(async()=>button!.click());
+ }
+ async function enter(selector:string,value:string){
+  const el=host.querySelector<HTMLInputElement|HTMLSelectElement>(selector)!;
+  const proto=el.tagName==="INPUT"?HTMLInputElement.prototype:HTMLSelectElement.prototype;
+  await act(async()=>{
+   Object.getOwnPropertyDescriptor(proto,"value")!.set!.call(el,value);
+   el.dispatchEvent(new Event(el.tagName==="INPUT"?"input":"change",{bubbles:true}));
+  });
+ }
+ try{
+  await act(async()=>root.render(<Worksheet data={data} branch="MAIN" initialStatus="" company="school" page="Payment Journals" done={done} go={go} view={vi.fn()} start={vi.fn()}/>));
+  await enter('input[placeholder="Enter a batch name"]',"Vendor run");
+  await enter('.fasttab label:nth-child(4) input',"Payment for utilities");
+  await enter('.fasttab label:nth-child(5) select',"VEN-1");
+  await enter('input[aria-label="Total amount"]',"150");
+  await press("Apply Oldest First");
+  await press("Preview Posting");
+  expect(vi.mocked(call).mock.calls[0]?.[2]).toMatchObject({payload:{kind:"Payment",party:"VEN-1",bank:"110200",total:15000,
+    rows:[{reference:"PI-1",amount:10000},{reference:"PI-2",amount:5000}]}});
+  expect(host.querySelector("dialog")?.textContent).toContain("PI-2");
+  await press("Post Batch");
+  expect(vi.mocked(call).mock.calls[2]).toMatchObject(["batch_post","school",{revision:1,preview:result.items}]);
+  expect(go).toHaveBeenCalledWith("G/L Registers");
+ }finally{
+  await act(async()=>root.unmount());host.remove();vi.unstubAllGlobals();
  }
 });

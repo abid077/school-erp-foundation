@@ -880,3 +880,9 @@
  .erp .reportBody{display:block}
  .erp .reportBody :is(td,th,td button){font-size:10px;padding:2px;color:black}
 }
+
+.erp .views .filterTag{display:flex;gap:4px;font-size:12px;background:#dff3f5;max-width:100%;overflow-wrap:anywhere;white-space:normal;padding:2px 5px;margin-bottom:5px}
+.erp .ledgerScroll.frozen :is(td,th):first-child{position:sticky;left:0;background:#f5f6f7;box-shadow:1px 0 #b4bfc1;z-index:1}
+.erp .ledgerScroll.frozen tr[aria-selected=true] td:first-child{background:#afe7ed}
+.erp .ledgerScroll.frozen th:first-child{z-index:2}
+.erp .sums{font-variant-numeric:tabular-nums}
