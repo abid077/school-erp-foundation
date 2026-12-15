@@ -20,7 +20,7 @@ export const Route = createFileRoute("/")({
       { title: "School ERP · Finance" },
       {
         name: "description",
-        content: "School accounts, student fees and receipts.",
+        content: "Accounting, journals, cash, bank and financial reports.",
       },
     ],
     links: [{ rel: "stylesheet", href: erpCss }],
@@ -84,9 +84,9 @@ function Login({ loading }: { loading: boolean }) {
         </div>
         <div className="intro">
           <span>FINANCE &amp; ADMINISTRATION</span>
-          <h1>School accounts</h1>
+          <h1>Accounting &amp; finance</h1>
           <p>
-            Manage student fees, receipts and the general ledger in one
+            Manage transactions, banking and financial reports in one
             workspace.
           </p>
         </div>
@@ -251,6 +251,12 @@ function Login({ loading }: { loading: boolean }) {
 function Companies({ user }: { user: User }) {
   const [companies, setCompanies] = useState<Company[]>();
   const [selected, setSelected] = useState("");
+  const companyKey = "erp.company." + user.id;
+  function switchCompany(id:string) {
+    if(document.querySelector('[data-unsaved="true"]') && !window.confirm("Switch companies and discard unsaved changes?")) return;
+    setSelected(id);
+    try { sessionStorage.setItem(companyKey,id); } catch { /* Browser storage disabled */ }
+  }
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
@@ -260,7 +266,9 @@ function Companies({ user }: { user: User }) {
       .then((items) => {
         if (live) {
           setCompanies(items);
-          setSelected((id) => id || items[0]?.id || "");
+          let previous: string | null = null;
+          try { previous = sessionStorage.getItem(companyKey); } catch { /* Browser storage disabled */ }
+          setSelected((id) => items.find(item=>item.id===(id||previous))?.id || items[0]?.id || "");
         }
       })
       .catch((err) => {
@@ -269,7 +277,7 @@ function Companies({ user }: { user: User }) {
     return () => {
       live = false;
     };
-  }, [reload]);
+  }, [reload,companyKey]);
   const active = companies?.find((x) => x.id === selected);
   return (
     <>
@@ -280,7 +288,7 @@ function Companies({ user }: { user: User }) {
           <select
             aria-label="Company"
             value={selected}
-            onChange={(e) => setSelected(e.target.value)}
+            onChange={(e) => switchCompany(e.target.value)}
           >
             {companies?.map((x) => (
               <option key={x.id} value={x.id}>
@@ -350,7 +358,7 @@ function Companies({ user }: { user: User }) {
           title="New Company"
           description="Creates a main campus, an initial 12-month accounting period, number series, a chart of accounts and four fee heads."
           fields={[
-            { name: "name", label: "School or trust name" },
+            { name: "name", label: "Company name" },
             {
               name: "starts",
               label: "Financial year starts",
@@ -365,7 +373,7 @@ function Companies({ user }: { user: User }) {
               ...(list ?? []),
               { id, name: values["name"]! },
             ]);
-            setSelected(id);
+            switchCompany(id);
             setAdding(false);
           }}
         />

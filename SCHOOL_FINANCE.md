@@ -6,7 +6,7 @@ The app uses the existing TanStack Start client and Supabase Auth. There is no i
 
 Use Node 24 and the existing Bun lockfile with `bun install --frozen-lockfile`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in an ignored .env.local for local development. Use the public browser key only. Run `npm run dev`. For checks use `npx tsc --noEmit`, `npm test` and `npm run build`.
 
-Migration 20261214162206 (school_finance_foundation) is already applied to the School ERP project. For a **fresh** Supabase instance, apply database/001_school_finance.sql then database/002_trade_subledgers.sql database/003_accounting_worksheets.sql and database/004_ledger_workbench.sql once each. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
+Migration 20261214162206 (school_finance_foundation) is already applied to the School ERP project. For a **fresh** Supabase instance, apply database/001_school_finance.sql, database/002_trade_subledgers.sql, database/003_accounting_worksheets.sql, database/004_ledger_workbench.sql and database/005_bank_statements.sql once each. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
 
 Run database/checks.sql as database owner in a test project in a single SQL session. The transaction rolls back the temporary users, company and posting tests. It exercises isolation, branch propagation, preview, partial payment, duplicate requests, closed periods, unbalanced journals, direct control account posting and reversals.
 
@@ -42,11 +42,21 @@ Trial Balance shows signed opening balances, movement and separate closing debit
 
 Choose Columns on a ledger to tailor its display and CSV export. Pin the first column for horizontal scrolling. Use field filters such as INV*|REC*, =MAIN, <>0 or 100..500. Monetary filters use rupees. Save views per browser, company, user and ledger.
 
+## Customising accounting
+
+Use Setup → Accounting Settings or Customise on Finance. My workspace saves each user's period, branch, shortcut order, home sections and pinned account balances per company. Restore defaults takes effect on save. Company defaults and Journal templates are shared across that company and require an owner. Use these tabs to change report wording, choose default cash, expense and income accounts, or define debit and credit pairs. A stale settings revision requires a refresh. These settings leave posted entries unchanged.
+
+New Transaction opens an expense, income, transfer or two-account journal. A template fills the accounts and memo. Enter an amount, preview the server-calculated entries, then confirm. Use General Journals for split postings and receipt or payment journals to apply amounts to open documents. Direct journals exclude control accounts.
+
+Day Book lists documents for the selected dates. Cash & Bank Book carries forward an opening balance, shows running balances and nets internal transfers in the combined view. Search narrows visible lines while the running balances retain all movements. Select an individual account for its full transfer history.
+
+Bank Reconciliation uses a statement end date, signed closing balance and manual clearing. The first statement starts at zero, so include the opening bank posting. Matching covers the company's bank account across all branches. Only a zero difference can finish. Owners can reopen the latest active statement. Reconciliation never writes G/L movements.
+
 ## Scope
 
 Amounts are stored as whole paise. Branch filters apply to reports, not permissions. Accounting dates and academic sessions are independent. Both current totals and open invoices reflect all posted dates. Trial Balance supports an inclusive cutoff. All posting requests for one company serialize on its company record. A retry with the same request ID and payload returns the posted document. Separate new submissions get different IDs.
 
-The workspace loads company history as one snapshot. Before large deployments, add paged queries and server-side reporting, load tests, operational backups and a reviewed approval process. Recurring class billing, advances, concessions, refunds, bank statement matching and statutory reports are outside this release.
+The workspace loads company history as one snapshot. Before large deployments, add paged queries and server-side reporting, load tests, operational backups and a reviewed approval process. Recurring class billing, advances, concessions, refunds, automated bank feeds and statutory reports are outside this release.
 
 
 ## Chart of Accounts, journals and review

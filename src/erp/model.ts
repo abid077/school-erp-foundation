@@ -39,6 +39,9 @@ export type Posted = Preview & {
   remaining: number | null;
 };
 export type Workspace = {
+  personal?:import("./accounting").Preferences|null;
+  finance?:import("./accounting").FinanceSettings|null;
+  statements?: import("./accounting").Statement[];
   batches?: import("./batches").Batch[];
   role: "Owner" | "Accountant" | "Viewer";
   branches: Named[];

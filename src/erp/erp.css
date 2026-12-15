@@ -1004,3 +1004,94 @@
  .erp .journalSheet aside h2{margin:0;font-size:14px}
  .erp .journalSheet aside h3{margin-top:10px}
 }
+
+/* Finance role centre */
+.erp .financeHome {padding-bottom:30px}
+.erp .financeHome .bcShortcuts {gap:6px 20px;flex-wrap:wrap;padding:4px 0 10px}
+.erp .financeHome .bcShortcuts button {min-height:26px;font-size:14px;white-space:nowrap}
+.erp .financeHome .bcShortcuts button:last-child {font-weight:600}
+.erp :is(.financeHeading,.overviewScope,.financeWatch,.financeActions,.entryTabs,.bookTotals,.orderRow) {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.erp .financeHeading {margin:16px 0;gap:12px}
+.erp .financeHeading h1 {margin:0 auto 0 0;font-weight:400;font-size:30px}
+.erp .overviewScope :is(label,select) {width:auto;max-width:220px}
+.erp .overviewScope select {height:34px}
+.erp .financeMetrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.erp .moneyTile {display:grid;justify-content:stretch;align-items:start;text-align:left;background:#007e86;color:white;border:0;border-radius:0;gap:6px;min-height:120px;white-space:normal;padding:14px 16px}
+.erp .moneyTile:hover {background:#005f66}
+.erp .moneyTile span,.erp .barMetric span {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.erp .moneyTile strong {font-size:clamp(21px,2vw,36px);letter-spacing:-.035em;line-height:1.25;font-weight:300;overflow-wrap:anywhere}
+.erp .moneyTile small {color:#e7ffff;font-size:12px;border-top:1px solid #ffffff77;padding-top:6px;align-self:end}
+.erp .financeWatch {margin:10px 0;gap:6px}
+.erp .financeWatch button {gap:12px;background:#f1f6f7;color:var(--dark);font-size:13px}
+.erp .financeActions {margin:12px 0 18px;border-block:1px solid #c9d1d4;gap:3px 16px;padding:5px 0}
+.erp .financeActions i {height:21px;border-left:1px solid #b0bcc1}
+.erp .financeActions .link,.erp .financeHome .activityTitle .link {gap:5px;font-size:14px}
+.erp .financeColumns,.erp .settingsLayout {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:20px 32px;margin:18px 0 30px}
+.erp .financeColumns section,.erp .settingsLayout section {min-width:0}
+.erp .financeColumns small {display:block;font-size:12px;color:#536367;margin:5px 0}
+.erp .financeRow,.erp .financeHome .activityTile.financeTask,.erp .barMetric {width:100%;margin:0;height:auto;flex-flow:row;align-items:center;justify-content:space-between;gap:8px;background:transparent;border:none;border-radius:0;border-bottom:1px solid #e0e5e6;color:var(--teal);text-align:left;font-size:14px;font-weight:400;padding:8px 4px;min-height:36px;white-space:normal}
+.erp .financeRow b,.erp .barMetric b {color:#273638;font-weight:600;margin-left:auto}
+.erp .financeRow small {margin:0}
+.erp .financeHome .activityTile.financeTask span {height:auto;margin-right:auto}
+.erp .financeHome .activityTile.financeTask.needsReview b {color:#aa381b}
+.erp .financeHome .activityTile.financeTask svg {width:14px;height:14px}
+.erp .barMetric {display:block;border:0;padding-block:10px}
+.erp .moneyTrack {margin-top:7px;background:#e6ebed;height:6px}
+.erp .moneyTrack i {height:100%;background:#00828b}
+.erp .barMetric+.barMetric .moneyTrack i {background:#455f7d}
+.erp .financeRow:hover,.erp .barMetric:hover,.erp .financeHome .activityTile.financeTask:hover,.erp .financeWatch button:hover {background:#e6f6f7;color:var(--dark)}
+.erp .dayRows {width:100%;border-collapse:collapse;font-size:13px}
+.erp .dayRows th {background:#f3f6f7;color:#435158;font-size:12px;font-weight:400;height:36px;white-space:nowrap}
+.erp .dayRows td {height:34px;max-width:340px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.erp .dayRows tr:hover {background:#def5f6}
+.erp .trend {margin-top:24px}
+.erp .trend summary {padding:8px 0;font-size:17px;font-weight:600;cursor:pointer;border-bottom:1px solid #536566}
+.erp .financeBook .scroll {max-height:60vh;overflow:auto}
+.erp .financeBook .activityTitle {margin-top:20px}
+.erp .financeBook .dayRows th {position:sticky;top:0;z-index:1}
+.erp .financeBook .periodSelect {display:flex;align-items:center;gap:4px}
+.erp .financeBook .periodSelect select {width:auto}
+.erp .financeBook .find {width:230px;max-width:100%;margin-left:auto}
+.erp .bookTotals {gap:16px 32px;background:#f1f5f6;border-block:1px solid #d3dcde;margin:12px 0;padding:12px 16px}
+.erp .bookTotals span {font-size:12px;color:var(--muted)}
+.erp .bookTotals strong {display:block;font-size:19px;color:#20363b;font-weight:500}
+.erp .bookTotals .bad {color:#af3821}
+.erp .bookTotals .good {color:#006b58}
+.erp :is(.quickForm,.financeSettings) fieldset {min-width:0;padding:0;border:none;margin:0}
+.erp .entryTabs {gap:4px;margin:6px 0 16px;border-bottom:1px solid #b5c4c8}
+.erp .entryTabs button {color:var(--teal);gap:6px;padding:10px 12px;border:0;background:transparent;border-bottom:3px solid transparent}
+.erp .financeSettings .command button[aria-pressed=true],.erp .entryTabs button[aria-pressed=true] {background:#e3f5f5;color:var(--dark);box-shadow:inset 0 -3px var(--teal);font-weight:600}
+.erp .financeSettings .command {flex-wrap:wrap;padding:5px 0}
+.erp .financeSettings .settingsLayout h3 {margin:0 0 12px;padding:8px 0;border-bottom:1px solid #58696c}
+.erp .settingsLayout h3:not(:first-child) {margin-top:24px}
+.erp .settingsLayout label:not(.inlineCheck) {display:grid;gap:4px;margin-bottom:13px}
+.erp .settingsLayout :is(input:not([type=checkbox]),select) {max-width:100%;width:100%}
+.erp .financeSettings .inlineCheck {flex-direction:row;justify-content:flex-start;gap:9px;min-height:33px;font-weight:400;cursor:pointer}
+.erp .orderRow {flex-wrap:nowrap;gap:0;border-bottom:1px solid #e2e6e7;padding:3px 0}
+.erp .orderRow span {margin-right:auto;overflow-wrap:anywhere}
+.erp .orderRow button {color:var(--teal);min-height:29px;padding:4px}
+.erp .watchList {max-height:50vh;overflow:auto}
+.erp .financeSettings .sheetGrid {width:100%}
+.erp .financeSettings .sheetGrid :is(input,select) {min-width:165px;width:100%}
+@media(max-width:920px){
+ .erp .financeMetrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .erp .financeHeading h1 {font-size:24px}
+ .erp .financeActions i {display:none}
+}
+@media(max-width:600px){
+ .erp .financeHome .bcShortcuts {flex-wrap:nowrap}
+ .erp .overviewScope {order:3;width:100%}
+ .erp .overviewScope :is(label,select) {max-width:44vw}
+ .erp .financeHeading,.erp .financeActions {gap:4px 10px}
+ .erp .moneyTile {padding:10px;min-height:104px;font-size:13px}
+ .erp .moneyTile strong {font-size:clamp(16px,4.4vw,21px)}
+ .erp .moneyTile small {font-size:11px}
+ .erp .financeSettings .command span {display:none}
+ .erp .financeBook .find {margin-left:0}
+}
+@media print{
+ .erp .financeBook .scroll {max-height:none;overflow:visible}
+ .erp .financeBook .dayRows td {white-space:normal;overflow:visible}
+ .erp .financeBook .dayRows {font-size:10px}
+ .erp .financeBook .dayRows tr {break-inside:avoid}
+}

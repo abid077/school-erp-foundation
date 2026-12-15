@@ -1,5 +1,11 @@
+import {Bank} from "./bank";
+import {QuickEntry} from "./quick";
+import {Settings} from "./settings";
+import {Book,FinanceHome} from "./finance";
+import {dayBook,bankPage,quick,period,personalDefaults,settingsPage,titleFor,canDirect,type Format} from "./accounting";
+import {atDate} from "./history";
 import {Chart} from "./chart";
-import {Report,reports,pl,bs,cash,FinanceInsights} from "./reports";
+import {Report,reports,pl,bs,cash} from "./reports";
 import {Worksheet,BatchList,type Batch,journals,registersPage,queue,pageOf} from "./batches";
 import { useState, useEffect, useMemo } from "react";
 import {
@@ -7,7 +13,6 @@ import {
   Search,
   Plus,
   Printer,
-  ArrowRight,
   FileText,
   BookOpen,
   Wallet,
@@ -44,7 +49,7 @@ import { Setup } from "./setup";
 import { Ledger } from "./ledger";
 import { ageInvoices, reconcile, isControl, glPage, arPage, apPage, tradeGroups, reconciliation, agingPage, overdue } from "./trade";
 import type { Vendor } from "./model";
-import { ChevronRight, Expand, LayoutList } from "lucide-react";
+
 
 const home = "Role Center",
   students = "Students",
@@ -56,21 +61,15 @@ const home = "Role Center",
   ledger = arPage, vendors = "Vendors", bills="Open Purchase Invoices", payments="Payments Today";
 const registers:string[]=[gl,ledger,apPage];
 const groups = [
-  {
-    name: "Students & Fees",
-    pages: [students, outstanding, ledger, "Fee Posting Setup"],
-  },
-  { name: "Purchasing", pages: [vendors, bills, apPage] },
-  { name: "Journals", pages: [...journals,queue,registersPage] },
-  { name: "Finance", pages: [accounts, gl, trial,reconciliation,agingPage] },
-  { name: "Posted Documents", pages:[posted,"Posted Fee Invoices","Posted Purchase Invoices","Posted Receipts","Posted Payments"] },
-  { name: "Reports",pages:[trial,bs,pl,cash,agingPage,reconciliation,"Received Today",payments] },
-  {
-    name: "Setup",
-    pages: [tradeGroups,"Branches", "Accounting Periods", "Number Series", "User Setup"],
-  },
+ {name:"Accounting", pages:[dayBook,accounts,gl,"General Journals",queue,registersPage,posted]},
+ {name:"Cash & Bank", pages:[cash,bankPage,"Cash Receipt Journals","Payment Journals","Received Today",payments]},
+ {name:"Receivables",pages:[ledger,outstanding,students,"Posted Fee Invoices","Posted Receipts","Fee Generation Worksheet","Fee Posting Setup"]},
+ {name:"Payables",pages:[apPage,bills,vendors,"Posted Purchase Invoices","Posted Payments"]},
+ {name:"Reports",pages:[trial,pl,bs,agingPage,reconciliation]},
+ {name:"Setup",pages:[settingsPage,tradeGroups,"Branches","Accounting Periods","Number Series","User Setup"]},
 ];
 type Panel =
+  | { type:"quick";format:Format;copy?:Posted }
   | { type:"vendor"; vendor:Vendor }
   | { type:"assign"; party:"Student"|"Vendor"; number:string; group:string }
   | { type:"newVendor"|"studentGroup"|"vendorGroup" }
@@ -132,7 +131,7 @@ export function RoleCenter({company,userName,userId}:{company:Company;userName:s
     refresh((v) => v + 1);
   };
   function go(target: string) {
-    if(target!==page&&document.querySelector('.worksheet[data-unsaved="true"]')&&!window.confirm("Leave without saving your journal changes?"))return;
+    if(target!==page&&document.querySelector('[data-unsaved="true"]')&&!window.confirm("Leave this page without saving your changes?"))return;
     setPage(target);
     setNotice("");
     show(null);
@@ -186,7 +185,7 @@ export function RoleCenter({company,userName,userId}:{company:Company;userName:s
                     go(p);
                   }}
                 >
-                  {p}
+                  {titleFor(p,data)}
                 </button>
               ))}
             </div>
@@ -222,7 +221,7 @@ export function RoleCenter({company,userName,userId}:{company:Company;userName:s
               <ArrowLeft />
             </button>
           )}
-          <h1>{page}</h1>
+          <h1>{titleFor(page,data)}</h1>
           <span>{data.role} · INR</span>
         </div>}
         <Books
@@ -256,7 +255,8 @@ function Books({userName,userId,
   pages: string[];
   loading: boolean;
 }) {
-  const [head,setHead]=useState(0);
+  const prefs=data.personal??personalDefaults;
+  const [dates,setDates]=useState(()=>period(prefs.period,data));
   const [chosenBatch,pickBatch]=useState<Batch>();
   const [sheetKey,reset]=useState(0);
   function start(b:Batch){pickBatch(b);reset(v=>v+1);go(pageOf(b))}
@@ -266,8 +266,10 @@ function Books({userName,userId,
   function drill(page:string,filters:typeof scope){setScope(filters);setTarget(page);go(page)}
   useEffect(()=>{if(page!==target){setScope({});setTarget("")}},[page,target]);
   const [query, setQuery] = useState("");
-  const [branch, filterBranch] = useState("");
-  const [asOf, setAsOf] = useState("");
+  const [branch, filterBranch] = useState(prefs.branch);
+  useEffect(()=>{filterBranch(prefs.branch);setDates(period(prefs.period,data))},[prefs.revision]);
+  const [asOf, setAsOf] = useState(today);
+  useEffect(()=>{if(page===agingPage||page===reconciliation)setAsOf(page===target?scope.through??today():today())},[page,target,scope.through]);
   const canPost = data.role !== "Viewer";
   const control = data.accounts.find((a) => a.purpose === "Receivable")!.code;
   const docs = useMemo(
@@ -277,7 +279,7 @@ function Books({userName,userId,
   const pupils = data.students.filter((s) => !branch || s.branch === branch);
   const open = docs.filter(d=>d.kind==="Invoice" && (d.remaining??0)>0);
   const openBills = docs.filter(d=>d.kind==="Purchase" && (d.remaining??0)>0);
-  const checks = reconcile(data.accounts,docs);
+  const checks = page===reconciliation?reconcile(data.accounts,atDate(docs,asOf)):[];
   const vendorById=new Map(data.vendors.map(v=>[v.number,v]));
   const vendorCard=(vendor:Vendor)=>show({type:"vendor",vendor});
   const groupName=(code:string)=>{const group=data.groups.find(g=>g.code===code);return code+" · "+(group?.name??"")+" → "+(group?.account??"")};
@@ -410,17 +412,13 @@ function Books({userName,userId,
   const receipts = docs.filter(
     (d) => d.kind === "Receipt" && !d.reversed_by && d.posting_date === day,
   );
-  const received = receipts.reduce((n, d) => n + d.amount, 0);
   const paidDocs=docs.filter(d=>d.kind==="Payment"&&!d.reversed_by&&d.posting_date===day);
-  const paid=paidDocs.reduce((v,d)=>v+d.amount,0);
   const payables=openBills.reduce((v,d)=>v+d.remaining!,0);
-  const aged=ageInvoices(docs,asOf||day);
-  const hour=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",hourCycle:"h23"}).format(new Date()));
-  const headlines=["Good "+(hour<12?"morning":hour<17?"afternoon":"evening")+", "+userName+"!","₹"+money(due)+" in open student fees","₹"+money(payables)+" due to vendors"];
+  const aged=ageInvoices(docs,asOf||docs.reduce((latest,d)=>d.posting_date>latest?d.posting_date:latest,day));
   const selected =
     panel?.type === "document" ? docById.get(panel.number) : undefined;
   const isBook = [
-    ...reports,...journals,queue,registersPage,
+    ...reports,...journals,queue,registersPage,dayBook,bankPage,settingsPage,
     vendors,bills,payments,reconciliation,agingPage,tradeGroups,apPage,
     "Posted Fee Invoices","Posted Purchase Invoices","Posted Receipts","Posted Payments",
     "Received Today",
@@ -470,22 +468,16 @@ function Books({userName,userId,
   const payment=<button disabled={!openBills.length} onClick={()=>go("Payment Journals")}><Wallet/>Payment Journal</button>;
   const pc=panel?.type==="vendor"?panel.vendor:undefined;
   const groupParty=panel?.type==="vendorGroup"?"Vendor":panel?.type==="studentGroup"?"Student":null;
-  function tile(label:string,value:string|number,target:string,view=""){
-    const red=(view==="Overdue"||view==="alert")&&Number(value)>0;
-    return <button className={"activityTile"+(red?" warning":"")+(typeof value==="string"?" amountTile":"")} onClick={()=>{
-      if(registers.includes(target)||target===queue)drill(target,view?{view}:{});
-      else go(target);
-    }}>
-     <span>{label}</span><strong>{value}</strong><i><ChevronRight/></i>
-    </button>
-  }
+  const enter=(format:Format)=>show({type:"quick",format});
+  const common={data,docs,branch,setBranch:filterBranch,go,enter,drill,open:(d:Posted)=>view([d.number])};
+  const range=page===target&&scope.from!==undefined&&scope.through!==undefined?{from:scope.from,through:scope.through}:undefined;
   const props={company:company.id,data,page,done,branch,initialStatus:page===target?scope.view??"":"",
     go:(p:string)=>{pickBatch(undefined);reset(v=>v+1);go(p)},view:(d:Posted)=>view([d.number]),start,
     initial:chosenBatch&&pageOf(chosenBatch)===page?chosenBatch:undefined};
   const needle = query.toLowerCase().trim();
   return (
     <>
-      {isBook && page!==home && ![...registers,...reports,...journals,queue,registersPage].includes(page) && (
+      {isBook && page!==home && ![...registers,...reports,...journals,queue,registersPage,dayBook,bankPage,settingsPage].includes(page) && (
         <div className="actions">
           {canPost && (
             <>
@@ -522,7 +514,7 @@ function Books({userName,userId,
               ))}
             </select>
           </label>
-          {(page === trial || page===agingPage) && (
+          {(page === reconciliation || page===agingPage) && (
             <>
               <label>
                 Through
@@ -540,82 +532,19 @@ function Books({userName,userId,
           )}
         </div>
       )}
-      {page===home && <>
-        <div className="bcShortcuts">
-         {[students,vendors,accounts,"General Journals","Cash Receipt Journals",ledger,apPage,gl,trial].map(title=>
-          <button key={title} onClick={()=>go(title)}>{title}</button>)}
-         <button title="Explore all pages" onClick={()=>show({type:"search"})}><Expand/></button>
-        </div>
-        <section className="bcIntro">
-          <div><small>Headline</small><h1>{headlines[head]}</h1>
-            <div className="headlineDots">{headlines.map((h,i)=><button aria-label={"Headline "+(i+1)} title={h} aria-pressed={i===head} key={i} onClick={()=>setHead(i)}/>)}</div>
-          </div>
-          <div><small>Actions</small>
-            <div className="bcActions">
-            {canPost&&<>{newStudent}{invoice}{receipt}{journal}{addVendor}{purchase}{payment}
-            <button onClick={()=>go("Fee Generation Worksheet")}><Plus/>Generate Fees</button></>}
-            <button onClick={()=>go(agingPage)}><ChevronRight/>Aged Balances</button>
-            <button onClick={()=>go(reconciliation)}><LayoutList/>Reconciliation</button>
-            <button onClick={()=>go(tradeGroups)}><ChevronRight/>Posting Groups</button>
-            </div>
-          </div>
-        </section>
-        <section className="activities">
-         <div className="activityTitle"><h2>Activities</h2>
-          <select aria-label="Activity branch" value={branch} onChange={e=>filterBranch(e.target.value)}>
-          <option value="">All branches</option>
-          {data.branches.map(b=><option key={b.code} value={b.code}>{b.name}</option>)}</select>
-         </div>
-         <div className="bcGroups">
-          <div><h4>Students &amp; Fees</h4><div>
-           {tile("Students",pupils.length,students)}
-           {tile("Fee Invoices – Open",open.length,outstanding)}
-           {tile("Overdue Invoices",open.filter(d=>overdue(d,day)).length,ledger,"Overdue")}
-           {tile("Receipts Today",receipts.length,"Received Today")}
-          </div></div>
-          <div><h4>Purchasing</h4><div>
-           {tile("Vendors",data.vendors.length,vendors)}
-           {tile("Purchase Invoices – Open",openBills.length,bills)}
-           {tile("Overdue Bills",openBills.filter(d=>overdue(d,day)).length,apPage,"Overdue")}
-           {tile("Payments Today",paidDocs.length,payments)}
-          </div></div>
-          <div><h4>General Ledger</h4><div>
-           {tile("G/L Entries",docs.reduce((n,d)=>n+d.lines.length,0),gl)}
-           {tile("Journal Entries",docs.filter(d=>d.kind==="Journal").reduce((n,d)=>n+d.lines.length,0),gl,"General journals")}
-           {tile("Reversal Entries",docs.filter(d=>d.kind==="Reversal"||d.reversed_by).reduce((n,d)=>n+d.lines.length,0),gl,"Reversals")}
-          </div></div>
-         </div>
-        </section>
-        <div className="bcGroups lowerGroups">
-         <div><h2>Receivables</h2><h4>Student balances</h4><div>
-          {tile("Outstanding","₹"+money(due),outstanding)}
-          {tile("Received Today","₹"+money(received),"Received Today")}
-         </div></div>
-         <div><h2>Payables</h2><h4>Vendor balances</h4><div>
-          {tile("Outstanding","₹"+money(payables),bills)}
-          {tile("Paid Today","₹"+money(paid),payments)}
-         </div></div>
-         <div><h2>Reconciliation</h2><h4>Control accounts</h4><div>
-          {tile("Accounts Checked",checks.length,reconciliation)}
-          {tile("Out of Balance",checks.filter(x=>x.gl!==x.subledger||x.outstanding!==x.subledger).length,reconciliation,"alert")}
-          {tile("Unlinked Entries",checks.reduce((n,x)=>n+x.exceptions.length,0),reconciliation,"alert")}
-         </div></div>
-         <div><h2>Journal Batches</h2><h4>All branches</h4><div>
-          {tile("Open Batches",(data.batches??[]).filter(b=>b.state==="Open").length,queue,"Open")}
-          {tile("Pending Approval",(data.batches??[]).filter(b=>b.state==="Pending Approval").length,queue,"Pending Approval")}
-          {tile("Posted Batches",(data.batches??[]).filter(b=>b.state==="Posted").length,registersPage)}
-         </div></div>
-        </div>
-        <FinanceInsights accounts={data.accounts} docs={docs} go={go} month={(from,through)=>drill(pl,{from,through})} ledger={account=>drill(gl,{account,through:day})}/>
-        <div className="activityTitle"><h2>Recent Documents</h2><button className="link" onClick={()=>go(posted)}>View all <ArrowRight/></button></div>
-        {documentGrid(docs.slice(0,8),true)}
-      </>}
+      {page===home&&<FinanceHome {...common} dates={dates} setDates={setDates}/>}
+      {page===settingsPage&&<Settings key={(data.personal?.revision??0)+"-"+(data.finance?.revision??0)} data={data} company={company.id} pages={pages} done={done}/>}
+      {page===bankPage&&<Bank data={data} company={company.id} initial={scope.account??""} done={done} open={common.open}/>}
+      {(page===dayBook||page===cash)&&<Book key={page} {...common} page={page} company={company.name}
+        initial={{...(range??dates),...(page===target&&scope.account?{account:scope.account}:{})}}/>}
+      {panel?.type==="quick"&&canPost&&<QuickEntry data={data} company={company.id} branch={branch} initial={panel.format} copy={panel.copy}
+        close={close} go={go} done={number=>{done("Posted "+number+".");show({type:"document",number})}}/>}
       {registers.includes(page)&&<Ledger key={page+JSON.stringify(scope)} page={page} data={data} scope={company.id+":"+userId} initial={{...(page===target?scope:{}),branch}} onBranch={filterBranch}
         company={company.id} done={done} open={d=>view([d.number])} account={accountCard}
         related={(d,toGL)=>drill(toGL?gl:d.vendor?apPage:ledger,{fields:{"Document No.":"="+d.number}})}
         settle={d=>draft({kind:d.vendor?"Payment":"Receipt",reference:d.number})}
         party={d=>{if(d.vendor)vendorCard(vendorById.get(d.vendor)!);else if(d.student)studentCard(studentById.get(d.student)!)}}
-        actions={canPost&&(page===gl?journal:page===ledger?<>{invoice}{receipt}</>:<>{purchase}{payment}</>)}/>}
+        actions={canPost&&(page===gl?<><button onClick={()=>enter("Journal")}><Plus/>New transaction</button>{journal}</>:page===ledger?<>{invoice}{receipt}</>:<>{purchase}{payment}</>)}/>}
       {page===vendors&&<Grid title={vendors} columns={["No.","Name","Vendor Posting Group","Terms (days)","Balance (₹)"]}
        rows={data.vendors.map(v=>[v.number,v.name,v.posting_group,String(v.terms),totals.vendors.get(v.number)??0])}
        open={r=>vendorCard(vendorById.get(String(r[0]))!)} empty="Choose New Vendor to enter your first supplier."/>}
@@ -636,17 +565,17 @@ function Books({userName,userId,
         open={r=>accountCard(data.accounts.find(a=>a.code===r[0])!)}/>
       </>}
       {page===reconciliation&&<>
-       <p>Positive amounts show what students owe and what the school owes vendors. Select an account to review its G/L entries.</p>
+       <p>{asOf?"As of "+dateLabel(asOf):"All dates"} · Positive amounts show what is due. Select an account to see its posting lines.</p>
        <Grid title={page} columns={["G/L Account No.","Name","G/L (₹)","Subledger (₹)","Open Invoices (₹)","G/L Difference (₹)","Open Difference (₹)","Unlinked"]}
         rows={checks.map(x=>[x.a.code,x.a.name,x.gl,x.subledger,x.outstanding,x.gl-x.subledger,x.subledger-x.outstanding,String(x.exceptions.length)])}
-        open={r=>drill(gl,{account:String(r[0])})}/>
+        open={r=>drill(gl,{account:String(r[0]),through:asOf})}/>
        <h3>Entries without a matching subledger movement</h3>
        <Grid compact title="Exceptions" columns={["Document No.","Posting date","G/L Account","Description","Amount (₹)"]}
         rows={checks.flatMap(x=>x.exceptions.map(d=>[d.number,dateLabel(d.posting_date),x.a.code,d.memo,d.lines.reduce((n,l)=>n+(l.account===x.a.code?l.paise:0),0)]))}
         open={view} empty="Every control entry has a matching subledger movement."/>
       </>}
       {page===agingPage&&<>
-       <p>Outstanding as at {dateLabel(asOf||day)} · Days past due · INR</p>
+       <p>Outstanding · {asOf?dateLabel(asOf):"All dates"} · Days past due · INR</p>
        {["Student","Vendor"].map(p=>{
           const lines=aged.filter(x=>p==="Vendor"?x.d.vendor:x.d.student);
           return <section key={p}><h3>{p==="Student"?"Trade Receivables":"Trade Payables"} · ₹{money(lines.reduce((n,x)=>n+x.amount,0))}</h3>
@@ -709,13 +638,13 @@ function Books({userName,userId,
           />
         </>
       )}
-      {page===accounts&&<Chart data={data} branch={branch} setBranch={filterBranch} card={accountCard}
+      {page===accounts&&<Chart data={data} period={range??dates} branch={branch} setBranch={filterBranch} card={accountCard}
         company={company.id} done={done} add={()=>show({type:"newAccount"})} open={d=>view([d.number])}
         drill={filters=>drill(gl,filters)} go={go}/>}
-      {page!==accounts&&reports.includes(page)&&<Report key={page} page={page} company={company.name} data={data}
-        period={page===target&&scope.from&&scope.through?{from:scope.from,through:scope.through}:undefined}
+      {page!==accounts&&page!==cash&&reports.includes(page)&&<Report key={page} page={page} company={company.name} data={data}
+        period={range??dates}
         branch={branch} setBranch={filterBranch} card={accountCard} add={()=>show({type:"newAccount"})}
-        drill={(account,from,through)=>drill(gl,{account,from,through})}/>}
+        drill={(account,from,through,side)=>drill(gl,{account,from,through,...(side?{fields:{[side+" Amount (₹)"]:">0"}}:{})})}/>}
       {journals.includes(page)&&<Worksheet key={page+sheetKey} {...props}/>}
       {(page===queue||page===registersPage)&&<BatchList key={page+props.initialStatus} {...props}/>}
       {!isBook && (
@@ -945,6 +874,7 @@ function Books({userName,userId,
            {selected.control&&<button onClick={()=>drill(selected.vendor?apPage:ledger,{fields:{"Document No.":"="+selected.number}})}>{selected.vendor?apPage:ledger}</button>}
           </div>
           {selected.batch&&<button className="link" onClick={()=>go(registersPage)}>G/L Register {data.batches?.find(b=>b.id===selected.batch)?.batch_no} · {data.batches?.find(b=>b.id===selected.batch)?.title}</button>}
+          {canPost&&selected.kind==="Journal"&&selected.lines.length===2&&selected.lines.every(l=>data.accounts.some(a=>a.code===l.account&&canDirect(a)))&&<button className="link" onClick={()=>show({type:"quick",format:"Journal",copy:selected})}>Copy as new journal</button>}
           <details className="glBreakdown" open={selected.kind!=="Receipt"}>
             <summary>General Ledger Entries</summary>
             <Lines lines={selected.lines} accounts={data.accounts} />
@@ -1000,17 +930,17 @@ function Books({userName,userId,
             onChange={(e) => setQuery(e.target.value)}
           />
           <div className="results">
-            {[home, ...pages]
-              .filter((p) => p.toLowerCase().includes(needle))
+            {[home,...(canPost?[quick]:[]), ...pages]
+              .filter((p) => (p+" "+titleFor(p,data)).toLowerCase().includes(needle))
               .map((p) => (
                 <button
                   key={p}
                   onClick={() => {
                     setQuery("");
-                    go(p);
+                    if(p===quick)enter("Expense");else go(p);
                   }}
                 >
-                  {p}
+                  {titleFor(p,data)}
                 </button>
               ))}
             {needle &&

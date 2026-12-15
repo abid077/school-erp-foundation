@@ -61,8 +61,8 @@ const flags = [
   "Trade Payables",
   "Blocked",
 ];
-export const canDirect = (a: Account) =>
-  !a.blocked && !isControl(a) && a.direct !== false;
+import {canDirect,titleFor} from "./accounting";
+export {canDirect};
 export function rangeFilter(
   rows: Totals[],
   from: string,
@@ -85,7 +85,7 @@ export function rangeFilter(
   };
 }
 export function Chart({
-  data,
+  period, data,
   company,
   branch,
   setBranch,
@@ -96,7 +96,7 @@ export function Chart({
   drill,
   go,
 }: {
-  data: Workspace;
+  period?: {from:string;through:string}|undefined;data: Workspace;
   company: string;
   branch: string;
   setBranch: (s: string) => void;
@@ -108,10 +108,10 @@ export function Chart({
   go: (p: string) => void;
 }) {
   const [from, setFrom] = useState(
-    data.periods.find((p) => p.starts <= today() && p.ends >= today())
+    period?.from??data.periods.find((p) => p.starts <= today() && p.ends >= today())
       ?.starts ?? yearStart(),
   );
-  const [through, setThrough] = useState(today);
+  const [through, setThrough] = useState(period?.through??today());
   const [view, setView] = useState("All"),
     [query, search] = useState(""),
     [cat, category] = useState("");
@@ -543,7 +543,7 @@ export function Chart({
             <h3>Reports</h3>
             {[bs, pl].map((p) => (
               <button key={p} onClick={() => go(p)}>
-                {p}
+                {titleFor(p,data)}
               </button>
             ))}
           </section>

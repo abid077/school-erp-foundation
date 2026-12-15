@@ -304,11 +304,11 @@ export function Lines({
     <Grid
       compact
       title="Posting lines"
-      columns={["G/L account", "Name", "Fee", "Debit (₹)", "Credit (₹)"]}
+      columns={["G/L account", "Name", ...(lines.some(l=>l.fee)?["Fee"]:[]), "Debit (₹)", "Credit (₹)"]}
       rows={lines.map((l) => [
         l.account,
         accounts.find((a) => a.code === l.account)?.name ?? "",
-        l.fee ?? "",
+        ...(lines.some(x=>x.fee)?[l.fee ?? ""]:[]),
         Math.max(0, l.paise),
         Math.max(0, -l.paise),
       ])}

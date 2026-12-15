@@ -265,6 +265,71 @@ begin
  assert docs#>>'{5,remaining}'='55000' and docs#>>'{4,remaining}'='0';
  assert docs#>>'{1,movement}'='-30000' and docs#>>'{0,movement}'='23000';
 end $ledger$;
+do $bank$
+declare c uuid; x jsonb; book bigint; n bigint; movement bigint; statement uuid:=gen_random_uuid(); first_no int;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
+ c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
+ x:=public.school_erp('workspace',c);
+ first_no:=jsonb_array_length(x->'documents');
+ select sum((l->>'paise')::bigint),min((l->>'entry')::bigint) into book,n from
+   jsonb_array_elements(x->'documents') d cross join lateral jsonb_array_elements(d->'lines') l
+    where l->>'account'='110200';
+ select (l->>'paise')::bigint into movement from
+   jsonb_array_elements(x->'documents') d cross join lateral jsonb_array_elements(d->'lines') l
+    where (l->>'entry')::bigint=n;
+ assert n is not null;
+ x:=jsonb_build_object('id',statement,'account','110200','through','2027-03-31','closing',movement,'entries',array[n],'book',book);
+ begin
+  perform public.school_erp('bank_finish',c,x||jsonb_build_object('closing',movement+1));
+  raise exception 'Nonzero difference accepted';
+ exception when raise_exception then if sqlerrm not like 'The difference%' then raise; end if; end;
+ begin
+  perform public.school_erp('bank_finish',c,x||jsonb_build_object('entries',array[n,n]));
+  raise exception 'Duplicate bank line accepted';
+ exception when raise_exception then if sqlerrm not like 'A selected entry%' then raise; end if; end;
+ perform public.school_erp('bank_finish',c,x);
+ assert (public.school_erp('workspace',c)#>>'{statements,0,closing}')::bigint=movement;
+ begin
+  perform public.school_erp('bank_finish',c,x||jsonb_build_object('previous',statement,'id',gen_random_uuid(),'through','2027-04-30'));
+  raise exception 'Reused cleared payment';
+ exception when raise_exception then if sqlerrm not like 'A selected entry%' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',current_setting('test.other'),true);
+ begin
+  perform public.school_erp('bank_reopen',c,x);
+  raise exception 'Accountant reopened statement';
+ exception when raise_exception then if sqlerrm not like 'Only an owner%' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
+ perform public.school_erp('bank_reopen',c,x);
+ assert public.school_erp('workspace',c)#>>'{statements,0,reopened_at}' is not null;
+ assert jsonb_array_length(public.school_erp('workspace',c)->'documents')=first_no;
+end $bank$;
+do $settings$
+declare c uuid; x jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
+ c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
+ x:='{"revision":0,"config":{"branch":"WEST","period":"Last month","sections":["Totals"],"shortcuts":["Day Book"],"watch":["110200"]}}';
+ perform public.school_erp('personalize',c,x);
+ assert public.school_erp('workspace',c)#>>'{personal,branch}'='WEST';
+ x:='{"revision":0,"config":{"bank":"110200","income":"410100","expense":"510300","statement":"Profit and Loss","templates":[{"name":"Utilities","debit":"510300","credit":"110200","memo":"Monthly bill"}]}}';
+ begin
+  perform public.school_erp('finance_setup',c,jsonb_set(x,'{config,templates,0,debit}','"110300"'));
+  raise exception 'Direct control template accepted';
+ exception when raise_exception then if sqlerrm not like 'Give each template%' then raise; end if; end;
+ perform public.school_erp('finance_setup',c,x);
+ begin
+  perform public.school_erp('finance_setup',c,x);
+  raise exception 'Stale settings accepted';
+ exception when raise_exception then if sqlerrm not like 'Settings changed%' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',current_setting('test.other'),true);
+ assert public.school_erp('workspace',c)->>'personal' is null;
+ assert public.school_erp('workspace',c)#>>'{finance,statement}'='Profit and Loss';
+ begin
+  perform public.school_erp('finance_setup',c,x);
+  raise exception 'Non-owner changed company';
+ exception when raise_exception then if sqlerrm not like 'Only the owner%' then raise; end if; end;
+end $settings$;
 reset role;
 do $checks$
 begin
