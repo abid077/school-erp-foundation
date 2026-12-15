@@ -886,3 +886,17 @@
 .erp .ledgerScroll.frozen tr[aria-selected=true] td:first-child{background:#afe7ed}
 .erp .ledgerScroll.frozen th:first-child{z-index:2}
 .erp .sums{font-variant-numeric:tabular-nums}
+
+.erp .cardTab{margin:18px 0 8px}
+.erp .cardTab summary{justify-content:flex-start;font-weight:600;font-size:16px;border-bottom:1px solid #98a4aa;padding:0;gap:10px}
+.erp .cardTab summary:before{content:"";width:8px;height:8px;border-right:1px solid #007e87;border-bottom:1px solid #007e87;transform:rotate(-45deg);margin-left:2px}
+.erp .cardTab[open] summary:before{transform:rotate(45deg)}
+.erp .cardTab dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:8px 36px;padding:15px 0;font-size:13px}
+.erp .cardTab dl>div{display:grid;grid-template-columns:35% 1fr;align-items:center;gap:6px}
+.erp .cardTab dd{background:#f2f4f6;padding:5px 8px;overflow-wrap:anywhere}
+.erp .recordStats{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.erp .recordStats button{flex:1 0 150px;display:grid;justify-content:start;text-align:left;gap:0;padding:8px 12px;background:#eef6f6;border-left:3px solid #00838e;font-size:13px;font-weight:400}
+.erp .recordStats strong{font-size:21px;color:var(--dark);font-weight:400}
+.erp .recordStats button.late{border-left-color:#c94536}
+.erp .recordStats button.late strong{color:#b33626}
+.erp .recordStats button:hover{background:#d8f2f4}

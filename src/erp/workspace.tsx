@@ -259,7 +259,7 @@ function Books({userName,userId,
   const [sheetKey,reset]=useState(0);
   function start(b:Batch){pickBatch(b);reset(v=>v+1);go(pageOf(b))}
   useEffect(()=>{if(!journals.includes(page))pickBatch(undefined)},[page]);
-  const [scope,setScope]=useState<{view?:string;source?:string;account?:string;from?:string;through?:string}>({});
+  const [scope,setScope]=useState<{view?:string;source?:string;account?:string;fields?:Record<string,string>;from?:string;through?:string}>({});
   const [target,setTarget]=useState("");
   function drill(page:string,filters:typeof scope){setScope(filters);setTarget(page);go(page)}
   useEffect(()=>{if(page!==target){setScope({});setTarget("")}},[page,target]);
@@ -326,6 +326,22 @@ function Books({userName,userId,
         empty="Posted invoices, receipts and journals will appear here."
       />
     );
+  }
+  function partyStatistics(number:string,vendor:boolean){
+    const history=docs.filter(d=>(vendor?d.vendor:d.student)===number);
+    const unpaid=history.filter(d=>!!d.remaining);
+    const late=unpaid.filter(d=>overdue(d,day));
+    const posted=history.filter(d=>!d.reversed_by);
+    const amount=(list:Posted[])=>money(list.reduce((s,d)=>s+(d.remaining??0),0));
+    const invoiceTotal=posted.filter(d=>d.kind===(vendor?"Purchase":"Invoice")).reduce((s,d)=>s+d.amount,0);
+    const settled=posted.filter(d=>d.kind===(vendor?"Payment":"Receipt")).reduce((s,d)=>s+d.amount,0);
+    const openView=(view:string)=>drill(vendor?apPage:ledger,{source:number,view});
+    return <section className="recordStats">
+      <button onClick={()=>openView("Invoices")}>Invoiced<strong>₹{money(invoiceTotal)}</strong></button>
+      <button onClick={()=>openView("Payments")}>{vendor?"Paid":"Received"}<strong>₹{money(settled)}</strong></button>
+      <button onClick={()=>openView("Open entries")}>Open invoices ({unpaid.length})<strong>₹{amount(unpaid)}</strong></button>
+      <button className={late.length?"late":""} onClick={()=>openView("Overdue")}>Overdue ({late.length})<strong>₹{amount(late)}</strong></button>
+    </section>
   }
   function entries(account?: string) {
     return (
@@ -720,9 +736,13 @@ function Books({userName,userId,
        save={async v=>{await call("assign",company.id,{...v,number:panel.number,party:panel.party});done("Posting group changed.")}}/>}
       {pc&&<Dialog title={"Vendor Card · "+pc.number} close={close}>
        <h2>{pc.name}</h2>
-       <p>Payment terms · {pc.terms} days</p>
-       <p>{groupName(pc.posting_group)}</p>
-       <h3>Balance · ₹{money(totals.vendors.get(pc.number)??0)}</h3>
+       <details open className="cardTab"><summary>General</summary><dl>
+        <div><dt>Vendor No.</dt><dd>{pc.number}</dd></div>
+        <div><dt>Payment Terms</dt><dd>{pc.terms} days</dd></div>
+        <div><dt>Posting Group</dt><dd>{groupName(pc.posting_group)}</dd></div>
+        <div><dt>Balance (₹)</dt><dd>{money(totals.vendors.get(pc.number)??0)}</dd></div>
+       </dl></details>
+       {partyStatistics(pc.number,true)}
        <div className="actions">
         {canPost&&<button className="primary" onClick={()=>draft({kind:"Purchase",vendor:pc.number})}>New Purchase Invoice</button>}
         <button onClick={()=>drill(apPage,{source:pc.number})}>Ledger Entries</button>
@@ -798,13 +818,14 @@ function Books({userName,userId,
       {panel?.type === "student" && (
         <Dialog title={"Student Card · " + panel.student.number} close={close}>
           <h2>{panel.student.name}</h2>
-          <p>
-            Class {panel.student.grade} · {panel.student.session} ·{" "}
-            {panel.student.branch}
-          </p>
-          <p>
-            Balance ₹{money(totals.students.get(panel.student.number) ?? 0)}
-          </p>
+          <details open className="cardTab"><summary>General</summary><dl>
+           <div><dt>Class / Section</dt><dd>{panel.student.grade}</dd></div>
+           <div><dt>Academic Session</dt><dd>{panel.student.session}</dd></div>
+           <div><dt>Branch</dt><dd>{panel.student.branch}</dd></div>
+           <div><dt>Student Posting Group</dt><dd>{groupName(panel.student.posting_group??"TRADE-AR")}</dd></div>
+           <div><dt>Balance (₹)</dt><dd>{money(totals.students.get(panel.student.number)??0)}</dd></div>
+          </dl></details>
+          {partyStatistics(panel.student.number,false)}
           {canPost && (
             <button
               className="primary"
@@ -815,7 +836,7 @@ function Books({userName,userId,
               New Fee Invoice
             </button>
           )}
-          <p>{groupName(panel.student.posting_group??"TRADE-AR")}</p>
+
           <div className="actions"><button onClick={()=>drill(ledger,{source:panel.student.number})}>Ledger Entries</button>
           {data.role==="Owner"&&<button onClick={()=>show({type:"assign",number:panel.student.number,group:panel.student.posting_group??"TRADE-AR",party:"Student"})}>Change Posting Group</button>}</div>
           <h3>{ledger}</h3>
@@ -828,10 +849,17 @@ function Books({userName,userId,
           close={close}
         >
           <h2>{panel.account.name}</h2>
-          <p>
-            {panel.account.category} · {panel.account.purpose} ·{" "}
-            {branch || "All branches"}
-          </p>
+          <details open className="cardTab"><summary>General</summary><dl>
+            <div><dt>Category</dt><dd>{panel.account.category}</dd></div>
+            <div><dt>Posting Type</dt><dd>{panel.account.purpose}</dd></div>
+            <div><dt>Direct Posting</dt><dd>{isControl(panel.account)?"No":"Yes"}</dd></div>
+            <div><dt>Branch</dt><dd>{branch||"All branches"}</dd></div>
+          </dl></details>
+          <div className="recordStats">{(["debit","credit","net"] as const).map(key=>{
+            const {debit,credit}=totals.accounts.get(panel.account.code)??{debit:0,credit:0};
+            return <button key={key} onClick={()=>drill(gl,{account:panel.account.code,fields:key==="net"?{}:{[key==="debit"?"Debit Amount (₹)":"Credit Amount (₹)"]:">0"}})}>
+             {key==="debit"?"Debit":key==="credit"?"Credit":"Balance"}<strong>₹{money(key==="debit"?debit:key==="credit"?credit:debit-credit)}</strong></button>
+          })}</div>
           <div className="actions"><button onClick={()=>drill(gl,{account:panel.account.code})}>General Ledger Entries</button>
           {isControl(panel.account)&&<button onClick={()=>drill(panel.account.purpose==="Payable"?apPage:ledger,{account:panel.account.code})}>
            {panel.account.purpose==="Payable"?apPage:ledger}</button>}</div>
@@ -905,6 +933,10 @@ function Books({userName,userId,
               }
             </p>
           )}
+          <div className="actions">
+           <button onClick={()=>drill(gl,{fields:{"Document No.":"="+selected.number}})}><BookOpen/>G/L Entries ({selected.lines.length})</button>
+           {selected.control&&<button onClick={()=>drill(selected.vendor?apPage:ledger,{fields:{"Document No.":"="+selected.number}})}>{selected.vendor?apPage:ledger}</button>}
+          </div>
           {selected.batch&&<button className="link" onClick={()=>go(registersPage)}>G/L Register {data.batches?.find(b=>b.id===selected.batch)?.batch_no} · {data.batches?.find(b=>b.id===selected.batch)?.title}</button>}
           <details className="glBreakdown" open={selected.kind!=="Receipt"}>
             <summary>General Ledger Entries</summary>

@@ -185,6 +185,32 @@ begin
  exception when raise_exception then if sqlerrm not like 'A different owner%' then raise; end if; end;
  perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
  assert public.school_erp('batch_post',c,a)->>'amount'='2000';
+ -- Verify a vendor payment across two bills and rollback after a bad second line.
+ x:=jsonb_build_object('kind','Purchase','vendor',public.school_erp('workspace',c)#>>'{vendors,0,number}',
+      'memo','School utilities','branch','WEST','date','2026-06-01','lines','[{"account":"510300","amount":12000}]'::jsonb);
+ for i in 2..3 loop
+  perform public.school_erp('post',c,x||jsonb_build_object('request',gen_random_uuid(),'external','JUNE-'||i));
+ end loop;
+ n:=jsonb_array_length(public.school_erp('workspace',c)->'documents');
+ x:='{"title":"June bills","date":"2026-06-06","branch":"WEST","kind":"Payment","memo":"Bill settlement","bank":"110200","total":25000,
+     "rows":[{"reference":"PI-000002","amount":12000},{"reference":"PI-000003","amount":13000}]}'::jsonb||jsonb_build_object('party',x->>'vendor');
+ a:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload',x);
+ perform public.school_erp('batch_save',c,a);
+ a:=a||'{"revision":1}'::jsonb;
+ begin
+  perform public.school_erp('batch_post',c,a);
+  raise exception 'Overpayment in second line accepted';
+ exception when raise_exception then if sqlerrm not like 'Invoice unavailable%' then raise; end if; end;
+ assert jsonb_array_length(public.school_erp('workspace',c)->'documents')=n;
+ x:=jsonb_set(x,'{rows,1,amount}','10000')||'{"total":22000}'::jsonb;
+ perform public.school_erp('batch_save',c,a||jsonb_build_object('payload',x));
+ a:=a||'{"revision":2}'::jsonb;
+ v:=public.school_erp('batch_preview',c,a);
+ assert v#>>'{items,0,control}'='210900';
+ r:=public.school_erp('batch_post',c,a||jsonb_build_object('preview',v->'items'));
+ assert r->>'amount'='22000';
+ assert public.school_erp('workspace',c)#>>'{documents,2,remaining}'='2000';
+ assert public.school_erp('workspace',c)#>>'{documents,3,remaining}'='0';
 end $batch$;
 reset role;
 do $checks$
