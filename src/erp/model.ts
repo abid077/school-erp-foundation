@@ -24,6 +24,8 @@ export type Preview = {
   student: string | null;
 };
 export type Posted = Preview & {
+  batch?:string|null;
+  posted_by?:string;
   number: string;
   kind: Kind;
   movement?: number | null;
@@ -37,6 +39,7 @@ export type Posted = Preview & {
   remaining: number | null;
 };
 export type Workspace = {
+  batches?: import("./batches").Batch[];
   role: "Owner" | "Accountant" | "Viewer";
   branches: Named[];
   series: { kind: string; prefix: string; next_no: number }[];

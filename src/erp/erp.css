@@ -782,3 +782,101 @@
  .erp .ledgerScroll{overflow:visible}
  .erp .views,.erp .ribbon{display:none}
 }
+
+
+/* Finance role center, list pages, worksheets and reports */
+.erp .insights{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:clamp(18px,2.4vw,48px);margin-bottom:42px}
+.erp .insights>div{min-width:0}
+.erp .insights small,.erp .reportCaption{font-size:12px;color:#586770}
+.erp .insights strong{display:block;font:300 clamp(24px,2vw,38px)/1.3 "Segoe UI Light","Segoe UI",sans-serif;letter-spacing:-.03em;margin:6px 0 16px;overflow-wrap:anywhere}
+.erp .insights button{font-size:13px;white-space:normal;text-align:left}
+.erp .insights .position{width:100%;justify-content:space-between;border-bottom:1px solid #d9dfe2;padding:6px 0;font-weight:400}
+.erp .insights .position span{color:var(--teal);font-weight:600}
+.erp .key{display:flex;font-size:12px;align-items:center;gap:14px;flex-wrap:wrap}
+.erp .key span:before{content:"";display:inline-block;width:10px;height:10px;background:#00838e;margin-right:6px}
+.erp .key span+span:before{background:#405878}
+.erp .key small{margin-left:auto}
+.erp .insights svg.monthly{width:100%!important;height:auto!important;max-height:205px;cursor:pointer}
+.erp .monthly g:focus rect:first-child{fill:#d7f2f4}
+.erp .command,.erp .inlineBtns,.erp .reportFilters,.erp .reportTotals,.erp .inlineCheck{display:flex;align-items:center;gap:4px}
+.erp .command{border-block:1px solid #c9d1d4;margin:10px 0 18px;min-height:40px;overflow-x:auto}
+.erp .command>span{margin-left:auto;font-size:12px;color:#526167;white-space:nowrap}
+.erp .command button,.erp .inlineBtns button,.erp .sectionRow button,.erp .actions button,.erp .tools button{font-size:13px;min-height:30px;padding:4px 8px;font-weight:400}
+.erp .command button:not(.primary) svg,.erp .inlineBtns svg,.erp .sectionRow svg,.erp .heading>button svg{color:var(--teal)}
+.erp .worksheetBody,.erp .reportBody{display:flex;align-items:flex-start;gap:24px}
+.erp .worksheetBody>div:first-child,.erp .reportBody>.scroll{min-width:0;flex:1}
+.erp .worksheet fieldset{min-width:0;border:0;padding:0;margin:0}
+.erp :is(.reportBody,.worksheetBody) aside{flex:0 0 clamp(205px,17vw,310px);border-left:1px solid #c7d0d3;min-height:350px;padding:8px 0 10px 20px}
+.erp :is(.reportBody,.worksheetBody) aside h2{font-size:17px;margin-bottom:14px}
+.erp .worksheet dl>div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #dce2e4}
+.erp .worksheet dd{color:var(--dark);font-weight:600}
+.erp .fasttab{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr));gap:8px 28px;padding-block:16px}
+.erp :is(.fasttab,.batchpick) label{display:grid;grid-template-columns:minmax(110px,36%) minmax(0,1fr);align-items:center}
+.erp .batchpick{max-width:470px}
+.erp .batchpick select{color:var(--teal);font-weight:600}
+.erp :is(.worksheet,.reportPage,.sheet) :is(input,select){border-radius:0;height:30px;padding:3px 6px;font-size:13px}
+.erp input[type=checkbox]{appearance:auto;width:15px;height:15px;accent-color:var(--teal);flex:none}
+.erp .worksheet h3,.erp .sheet h3,.erp .reportBody aside h3{border-bottom:1px solid #929da3;padding-bottom:7px;font-size:15px;font-weight:600;margin-top:22px}
+.erp .worksheet h3+.command{border:0;margin:0 0 6px}
+.erp .command small{white-space:nowrap;color:#506268}
+.erp .sheetGrid td{padding:1px 6px;max-width:330px;overflow:hidden;text-overflow:ellipsis}
+.erp .sheetGrid :is(input:not([type=checkbox]),select){border:1px solid transparent;background:transparent;width:auto;max-width:275px}
+.erp .sheetGrid input.amt{width:120px;text-align:right}
+.erp .sheetGrid tr:focus-within,.erp :is(.sheetGrid,.reportBody,.gridbox) tr[aria-selected=true]{background:#afe7ed}
+.erp .sheetGrid :is(input:not([type=checkbox]),select):is(:focus,:hover){background:white;border-color:var(--teal);outline:0}
+.erp .sheetGrid+.link,.erp .worksheet fieldset>button{color:var(--teal);font-size:13px}
+.erp .reportFilters{align-items:flex-end;gap:10px 24px;flex-wrap:wrap}
+.erp .reportFilters label{max-width:240px}
+.erp .inlineCheck{min-height:30px;gap:8px}
+.erp .reportTotals{justify-content:flex-end;flex-wrap:wrap;gap:16px 48px;padding:14px 0;text-align:right;border-top:1px solid #8f999d;font-size:13px;margin-top:10px}
+.erp .reportTotals strong{display:block;font-size:21px;font-weight:400}
+.erp :is(.reportBody,.gridbox,.sheetGrid) th{font-size:12px;font-weight:400;z-index:1;background:#f4f6f8;color:#46545b}
+.erp :is(.reportBody,.gridbox) td{padding-block:1px;border-color:#d5dbde;height:33px}
+.erp :is(.reportBody,.gridbox) td button{min-height:28px;font-size:13px;font-weight:400}
+.erp .reportBody td.num button{padding:0;color:var(--teal)}
+.erp .reportBody td.num button:hover{text-decoration:underline}
+.erp .reportBody .sectionRow>*{background:#eaf0f2;font-weight:600}
+.erp .sectionRow button{font-weight:600;padding-left:0}
+.erp .reportBody tfoot th{position:sticky;bottom:0;top:auto}
+.erp .reportBody .scroll{max-height:calc(100dvh - 395px);min-height:230px}
+.erp .gridbox .scroll{scrollbar-color:#939899 transparent}
+.erp .gridbox th button{font-size:12px}
+.erp .sheet header h2{font-size:22px;font-weight:400}
+@media screen and (min-width:900px){
+ .erp .sheet:has(.line,.gridbox,.glBreakdown){width:min(1350px,93vw);height:88dvh;padding:12px 38px 26px}
+ .erp .sheet:has(.line,.gridbox,.glBreakdown) header{position:sticky;top:-12px;padding:15px 0;background:white;z-index:2}
+ .erp .sheet:has(.line,.gridbox,.glBreakdown) footer{position:sticky;bottom:-26px;background:white;z-index:2;padding-bottom:14px}
+ .erp .sheet:has(.line) .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 36px;margin:24px 0}
+ .erp .sheet:has(.line) .fields label{grid-template-columns:30% minmax(0,1fr);align-items:center}
+ .erp .sheet .line{border-bottom:1px solid #d3dadd;padding:3px 4px;margin:0;background:#f6f8f9}
+ .erp .sheet .line:focus-within{background:#b5edf0}
+}
+@media(min-width:1051px) and (max-width:1460px){
+ .erp nav summary,.erp nav>button{font-size:13px;padding-inline:4px}
+ .erp nav{gap:0}
+ .erp nav details:nth-last-child(-n+4)>div{right:0;left:auto}
+ .erp .bcGroups{column-gap:16px}
+ .erp .activityTile:not(.amountTile){width:7.75vw}
+ .erp .amountTile{width:10.8vw}
+ .erp .lowerGroups{column-gap:18px}
+}
+@media(max-width:990px){
+ .erp .worksheetBody,.erp .reportBody{flex-direction:column}
+ .erp .worksheetBody>div,.erp .reportBody>div{width:100%;flex:auto}
+ .erp :is(.reportBody,.worksheetBody) aside{width:100%;border:0;border-top:1px solid #ccc;padding:15px 0;min-height:auto;flex:auto}
+ .erp .insights{grid-template-columns:1fr 1fr}
+ .erp .insights>div:first-child{grid-column:1/-1}
+}
+@media(max-width:660px){
+ .erp .insights{grid-template-columns:1fr}
+ .erp .reportFilters{gap:12px}
+ .erp .reportFilters label{width:calc(50% - 6px)}
+ .erp .reportTotals{justify-content:space-between;gap:10px}
+ .erp .reportTotals strong{font-size:16px}
+}
+@media print{
+ .erp .command,.erp .reportFilters,.erp .reportBody aside{display:none}
+ .erp .reportBody .scroll{max-height:none;overflow:visible}
+ .erp .reportBody{display:block}
+ .erp .reportBody :is(td,th,td button){font-size:10px;padding:2px;color:black}
+}

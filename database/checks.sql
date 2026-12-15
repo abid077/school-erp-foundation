@@ -137,6 +137,55 @@ begin
  assert public.school_erp('post',c,receipt)->>'control'='110900';
  assert public.school_erp('workspace',c)#>>'{documents,1,remaining}'='0';
 end $trade$;
+do $batch$
+declare c uuid; x jsonb; a jsonb; v jsonb; r jsonb; id uuid:=gen_random_uuid(); n int;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
+ c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
+ x:='{"title":"June","date":"2026-06-01","branch":"WEST","kind":"Invoice","memo":"June charges","fee":"TUITION","rows":[{"student":"PUP-000001","amount":10000}]}'::jsonb;
+ for i in 1..2 loop
+  a:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload',x);
+  perform public.school_erp('batch_save',c,a);
+  a:=a||'{"revision":1}'::jsonb;
+  v:=public.school_erp('batch_preview',c,a);
+  r:=public.school_erp('batch_post',c,a||jsonb_build_object('preview',v->'items'));
+  assert r=public.school_erp('batch_post',c,a);
+ end loop;
+ n:=jsonb_array_length(public.school_erp('workspace',c)->'documents');
+ x:='{"title":"Fees paid","date":"2026-06-05","branch":"WEST","kind":"Receipt","memo":"June receipt","bank":"110200","party":"PUP-000001","total":15000,"rows":[{"reference":"INV-000003","amount":10000},{"reference":"INV-000004","amount":5000}]}'::jsonb;
+ a:=jsonb_build_object('id',id,'revision',0,'payload',x);
+ perform public.school_erp('batch_save',c,a);
+ begin
+  perform public.school_erp('batch_save',c,a);
+  raise exception 'stale revision accepted';
+ exception when raise_exception then if sqlerrm not like 'Worksheet changed%' then raise; end if; end;
+ a:=a||'{"revision":1}'::jsonb;
+ v:=public.school_erp('batch_preview',c,a);
+ assert v->>'amount'='15000';
+ begin
+  perform public.school_erp('batch_post',c,a||'{"preview":[]}'::jsonb);
+  raise exception 'stale preview accepted';
+ exception when raise_exception then if sqlerrm not like 'Posting details changed%' then raise; end if; end;
+ assert jsonb_array_length(public.school_erp('workspace',c)->'documents')=n;
+ r:=public.school_erp('batch_post',c,a||jsonb_build_object('preview',v->'items'));
+ assert jsonb_array_length(r->'items')=2;
+ assert public.school_erp('workspace',c)#>>'{documents,2,remaining}'='5000';
+ assert public.school_erp('workspace',c)#>>'{documents,3,remaining}'='0';
+ perform public.school_erp('member',c,jsonb_build_object('email',current_setting('test.other')||'@example.invalid','role','Accountant'));
+ perform set_config('request.jwt.claim.sub',current_setting('test.other'),true);
+ a:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload','{"title":"Office","kind":"Journal","date":"2026-06-06","memo":"Utilities","branch":"MAIN","rows":[{"account":"510300","side":"Debit","amount":2000},{"account":"110100","side":"Credit","amount":2000}]}'::jsonb);
+ perform public.school_erp('batch_save',c,a);
+ perform public.school_erp('batch_submit',c,a||'{"revision":1}'::jsonb);
+ a:=a||'{"revision":2}'::jsonb;
+ v:=public.school_erp('batch_preview',c,a);
+ a:=a||jsonb_build_object('preview',v->'items');
+ begin
+  perform public.school_erp('batch_post',c,a);
+  raise exception 'self approval';
+ exception when raise_exception then if sqlerrm not like 'A different owner%' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
+ assert public.school_erp('batch_post',c,a)->>'amount'='2000';
+end $batch$;
 reset role;
 do $checks$
 begin

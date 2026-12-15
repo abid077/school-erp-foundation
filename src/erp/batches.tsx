@@ -1,0 +1,182 @@
+import {useState} from "react";
+import {Plus, Save, Send, FileSearch, Check, RotateCcw, Trash2, Copy, ListChecks} from "lucide-react";
+import {call, dateLabel, message, money, named, paise, today, type Workspace,type Posted,type Preview} from "./model";
+import {Grid,Dialog} from "./controls";
+import {isControl} from "./trade";
+
+export const journals=["General Journals","Cash Receipt Journals","Payment Journals","Fee Generation Worksheet"];
+export const registersPage="G/L Registers",queue="Journal Batches";
+const modes=["Journal","Receipt","Payment","Invoice"] as const;
+type Mode=typeof modes[number];
+type Row={account?:string;side?:"Debit"|"Credit";reference?:string;student?:string;amount:number};
+type Sheet={kind:Mode;date:string;memo:string;rows:Row[];title:string;branch:string;party:string;fee:string;bank:string;total:number;due:string};
+export type Batch={id:string;batch_no:number;state:"Posted"|"Open"|"Pending Approval";payload:Sheet;revision:number;title:string;changed_at:string;submitted_by:string|null;prepared_by:string;posted_by:string|null};
+type Result={items:(Preview&{source?:string;number?:string})[];amount:number};
+type Props={company:string;initialStatus:string;branch:string;data:Workspace;page:string;done:(s:string)=>void;go:(p:string)=>void;view:(d:Posted)=>void;initial?:Batch|undefined;start:(b:Batch)=>void};
+const newLine=(side:"Debit"|"Credit"="Debit"):Row=>({account:"",side,amount:0});
+const numberText=(n:number)=>n?(n/100).toFixed(2):"";
+export const pageOf=(b:Batch)=>journals[modes.indexOf(b.payload.kind)]!;
+const modeOf=(page:string)=>modes[journals.indexOf(page)]!;
+const initialForm=(mode:Mode,data:Workspace):Sheet=>({
+ kind:mode,title:"",branch:data.branches[0]?.code||"",date:today(),due:"",memo:"",party:"",
+ bank:data.accounts.find(a=>a.purpose==="Bank")?.code??"",fee:data.fees[0]?.code??"",total:0,
+ rows:mode==="Journal"?[newLine(),newLine("Credit")]:[]
+});
+function Amount({value,set,label}:{value:number;set:(v:number)=>void;label:string}){
+ const [raw,change]=useState(numberText(value));
+ return <input aria-label={label} inputMode="decimal" className="amt" placeholder="0.00" value={raw} onChange={e=>{
+ const next=e.target.value;
+ if(/^\d{0,10}(\.\d{0,2})?$/.test(next)){change(next);set(Number(next.replace(".",""))>0?paise((next.startsWith(".")?"0":"")+next.replace(/\.$/,"")):0)}
+ }} onBlur={()=>change(numberText(value))}/>;
+}
+export function BatchList({data,page,view,start,go,initialStatus}:Props){
+ const [current,setCurrent]=useState<Batch>();
+ const [filter,setFilter]=useState(initialStatus);
+ const posted=page===registersPage;
+ const batches=(data.batches??[]).filter(b=>(posted?b.state==="Posted":b.state!=="Posted")&&(!filter||b.state===filter));
+ const list=data.documents.filter(d=>d.batch===current?.id);
+ return <>
+ <div className="actions">{data.role!=="Viewer"&&journals.map(p=><button key={p} onClick={()=>go(p)}><Plus/>{p}</button>)}
+ {!posted&&<label>Status<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All</option><option>Open</option><option>Pending Approval</option></select></label>}</div>
+ <Grid title={page} columns={["Batch No.","Batch Name","Template","Posting date","Branch","Lines","Status","Modified (IST)"]}
+ rows={batches.map(b=>[String(b.batch_no),b.title,pageOf(b),dateLabel(b.payload.date),b.payload.branch,String(b.payload.rows.length),b.state,new Date(b.changed_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})])}
+ open={row=>{const b=batches.find(x=>String(x.batch_no)===row[0])!;if(posted)setCurrent(b);else start(b)}} empty={posted?"Posted batches appear here.":"No open batches. Choose a journal to create one."}/>
+ {posted&&<h3>Document Register · All posted transactions</h3>}
+ {posted&&<Grid title="Document Register" columns={["Document No.","Posting date","Type","Description","Batch No.","Debit (₹)","Credit (₹)","Posted by","Posted (IST)"]}
+ rows={data.documents.map(d=>[d.number,dateLabel(d.posting_date),d.kind,d.memo,String(batches.find(b=>b.id===d.batch)?.batch_no??"Single"),d.amount,d.amount,
+  d.posted_by?.slice(0,8)??"",new Date(d.posted_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})])}
+ open={row=>view(data.documents.find(d=>d.number===row[0])!)}/>}
+ {current&&<Dialog title={"Register "+current.batch_no+" · "+current.title} close={()=>setCurrent(undefined)}>
+ <p>{current.payload.memo} · {dateLabel(current.payload.date)} · {current.payload.branch}</p>
+ <p>Prepared by {current.prepared_by.slice(0,8)} · Posted by {current.posted_by?.slice(0,8)}</p>
+ <Grid compact title="Register entries" columns={["Document No.","Account","Debit (₹)","Credit (₹)"]} rows={list.flatMap(d=>d.lines.map(l=>[d.number,l.account,Math.max(l.paise,0),Math.max(0,-l.paise)]))} open={r=>{setCurrent(undefined);view(list.find(d=>d.number===r[0])!)}}/></Dialog>}
+ </>
+}
+export function Worksheet({data,company,page,initial,done,go,start,branch}:Props){
+ const kind=modeOf(page),journal=kind==="Journal",fee=kind==="Invoice",vendor=kind==="Payment",apply=!journal&&!fee;
+ const [form,change]=useState<Sheet>(initial?.payload??{...initialForm(kind,data),branch:branch||data.branches[0]?.code||''});
+ const [id]=useState(()=>initial?.id??crypto.randomUUID());
+ const [batch,setBatch]=useState<Batch|undefined>(initial);
+ const [dirty,mark]=useState(!initial);
+ const [grade,setGrade]=useState("");
+ const [error,warn]=useState("");
+ const [busy,wait]=useState(false);
+ const [preview,check]=useState<Result>();
+ const [version,bump]=useState(0);
+ const pending=batch?.state==="Pending Approval", locked=data.role==="Viewer"||pending;
+ const canPost=data.role!=="Viewer"&&(!pending||data.role==="Owner");
+ const pupils=data.students.filter(s=>s.branch===form.branch);
+ const parties=vendor?data.vendors:pupils;
+ const party=(id:string)=>parties.find(p=>p.number===id)?.name??id;
+ const candidates=fee?pupils.filter(s=>!grade||s.grade===grade).map(s=>({key:s.number,label:s.name,detail:s.grade,amount:form.total})):
+  data.documents.filter(d=>d.branch===form.branch&&d.kind===(vendor?"Purchase":"Invoice")&&(vendor?d.vendor:d.student)===form.party&&!!d.remaining)
+  .sort((a,b)=>String(a.due_date).localeCompare(String(b.due_date))).map(d=>({key:d.number,label:d.memo,detail:dateLabel(d.due_date??d.posting_date),amount:d.remaining!}));
+ const direct=data.accounts.filter(a=>!isControl(a));
+ const sum=form.rows.reduce((n,l)=>n+l.amount,0);
+ const credit=form.rows.reduce((n,l)=>n+(l.side==="Credit"?l.amount:0),0);
+ const diff=journal?sum-2*credit:form.total-sum;
+ const edit=(p:Partial<Sheet>)=>{change({...form,...p});mark(true);warn("");check(undefined)};
+ const update=(i:number,p:Partial<Row>)=>edit({rows:form.rows.map((l,j)=>i===j?{...l,...p}:l)});
+ function fill(){
+  let left=form.total;
+  const rows:Row[]=[];
+  for(const item of candidates){
+   const amount=fee?form.total:Math.min(left,item.amount);
+   if(amount>0)rows.push(fee?{student:item.key,amount}:{reference:item.key,amount});
+   left-=amount;
+  }
+  if(rows.length>100){warn("Select up to 100 entries per batch.");return}
+  edit({rows});bump(version+1);
+ }
+ async function act(op:string){
+  if(busy)return;
+  wait(true);warn("");
+  try{
+   let saved=batch;
+   if(dirty){
+    if(!form.title.trim()||!form.date)throw Error("Enter the batch name and posting date.");
+    saved=await call<Batch>("batch_save",company,{id,revision:batch?.revision??0,payload:form});
+    setBatch(saved);mark(false);done("Batch "+saved.batch_no+" saved.");
+   }
+   if(!saved||op==="save")return;
+   const params={id,revision:saved.revision};
+   if(op==="preview"){check(await call<Result>("batch_preview",company,params));return}
+   if(op==="post"){
+    const result=await call<Result>("batch_post",company,{...params,preview:preview?.items});
+    check(undefined);go(registersPage);done("Posted "+result.items.length+" document(s) · ₹"+money(result.amount));return
+   }
+   const r=await call<Batch>("batch_"+op,company,params);setBatch(r);done("Batch "+r.batch_no+" · "+r.state);
+  }catch(e){warn(message(e));check(undefined)}finally{wait(false)}
+ }
+ const other=(data.batches??[]).filter(b=>b.payload.kind===kind&&b.state!=="Posted");
+ if(batch&&!other.some(x=>x.id===id))other.push(batch);
+ const confirmLeave=()=>!dirty||(!form.title&&!form.memo&&!sum)||window.confirm("Leave this worksheet without saving changes?");
+ return <section className="worksheet">
+ <div className="command">
+ <button onClick={()=>{if(confirmLeave())go(queue)}}><ListChecks/>Batches</button>
+ {!locked&&<><button disabled={busy||!dirty} onClick={()=>act("save")}><Save/>Save</button>
+ {data.role==="Accountant"&&<button disabled={busy} onClick={()=>act("submit")}><Send/>Send for Approval</button>}</>}
+ {pending&&data.role!=="Viewer"&&<button disabled={busy} onClick={()=>act("reopen")}><RotateCcw/>Reopen</button>}
+ {data.role!=="Viewer"&&<button disabled={busy} className="primary" onClick={()=>act("preview")}><FileSearch/>Preview Posting</button>}
+ <button onClick={()=>{if(confirmLeave())go(registersPage)}}>G/L Registers</button>
+ <span>{busy?"Working…":dirty?"Unsaved":batch?.state+" · Rev. "+batch?.revision}</span></div>
+ {error&&<p role="alert">{error}</p>}
+ <div className="worksheetBody"><div>
+ <div className="batchpick"><label>Batch Name<select value={batch?.id??""} disabled={busy} onChange={e=>{if(!confirmLeave())return;const target=other.find(b=>b.id===e.target.value);if(target)start(target);else go(page)}}>
+ <option value="">New batch</option>{other.map(b=><option key={b.id} value={b.id}>{b.batch_no} · {b.title}</option>)}</select></label></div>
+ <fieldset disabled={busy||locked}><div className="fasttab">
+ <label>Batch Description<input maxLength={80} value={form.title} placeholder="Enter a batch name" onChange={e=>edit({title:e.target.value})}/></label>
+ <label>Posting Date<input type="date" value={form.date} onChange={e=>edit({date:e.target.value})}/></label>
+ <label>Branch<select value={form.branch} onChange={e=>{setGrade("");edit({branch:e.target.value,party:"",rows:journal?form.rows:[]})}}>
+ {data.branches.map(b=><option key={b.code} value={b.code}>{named(b)}</option>)}</select></label>
+ <label>Description<input maxLength={180} value={form.memo} onChange={e=>edit({memo:e.target.value})}/></label>
+ {apply&&<>
+ <label>{vendor?"Vendor":"Student"}<select value={form.party} onChange={e=>edit({party:e.target.value,rows:[]})}>
+ <option value="">Select…</option>{parties.map(s=><option key={s.number} value={s.number}>{s.number} · {s.name}</option>)}</select></label>
+ <label>Bank / Cash Account<select value={form.bank} onChange={e=>edit({bank:e.target.value})}>{data.accounts.filter(a=>["Cash","Bank"].includes(a.purpose)).map(a=><option key={a.code} value={a.code}>{named(a)}</option>)}</select></label>
+ </>}
+ {fee&&<>
+ <label>Class / Section<select value={grade} onChange={e=>{setGrade(e.target.value);edit({rows:[]})}}><option value="">All</option>{Array.from(new Set(pupils.map(s=>s.grade))).map(g=><option key={g}>{g}</option>)}</select></label>
+ <label>Fee Head<select value={form.fee} onChange={e=>edit({fee:e.target.value})}>{data.fees.map(a=><option key={a.code} value={a.code}>{named(a)}</option>)}</select></label>
+ <label>Due Date<input type="date" value={form.due} onChange={e=>edit({due:e.target.value})}/></label>
+ </>}
+ {!journal&&<label>{fee?"Default fee":"Payment total"} (₹)<Amount label="Total amount" value={form.total} set={total=>edit({total})}/></label>}
+ </div>
+ <h3>{journal?"Journal Lines":fee?"Fee Lines":"Apply Entries"}</h3>
+ {!journal&&<div className="command"><button disabled={!form.total||!candidates.length} onClick={fill}><ListChecks/>{fee?"Suggest Students":"Apply Oldest First"}</button>
+ <button disabled={!form.rows.length} onClick={()=>edit({rows:[]})}>Clear selection</button>
+ <small>{fee?"Suggest replaces the selection for this batch.":"Each application posts a separate document in the same register."}</small></div>}
+ <div className="scroll"><table className="sheetGrid">
+ {journal?<><thead><tr>{["Line","Account No.","Account Name","Debit / Credit","Amount (₹)","Debit (₹)","Credit (₹)","Actions"].map(h=><th key={h}>{h}</th>)}</tr></thead>
+ <tbody>{form.rows.map((l,i)=><tr key={version+"-"+i}>
+ <td>{(i+1)*10000}</td><td><select aria-label="Account" value={l.account} onChange={e=>update(i,{account:e.target.value})}>
+ <option value="">Select…</option>{direct.map(a=><option key={a.code} value={a.code}>{named(a)}</option>)}</select></td>
+ <td>{direct.find(a=>a.code===l.account)?.name}</td>
+ <td><select aria-label="Side" value={l.side} onChange={e=>update(i,{side:e.target.value==="Debit"?"Debit":"Credit"})}><option>Debit</option><option>Credit</option></select></td>
+ <td><Amount label={"Amount "+(i+1)} value={l.amount} set={amount=>update(i,{amount})}/></td>
+ <td className="num">{l.side==="Debit"?money(l.amount):""}</td><td className="num">{l.side==="Credit"?money(l.amount):""}</td>
+ <td><div className="inlineBtns"><button title="Copy line" onClick={()=>edit({rows:[...form.rows,{...l}]})}><Copy/></button>
+ <button title="Remove line" onClick={()=>{edit({rows:form.rows.filter((_,j)=>i!==j)});bump(version+1)}}><Trash2/></button></div></td></tr>)}</tbody></>:
+ <><thead><tr>{["Select",fee?"Student No.":"Document No.",fee?"Student Name":"Description",fee?"Class":"Due Date",fee?"Standard (₹)":"Remaining (₹)",fee?"Bill (₹)":"Amount to Apply (₹)"].map(h=><th key={h}>{h}</th>)}</tr></thead>
+ <tbody>{candidates.map(item=>{
+  const i=form.rows.findIndex(l=>(l.student??l.reference)===item.key);
+  return <tr key={item.key} aria-selected={i>=0}><td><input type="checkbox" aria-label={item.key} checked={i>=0} onChange={e=>edit({rows:e.target.checked?[...form.rows,fee?{student:item.key,amount:item.amount}:{reference:item.key,amount:item.amount}]:form.rows.filter((_,j)=>i!==j)})}/></td>
+  <td>{item.key}</td><td>{item.label}</td><td>{item.detail}</td><td className="num">{money(item.amount)}</td><td>{i>=0&&<Amount key={version} label={"Apply "+item.key} value={form.rows[i]!.amount} set={amount=>update(i,{amount})}/>}</td></tr>
+ })}</tbody></>}
+ </table></div>
+ {journal?<button onClick={()=>edit({rows:[...form.rows,newLine()]})}><Plus/>New Line</button>:!candidates.length&&<p>{fee?"No students match this class.":"Choose a party with open invoices."}</p>}
+ </fieldset></div>
+ <aside><h2>Batch Statistics</h2>
+ <dl>{[["Lines",form.rows.length],...(journal?[["Debit",money(sum-credit)],["Credit",money(credit)]]:[["Total",money(sum)]]),...(!fee?[[journal?"Difference":"Unapplied",money(diff)]]:[])].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+ {apply&&<><h3>{vendor?"Vendor":"Student"} Details</h3><p>{party(form.party)}</p><p>Open balance ₹{money(candidates.reduce((s,i)=>s+i.amount,0))}</p></>}
+ <h3>Posting</h3><p>{fee?"One invoice per selected student.":journal?"Use direct posting accounts. Use the payment or receipt journal for control accounts.":"The batch settles invoices for one party only."}</p>
+ {pending&&<p>Awaiting owner approval.</p>}
+ </aside></div>
+ {preview&&<Dialog title="Posting Preview" close={()=>check(undefined)} locked={busy}>
+ <h3>{form.title} · {form.date} · {form.branch}</h3>
+ <Grid compact title="Preview" columns={["Document","Source","Account","Debit (₹)","Credit (₹)"]} rows={preview.items.flatMap((d,i)=>d.lines.map(l=>[String(i+1),d.source??"",l.account,Math.max(0,l.paise),Math.max(0,-l.paise)]))}/>
+ <p>{preview.items.length} document(s) · Balanced at ₹{money(preview.amount)} per side</p>
+ <footer><button disabled={busy} onClick={()=>check(undefined)}>Close</button>{canPost&&<button className="primary" disabled={busy} onClick={()=>act("post")}><Check/>{pending?"Approve and Post":"Post Batch"}</button>}</footer>
+ </Dialog>}
+ </section>
+}
