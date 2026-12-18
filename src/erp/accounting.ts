@@ -37,6 +37,7 @@ export function postingAccounts(data: Workspace): Account[] {
 }
 export const needsApproval = (data: Workspace) =>
   data.role === "Accountant" && !!data.rules?.require_approval;
+export const reviewPage = "Accounting Review";
 export const dayBook = "Day Book",
   bankPage = "Bank Reconciliation",
   quick = "New Transaction";

@@ -36,7 +36,9 @@ import {
   dayBook,
   bankPage,
   bankAccountsPage,
+  reviewPage,
   bankLedgerPage,
+  bankControls,
   bookRows,
   liquid,
   periods,
@@ -124,9 +126,12 @@ export function FinanceHome(props: HomeProps) {
   const pending = batches.filter((b) => b.state !== "Posted").length;
   const checks = reconcile(data.accounts, snapshot);
   const entries = checks.reduce((s, x) => s + x.exceptions.length, 0);
-  const issues = checks.filter(
-    (x) => x.subledger !== x.gl || x.outstanding !== x.gl,
-  ).length;
+  const issues =
+    checks.filter((x) => x.subledger !== x.gl || x.outstanding !== x.gl)
+      .length +
+    bankControls(data, through || "9999-12-31").filter(
+      (b) => b.exceptions || b.gl !== b.bank,
+    ).length;
   const lateBills = owed.filter((d) => overdue(d, cutoff));
   const lateInvoices = due.filter((d) => overdue(d, cutoff));
   const posting = data.role !== "Viewer";
@@ -355,6 +360,14 @@ export function FinanceHome(props: HomeProps) {
               <h2>To review</h2>
               <button
                 className="link"
+                onClick={() =>
+                  drill(reviewPage, { through: through || today() })
+                }
+              >
+                Accounting Review <ChevronRight />
+              </button>
+              <button
+                className="link"
                 onClick={() => drill(agingPage, { through })}
               >
                 Aging <ChevronRight />
@@ -383,7 +396,7 @@ export function FinanceHome(props: HomeProps) {
               task(
                 "Control differences",
                 issues,
-                () => drill(reconciliation, { through }),
+                () => drill(reviewPage, { through: through || today() }),
                 true,
               )}
           </section>

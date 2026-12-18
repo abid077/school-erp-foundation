@@ -7,11 +7,13 @@ export function Setup({
   data,
   page,
   company,
+  review,
   done,
 }: {
   data: Workspace;
   page: string;
   company: string;
+  review: (through: string) => void;
   done: (note: string) => void;
 }) {
   const owner = data.role === "Owner";
@@ -133,9 +135,12 @@ export function Setup({
       )}
       {page === "Accounting Periods" && (
         <>
+          <div className="actions">
+            <button onClick={() => review("")}>Accounting Review</button>
+          </div>
           <p>
             {owner
-              ? "Select a starting date to close or reopen its period. "
+              ? "Select an open period to review and close it. Select a closed period to reopen it. "
               : ""}
             Posting is allowed only within open periods.
           </p>
@@ -153,18 +158,16 @@ export function Setup({
                     const p = data.periods.find(
                       (x) => dateLabel(x.starts) === r[0],
                     )!;
+                    if (!p.closed) {
+                      review(p.ends);
+                      return;
+                    }
                     setEdit({
                       op: "lock",
-                      title:
-                        (p.closed ? "Reopen" : "Close") +
-                        " period starting " +
-                        r[0] +
-                        "?",
-                      description: p.closed
-                        ? "Posting to this period will be allowed."
-                        : "New transactions and reversals in this period will be blocked.",
+                      title: "Reopen period starting " + r[0] + "?",
+                      description: "Posting to this period will be allowed.",
                       fields: [],
-                      extra: { starts: p.starts, closed: !p.closed },
+                      extra: { starts: p.starts, closed: false },
                     });
                   }
                 : undefined

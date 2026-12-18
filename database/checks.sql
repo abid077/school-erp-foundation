@@ -150,6 +150,10 @@ begin
   perform public.school_erp('batch_save',c,a);
   a:=a||'{"revision":1}'::jsonb;
   v:=public.school_erp('batch_preview',c,a);
+  if i=2 then
+   assert v#>>'{items,0,duplicate}'='INV-000003';
+   a:=a||'{"confirm_duplicates":true}'::jsonb;
+  end if;
   r:=public.school_erp('batch_post',c,a||jsonb_build_object('preview',v->'items'));
   assert r=public.school_erp('batch_post',c,a);
  end loop;
@@ -439,6 +443,85 @@ begin
  exception when raise_exception then if sqlerrm not like 'Only the owner%' then raise; end if; end;
 end $packages$;
 
+-- Controls shared by direct posting, approvals, review and period close.
+do $integrity$
+declare c uuid; bill jsonb; p jsonb; v jsonb; x jsonb; customer text; inv text; settlement text;
+ b jsonb; owner_id text:=current_setting('test.owner');
+begin
+ perform set_config('request.jwt.claim.sub',owner_id,true);
+ c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
+ customer:=public.school_erp('customer',c,'{"name":"Timeline test","terms":10}')->>'number';
+ bill:=jsonb_build_object('kind','Invoice','customer',customer,'date','2026-09-01','memo','Services',
+  'request',gen_random_uuid(),'lines','[{"account":"410100","amount":10000}]'::jsonb);
+ inv:=public.school_erp('post',c,bill)->>'number';
+ -- Repeated submission must return the same ID. A separate duplicate needs confirmation.
+ assert public.school_erp('post',c,bill)->>'number'=inv;
+ bill:=bill||jsonb_build_object('request',gen_random_uuid());
+ v:=public.school_erp('preview',c,bill);
+ assert v->>'duplicate'=inv;
+ begin
+  perform public.school_erp('post',c,bill);
+  raise exception 'Duplicate posted without confirmation';
+ exception when raise_exception then if sqlerrm not like 'This looks like%' then raise; end if; end;
+ assert public.school_erp('post',c,bill||jsonb_build_object('confirm_duplicate',inv,'review_key',v->>'review_key'))->>'number'<>inv;
+ p:=jsonb_build_object('kind','Receipt','amount',10000,'reference',inv,'account','SAVINGS','date','2026-09-03',
+    'memo','Cash receipt','request',gen_random_uuid());
+ settlement:=public.school_erp('post',c,p)->>'number';
+ perform public.school_erp('post',c,jsonb_build_object('kind','Reversal','reference',settlement,'date','2026-09-10',
+    'memo','Receipt void','request',gen_random_uuid()));
+ p:=p||jsonb_build_object('request',gen_random_uuid(),'date','2026-09-02','amount',2000);
+ begin
+  perform public.school_erp('preview',c,p);
+  raise exception 'A later reversal permitted historical overpayment';
+ exception when raise_exception then if sqlerrm not like 'Applying this amount%' then raise; end if; end;
+ p:=p||'{"date":"2026-09-10","memo":"Replacement"}'::jsonb;
+ v:=public.school_erp('preview',c,p);
+ assert v#>>'{application,available}'='10000' and v#>>'{application,after}'='8000';
+ perform public.school_erp('post',c,p||jsonb_build_object('memo','Another receipt','amount',1000,'request',gen_random_uuid()));
+ begin
+  perform public.school_erp('post',c,p||jsonb_build_object('review_key',v->>'review_key'));
+  raise exception 'Stale application posted';
+ exception when raise_exception then if sqlerrm not like 'Posting details changed%' then raise; end if; end;
+ v:=public.school_erp('preview',c,p);
+ assert v#>>'{application,before}'='9000' and v#>>'{application,after}'='7000';
+ perform public.school_erp('post',c,p||jsonb_build_object('review_key',v->>'review_key'));
+ -- Approval must describe exactly what the preparer sent.
+ perform set_config('request.jwt.claim.sub',current_setting('test.other'),true);
+ b:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload',jsonb_build_object('title','Approved sale','kind','Journal',
+  'style','Vouchers','memo','Customer service','date','2026-09-20',
+  'rows',jsonb_build_array(jsonb_build_object('type','Customer','side','Debit','account',customer,'amount',3000,'bal','410100'))));
+ perform public.school_erp('batch_save',c,b);
+ perform public.school_erp('batch_submit',c,b||'{"revision":1}');
+ perform set_config('request.jwt.claim.sub',owner_id,true);
+ perform public.school_erp('assign',c,jsonb_build_object('number',customer,'party','Customer','group','BOARD'));
+ begin
+  perform public.school_erp('batch_preview',c,b||'{"revision":2}');
+  raise exception 'Posting group changed during approval';
+ exception when raise_exception then if sqlerrm not like 'Submitted posting details%' then raise; end if; end;
+ perform public.school_erp('batch_reopen',c,b||'{"revision":2}');
+ -- Matching vouchers within one batch and across different batches.
+ b:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload',
+  '{"style":"Vouchers","title":"Bank checks","kind":"Journal","date":"2026-09-25","memo":"Utilities","rows":[
+  {"type":"G/L Account","account":"510300","bal":"SAVINGS","amount":1720,"side":"Debit"},
+  {"type":"G/L Account","account":"510300","bal":"SAVINGS","amount":1720,"side":"Debit"}]}'::jsonb);
+ perform public.school_erp('batch_save',c,b);
+ b:=b||'{"revision":1}';
+ v:=public.school_erp('batch_preview',c,b);
+ assert v#>>'{items,1,duplicate}'='Row 1' and v#>>'{items,0,duplicate}' is null,v::text;
+ begin
+  perform public.school_erp('batch_post',c,b||jsonb_build_object('preview',v->'items'));
+  raise exception 'Duplicate rows posted without confirmation';
+ exception when raise_exception then if sqlerrm not like 'Possible duplicate%' then raise; end if; end;
+ assert public.school_erp('batch_preview',c,b)=v;
+ x:=public.school_erp('batch_post',c,b||jsonb_build_object('preview',v->'items','confirm_duplicates',true));
+ b:=b||jsonb_build_object('id',gen_random_uuid(),'revision',0);
+ perform public.school_erp('batch_save',c,b);
+ v:=public.school_erp('batch_preview',c,b||'{"revision":1}');
+ assert v#>>'{items,0,duplicate}' in (x#>>'{items,0,number}',x#>>'{items,1,number}'),v::text;
+ x:=public.school_erp('book_review',c,'{"through":"2026-12-18"}');
+ assert x->>'can_close'='true' and x->>'debits'=x->>'credits',x::text;
+end $integrity$;
+
 -- Recreate the two sides of an old payable in the disposable test company only.
 reset role;
 do $legacy_fixture$
@@ -471,6 +554,12 @@ begin
  c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
  x:=public.school_erp('workspace',c);
  before_count:=jsonb_array_length(x->'documents');
+ r:=public.school_erp('book_review',c,'{"through":"2026-12-17"}');
+ assert r->>'can_close'='false' and r->>'differences'='0' and jsonb_array_length(r->'issues')=2,r::text;
+ begin
+  perform public.school_erp('lock',c,'{"starts":"2026-04-01","closed":true}');
+  raise exception 'Period with unresolved control entries was closed';
+ exception when raise_exception then if sqlerrm not like 'Accounting Review found%' then raise; end if; end;
  select sum((l->>'paise')::bigint),max((l->>'entry')::bigint) filter(where d->>'number'='OLD-PAY')
  into book,entry_id from jsonb_array_elements(x->'documents') d,
  jsonb_array_elements(d->'lines') l where l->>'bank_no'='B-110200' and d->>'posting_date'<='2026-12-17';
@@ -507,13 +596,27 @@ begin
  p:=(p-'expectedImpact')||jsonb_build_object('reference','OLD-BILL','request',gen_random_uuid());
  r:=public.school_erp('preview',c,p);
  assert r->'control_impact' @> '[{"account":"210100","before":100000,"after":0}]';
+ r:=public.school_erp('book_review',c,'{"through":"2026-12-18"}');
+ assert r->>'differences'='1' and jsonb_array_length(r->'issues')=1,r::text;
  perform public.school_erp('post',c,p);
+ r:=public.school_erp('book_review',c,'{"through":"2026-12-18"}');
+ assert r->>'can_close'='true' and r->>'differences'='0',r::text;
+ assert public.school_erp('book_review',c,'{"through":"2026-12-17"}')->>'can_close'='false';
+ begin
+  perform public.school_erp('lock',c,'{"starts":"2026-04-01","closed":true,"review":{}}');
+  raise exception 'Stale period review accepted';
+ exception when raise_exception then if sqlerrm not like 'Entries changed%' then raise; end if; end;
+ r:=public.school_erp('book_review',c,'{"through":"2027-03-31"}');
+ perform public.school_erp('lock',c,jsonb_build_object('starts','2026-04-01','closed',true,'review',r));
 end $legacy$;
 
 set constraints all immediate;
 reset role;
 do $checks$
 begin
+ assert not has_function_privilege('authenticated','school.book_review(uuid,date)','execute');
+ assert not has_function_privilege('anon','school.settlement_capacity(uuid,text,date,bigint)','execute');
+ assert not has_function_privilege('authenticated','school.similar_document(uuid,jsonb,jsonb)','execute');
  assert not has_function_privilege('authenticated','school.unlinked_control_journal(uuid,text)','execute');
  assert not has_table_privilege('authenticated','school.bank_entries','select,insert,update,delete');
  assert not has_function_privilege('authenticated','school.save_bank(uuid,jsonb)','execute');

@@ -1142,3 +1142,36 @@
 .erp .packageForm .dayRows tr.invalid{background:#fff4ed}
 .erp .packageForm details{margin:15px 0}
 .erp .packageForm small{margin:10px 0}
+
+/* Accounting review, application trail and bank drill-down */
+.erp .accountReview{font-variant-numeric:tabular-nums}
+.erp .accountReview .reportFilters label{display:grid;gap:4px}
+.erp .accountReview .command{flex-wrap:wrap}
+.erp .accountReview .command .primary{margin-left:auto}
+.erp .reviewBanner,.erp .traceHeader,.erp .traceBank,.erp .reviewLinks{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap}
+.erp .reviewBanner{padding:14px 16px;margin-top:18px;background:#e7f7f2;border-left:4px solid #158064}
+.erp .reviewBanner.attention,.erp .duplicateNotice{background:#fff4e8;border-left:4px solid #b35d18}
+.erp .reviewBanner svg{color:#077764}
+.erp .reviewBanner.attention>svg{color:#a14f0e}
+.erp .reviewBanner small,.erp .reviewTotals small,.erp .traceBank small{display:block;font-size:12px;margin:3px 0;color:#4c5b62}
+.erp .reviewBanner button,.erp .traceHeader button{margin-left:auto}
+.erp .reviewTotals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(174px,100%),1fr));gap:16px 22px;padding:20px 0 8px}
+.erp .reviewTotals strong{font-size:22px;font-weight:400;line-height:1.4}
+.erp .accountReview h3{border-bottom:1px solid #7c8a90;font-size:16px;font-weight:600;padding-bottom:8px;margin:24px 0 6px}
+.erp :is(.accountReview,.postingTrace,.sheet) .dayRows .num{text-align:right}
+.erp :is(.accountReview,.postingTrace) .dayRows :is(td,th){padding:5px 9px}
+.erp .accountReview td.finding{max-width:500px;white-space:normal}
+.erp .accountReview .reviewBad{color:#ae3a17;background:#fff2eb;text-decoration:underline;font-weight:600;padding:2px 6px}
+.erp .accountReview .scroll,.erp .postingTrace .scroll{overflow:auto;max-height:45vh}
+.erp .reviewLinks{border-top:1px solid #c3cdd0;padding-top:10px;margin-top:22px}
+.erp .reviewLinks button{color:var(--teal)}
+.erp .duplicateNotice{padding:12px 16px;margin:16px 0;font-size:14px}
+.erp .duplicateNotice p{margin:6px 0 10px}
+.erp .duplicateNotice .inlineCheck{flex-direction:row;cursor:pointer;align-items:center}
+.erp .traceHeader{font-size:14px;margin:8px 0}
+.erp .traceBank{width:100%;justify-content:space-between;text-align:left;white-space:normal;padding:8px;color:var(--teal);font-size:14px;border-bottom:1px solid #e3e9eb}
+.erp .traceBank span:first-child{flex:1}
+.erp .traceBank b{color:#223338;font-weight:600}
+.erp .traceBank:hover,.erp .postingTrace tr[aria-selected=true]{background:#d9f2f4}
+@media(max-width:680px){.erp .reviewBanner button,.erp .traceHeader button,.erp .accountReview .command .primary{margin:0}.erp .traceBank span:first-child{flex-basis:100%}.erp .reviewTotals strong{font-size:18px}.erp .reviewLinks{gap:5px}}
+@media print{.erp .reviewLinks,.erp .reviewBanner button{display:none}.erp .accountReview .scroll,.erp .postingTrace .scroll{max-height:none;overflow:visible}}

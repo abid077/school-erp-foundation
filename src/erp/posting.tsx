@@ -1,3 +1,10 @@
+import {
+  ApplicationsPreview,
+  availableAmounts,
+  dateIssue,
+  DuplicateCheck,
+  reviewedBody,
+} from "./settlement";
 import { reversalIssue, unlinkedJournal } from "./reversal";
 import { postingAccounts, canDirect } from "./accounting";
 import { useState, type FormEvent } from "react";
@@ -51,6 +58,7 @@ export function Posting({
     body: Body;
     result: Preview;
   } | null>(null);
+  const [confirmed, confirm] = useState(false);
   const purchase = kind === "Purchase";
   const customerBill = kind === "Invoice" && draft.customer !== undefined;
   const direct = postingAccounts(data).filter(canDirect);
@@ -68,9 +76,23 @@ export function Posting({
     kind === "Reversal"
       ? data.documents.find((d) => d.number === reference)
       : undefined;
-  const issue =
-    kind === "Reversal" ? reversalIssue(data, original, postingDate) : "";
+
   const invoice = invoices.find((d) => d.number === reference);
+  const liquid = direct.filter((a) => ["Cash", "Bank"].includes(a.purpose));
+  const [payAccount, payFrom] = useState(
+    liquid.find((a) => a.code === data.finance?.bank)?.code ?? "",
+  );
+  const settling = paying || kind === "Receipt";
+  const limit = invoice
+    ? (availableAmounts(data.documents, postingDate).get(invoice.number) ?? 0)
+    : 0;
+  const issue =
+    kind === "Reversal"
+      ? reversalIssue(data, original, postingDate)
+      : dateIssue(data, postingDate, settling ? [payAccount] : []) ||
+        (settling && reference && (!invoice || !limit)
+          ? "This invoice has no available balance on the selected date. Check its posting date and applications."
+          : "");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy || issue) return;
@@ -81,7 +103,7 @@ export function Posting({
         const posted = await call<{ number: string }>(
           "post",
           company,
-          preview.body,
+          reviewedBody(preview.body, preview.result, confirmed),
         );
         done(posted.number);
         return;
@@ -113,11 +135,16 @@ export function Posting({
         if (kind === "Receipt" || paying) {
           body["amount"] = paise(get("amount"));
           body["account"] = get("account");
+          if (!invoice || Number(body["amount"]) > limit)
+            throw Error(
+              "Amount exceeds the available balance of ₹" + money(limit) + ".",
+            );
         }
       }
       const result = await call<Preview>("preview", company, body);
       if (result.control) body["expectedControl"] = result.control;
       if (result.control_impact) body["expectedImpact"] = result.control_impact;
+      confirm(false);
       setPreview({ body, result });
     } catch (err) {
       setError(message(err));
@@ -259,31 +286,41 @@ export function Posting({
                   {paying ? "Pay from" : "Receive into"}
                   <select
                     name="account"
-                    defaultValue={data.finance?.bank}
+                    value={payAccount}
+                    onChange={(e) => {
+                      payFrom(e.target.value);
+                      setError("");
+                    }}
                     required
                   >
-                    {direct
-                      .filter((a) => ["Bank", "Cash"].includes(a.purpose))
-                      .map((a) => (
-                        <option key={a.code} value={a.code}>
-                          {named(a)}
-                        </option>
-                      ))}
+                    <option value="" disabled>
+                      Choose cash or bank…
+                    </option>
+                    {liquid.map((a) => (
+                      <option key={a.code} value={a.code}>
+                        {named(a)}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label>
                   {paying ? "Payment (₹)" : "Received (₹)"}
                   <input
-                    key={reference}
+                    key={reference + "-" + limit}
                     name="amount"
                     inputMode="decimal"
                     required
-                    defaultValue={
-                      invoice ? (invoice.remaining! / 100).toFixed(2) : ""
-                    }
+                    defaultValue={invoice ? (limit / 100).toFixed(2) : ""}
                   />
                 </label>
-                {invoice && <p>Outstanding ₹{money(invoice.remaining!)}</p>}
+                {invoice && (
+                  <p>
+                    Open ₹{money(invoice.remaining!)}
+                    {limit !== invoice.remaining && (
+                      <> · Available on this date ₹{money(limit)}</>
+                    )}
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -367,6 +404,14 @@ export function Posting({
         {preview && (
           <>
             <h3>Posting preview</h3>
+            {preview.result.duplicate && (
+              <DuplicateCheck
+                number={preview.result.duplicate}
+                confirmed={confirmed}
+                set={confirm}
+              />
+            )}
+            <ApplicationsPreview items={[preview.result]} />
             {preview.result.control_impact?.map((x) => (
               <p key={x.account} role={x.after !== 0 ? "alert" : "status"}>
                 <strong>
@@ -412,7 +457,12 @@ export function Posting({
               Edit
             </button>
           )}
-          <button className="primary" disabled={busy || !!issue}>
+          <button
+            className="primary"
+            disabled={
+              busy || !!issue || (!!preview?.result.duplicate && !confirmed)
+            }
+          >
             {busy
               ? "Processing…"
               : preview

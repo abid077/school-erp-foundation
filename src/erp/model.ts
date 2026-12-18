@@ -68,7 +68,17 @@ export type Line = {
   paise: number;
   fee?: string | null;
 };
+export type Application = {
+  number: string;
+  original: number;
+  before: number;
+  available: number;
+  after: number;
+};
 export type Preview = {
+  application?: Application;
+  review_key?: string;
+  duplicate?: string | null;
   control_impact?: {
     account: string;
     purpose: string;

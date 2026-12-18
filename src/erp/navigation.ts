@@ -1,6 +1,7 @@
 import { tablesPage, packagePage } from "./inspection";
 import type { Workspace } from "./model";
 import {
+  reviewPage,
   bankAccountsPage,
   bankLedgerPage,
   bankCheckPage,
@@ -83,6 +84,7 @@ const departments = [
         bankPage,
       ),
       reports(
+        reviewPage,
         "Trial Balance",
         "Income & Expenditure",
         "Balance Sheet",
@@ -148,6 +150,7 @@ const departments = [
   },
 ];
 const aliases: Record<string, string> = {
+  [reviewPage]: "period closing ledger checks reconciliation integrity",
   [glPage]: "gl gle g/l ledger entries",
   "Chart of Accounts": "coa accounts",
   [arPage]: "ar customer ledger receivable cle",
@@ -195,6 +198,7 @@ export function navigation(role: Workspace["role"]) {
 const normalize = (s: string) =>
   s
     .toLowerCase()
+    .replace(/\bp\s*&\s*l\b/g, "pnl")
     .replace(/g\s*\/\s*l\b/g, "gl")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();

@@ -1,3 +1,6 @@
+import { AccountingReview } from "./review";
+import { DocumentTrace } from "./trace";
+import { reviewPage } from "./accounting";
 import { appliedDocuments } from "./reversal";
 import { Inspector, tablesPage, packagePage, type Target } from "./inspection";
 import { Packages } from "./packages";
@@ -15,6 +18,7 @@ import {
 } from "./accounting";
 import type { Customer } from "./model";
 const financePages = [
+  reviewPage,
   tablesPage,
   packagePage,
   bankAccountsPage,
@@ -918,6 +922,15 @@ function Books({
       {page === home && (
         <FinanceHome {...common} dates={dates} setDates={setDates} />
       )}
+      {page === reviewPage && (
+        <AccountingReview
+          key={page + JSON.stringify(scope)}
+          {...common}
+          done={done}
+          company={company.id}
+          initial={page === target ? scope.through || today() : today()}
+        />
+      )}
       {page === tablesPage && (
         <Inspector data={data} target={{ page }} full close={() => {}} />
       )}
@@ -1442,6 +1455,9 @@ function Books({
       )}
       {!isBook && (
         <Setup
+          review={(through) =>
+            drill(reviewPage, { through: through || today() })
+          }
           key={page}
           data={data}
           company={company.id}
@@ -1985,7 +2001,10 @@ function Books({
           <div className="actions">
             <button
               onClick={() =>
-                drill(gl, { fields: { "Document No.": "=" + selected.number } })
+                drill(gl, {
+                  through: selected.posting_date,
+                  fields: { "Document No.": "=" + selected.number },
+                })
               }
             >
               <BookOpen />
@@ -2004,7 +2023,10 @@ function Books({
             )}
           </div>
           {selected.batch && (
-            <button className="link" onClick={() => go(registersPage)}>
+            <button
+              className="link"
+              onClick={() => drill(registersPage, { view: selected.batch! })}
+            >
               G/L Register{" "}
               {data.batches?.find((b) => b.id === selected.batch)?.batch_no} ·{" "}
               {data.batches?.find((b) => b.id === selected.batch)?.title}
@@ -2031,26 +2053,12 @@ function Books({
             <summary>General Ledger Entries</summary>
             <Lines lines={selected.lines} accounts={data.accounts} />
           </details>
-          {["Purchase", "Invoice"].includes(selected.kind) && (
-            <>
-              <h3>Applied Entries</h3>
-              {data.documents
-                .filter((d) => d.applies_to === selected.number)
-                .map((d) => (
-                  <button
-                    key={d.number}
-                    className="link"
-                    onClick={() => view([d.number])}
-                  >
-                    {d.number} · {dateLabel(d.posting_date)} · ₹
-                    {money(d.amount)} {d.reversed_by ? " · Reversed" : ""}
-                  </button>
-                ))}
-              {!data.documents.some(
-                (d) => d.applies_to === selected.number,
-              ) && <p>No applications.</p>}
-            </>
-          )}
+          <DocumentTrace
+            data={data}
+            selected={selected}
+            drill={drill}
+            open={common.open}
+          />
           {canPost && applied.length > 0 && (
             <p>
               To reverse this invoice, reverse the following{" "}

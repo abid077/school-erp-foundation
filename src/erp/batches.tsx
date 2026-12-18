@@ -1,3 +1,4 @@
+import { ApplicationsPreview, availableAmounts, dateIssue } from "./settlement";
 import { postingAccounts, needsApproval } from "./accounting";
 import { useEffect, useState } from "react";
 import {
@@ -400,9 +401,12 @@ function JournalLines({
                           ["Asset", "Expense"].includes(a.category),
                       )
                     : direct.filter((a) => a.code !== r.account);
+              const limits = applying
+                ? availableAmounts(data.documents, r.date || form.date)
+                : new Map<string, number>();
               const invoices = data.documents.filter(
                 (d) =>
-                  !!d.remaining &&
+                  limits.has(d.number) &&
                   (customer ? d.student : d.vendor) === r.account &&
                   d.kind === (customer ? "Invoice" : "Purchase"),
               );
@@ -557,10 +561,7 @@ function JournalLines({
                             onChange={(e) => {
                               update(i, {
                                 reference: e.target.value,
-                                amount:
-                                  invoices.find(
-                                    (x) => x.number === e.target.value,
-                                  )?.remaining ?? 0,
+                                amount: limits.get(e.target.value) ?? 0,
                               });
                               bump((v) => v + 1);
                             }}
@@ -568,7 +569,7 @@ function JournalLines({
                             <option value="">Choose invoice…</option>
                             {invoices.map((d) => (
                               <option key={d.number} value={d.number}>
-                                {d.number} · ₹{money(d.remaining!)}
+                                {d.number} · ₹{money(limits.get(d.number)!)}
                               </option>
                             ))}
                           </select>
@@ -690,8 +691,16 @@ export function BatchList({
   go,
   initialStatus,
 }: Props) {
-  const [current, setCurrent] = useState<Batch>();
-  const [filter, setFilter] = useState(initialStatus);
+  const [current, setCurrent] = useState<Batch | undefined>(() =>
+    page === registersPage
+      ? data.batches?.find(
+          (b) => b.state === "Posted" && b.id === initialStatus,
+        )
+      : undefined,
+  );
+  const [filter, setFilter] = useState(
+    page === registersPage ? "" : initialStatus,
+  );
   const posted = page === registersPage;
   const batches = (data.batches ?? []).filter(
     (b) =>
@@ -845,6 +854,11 @@ export function Worksheet({
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
   const [preview, check] = useState<Result>();
+  const [confirmedMatches, confirmMatches] = useState(false);
+  const matches =
+    preview?.items.flatMap((d, index) =>
+      d.duplicate ? ["Row " + (index + 1) + " matches " + d.duplicate] : [],
+    ) ?? [];
   const [version, bump] = useState(0);
   const pending = batch?.state === "Pending Approval",
     locked = data.role === "Viewer" || pending;
@@ -858,6 +872,7 @@ export function Worksheet({
   const parties = vendor ? data.vendors : customers;
   const party = (id: string) =>
     parties.find((p) => p.number === id)?.name ?? id;
+  const capacity = availableAmounts(data.documents, form.date);
   const candidates = fee
     ? cohort
         .filter((s) => !grade || s.grade === grade)
@@ -872,14 +887,14 @@ export function Worksheet({
           (d) =>
             d.kind === (vendor ? "Purchase" : "Invoice") &&
             (vendor ? d.vendor : d.student) === form.party &&
-            !!d.remaining,
+            capacity.has(d.number),
         )
         .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))
         .map((d) => ({
           key: d.number,
           label: d.memo,
           detail: dateLabel(d.due_date ?? d.posting_date),
-          amount: d.remaining!,
+          amount: capacity.get(d.number)!,
         }));
   const paired = journal && form.style === "Vouchers";
   const sum = form.rows.reduce((n, l) => n + l.amount, 0);
@@ -914,8 +929,28 @@ export function Worksheet({
     edit({ rows });
     bump(version + 1);
   }
+  const liquidOptions = postingAccounts(data).filter(
+    (a) => canDirect(a) && ["Cash", "Bank"].includes(a.purpose),
+  );
+  const blocking = apply
+    ? dateIssue(data, form.date, [form.bank]) ||
+      (!liquidOptions.some((a) => a.code === form.bank)
+        ? "Choose an available cash or bank account."
+        : form.rows.some(
+              (r) =>
+                !r.reference ||
+                !capacity.has(r.reference) ||
+                r.amount > (capacity.get(r.reference) ?? 0),
+            )
+          ? "An application exceeds the available amount on this date. Review the selected invoices."
+          : "")
+    : "";
   async function act(op: string) {
     if (busy) return;
+    if (blocking && ["post", "preview", "submit"].includes(op)) {
+      warn(blocking);
+      return;
+    }
     wait(true);
     warn("");
     try {
@@ -935,6 +970,7 @@ export function Worksheet({
       if (!saved || op === "save") return;
       const params = { id, revision: saved.revision };
       if (op === "preview") {
+        confirmMatches(false);
         check(await call<Result>("batch_preview", company, params));
         return;
       }
@@ -942,6 +978,7 @@ export function Worksheet({
         const result = await call<Result>("batch_post", company, {
           ...params,
           preview: preview?.items,
+          confirm_duplicates: matches.length > 0 && confirmedMatches,
         });
         check(undefined);
         go(registersPage);
@@ -1001,7 +1038,10 @@ export function Worksheet({
               Save
             </button>
             {data.role === "Accountant" && (
-              <button disabled={busy} onClick={() => act("submit")}>
+              <button
+                disabled={busy || !!blocking}
+                onClick={() => act("submit")}
+              >
                 <Send />
                 Send for Approval
               </button>
@@ -1016,7 +1056,7 @@ export function Worksheet({
         )}
         {data.role !== "Viewer" && (
           <button
-            disabled={busy}
+            disabled={busy || !!blocking}
             className="primary"
             onClick={() => act("preview")}
           >
@@ -1040,6 +1080,7 @@ export function Worksheet({
         </span>
       </div>
       {error && <p role="alert">{error}</p>}
+      {blocking && <p role="alert">{blocking}</p>}
       {fee && (!grade || !session) && (
         <p role="status">
           Suggest Students includes{" "}
@@ -1133,17 +1174,20 @@ export function Worksheet({
                       value={form.bank}
                       onChange={(e) => edit({ bank: e.target.value })}
                     >
-                      {postingAccounts(data)
-                        .filter(
-                          (a) =>
-                            canDirect(a) &&
-                            ["Cash", "Bank"].includes(a.purpose),
-                        )
-                        .map((a) => (
-                          <option key={a.code} value={a.code}>
-                            {named(a)}
+                      <option disabled value="">
+                        Choose cash or bank…
+                      </option>
+                      {!liquidOptions.some((a) => a.code === form.bank) &&
+                        form.bank && (
+                          <option disabled value={form.bank}>
+                            {form.bank} · unavailable
                           </option>
-                        ))}
+                        )}
+                      {liquidOptions.map((a) => (
+                        <option key={a.code} value={a.code}>
+                          {named(a)}
+                        </option>
+                      ))}
                     </select>
                   </label>
                 </>
@@ -1258,7 +1302,7 @@ export function Worksheet({
                         fee ? "Student No." : "Document No.",
                         fee ? "Student Name" : "Description",
                         fee ? "Class · Session" : "Due Date",
-                        fee ? "Standard (₹)" : "Remaining (₹)",
+                        fee ? "Standard (₹)" : "Available (₹)",
                         fee ? "Bill (₹)" : "Amount to Apply (₹)",
                       ].map((h) => (
                         <th key={h}>{h}</th>
@@ -1353,7 +1397,7 @@ export function Worksheet({
               <h3>{vendor ? "Vendor" : "Customer"} Details</h3>
               <p>{party(form.party)}</p>
               <p>
-                Open balance ₹
+                Available to apply ₹
                 {money(candidates.reduce((s, i) => s + i.amount, 0))}
               </p>
             </>
@@ -1383,6 +1427,31 @@ export function Worksheet({
           <h3>
             {form.title} · {form.date}
           </h3>
+          {matches.length > 0 && (
+            <div className="duplicateNotice" role="alert">
+              <strong>Possible duplicates · {matches.length}</strong>
+              <p>
+                Check the date, description, amount and posting lines for these
+                matches.
+              </p>
+              <ul>
+                {matches.map((match) => (
+                  <li key={match}>{match}</li>
+                ))}
+              </ul>
+              {canPost && (
+                <label className="inlineCheck">
+                  <input
+                    type="checkbox"
+                    checked={confirmedMatches}
+                    onChange={(e) => confirmMatches(e.target.checked)}
+                  />
+                  I checked each match and these are separate transactions.
+                </label>
+              )}
+            </div>
+          )}
+          <ApplicationsPreview items={preview.items} />
           <Grid
             compact
             title="Preview"
@@ -1395,6 +1464,7 @@ export function Worksheet({
               "Description",
               "Account",
               "Account Name",
+              "Bank No.",
               "Debit (₹)",
               "Credit (₹)",
             ]}
@@ -1410,6 +1480,7 @@ export function Worksheet({
                 d.memo || form.memo,
                 l.account,
                 data.accounts.find((a) => a.code === l.account)?.name ?? "",
+                l.bank_no ?? "",
                 Math.max(0, l.paise),
                 Math.max(0, -l.paise),
               ]),
@@ -1426,7 +1497,7 @@ export function Worksheet({
             {canPost && (
               <button
                 className="primary"
-                disabled={busy}
+                disabled={busy || (matches.length > 0 && !confirmedMatches)}
                 onClick={() => act("post")}
               >
                 <Check />

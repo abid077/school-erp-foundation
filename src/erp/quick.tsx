@@ -1,3 +1,4 @@
+import { dateIssue, DuplicateCheck, reviewedBody } from "./settlement";
 import { postingAccounts } from "./accounting";
 import { useState, useRef, type FormEvent } from "react";
 import {
@@ -93,6 +94,7 @@ export function QuickEntry({
   const lock = useRef(false);
   const [left, right] = accountOptions(postingAccounts(data), format);
   const [drName, crName, hint] = prompts[format];
+  const [confirmed, confirm] = useState(false);
   const duplicate =
     review &&
     data.documents.find(
@@ -105,12 +107,7 @@ export function QuickEntry({
         d.lines.some((l) => l.paise > 0 && (l.bank_no ?? l.account) === dr) &&
         d.lines.some((l) => l.paise < 0 && (l.bank_no ?? l.account) === cr),
     );
-  const period = data.periods.find((p) => p.starts <= date && p.ends >= date);
-  const dateError = !period
-    ? "Outside the configured accounting periods."
-    : period.closed
-      ? "This accounting period is closed."
-      : "";
+  const dateError = dateIssue(data, date, [dr, cr]);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (lock.current) return;
@@ -119,7 +116,11 @@ export function QuickEntry({
     warn("");
     try {
       if (review) {
-        const r = await call<{ number: string }>("post", company, review.body);
+        const r = await call<{ number: string }>(
+          "post",
+          company,
+          reviewedBody(review.body, review.result, confirmed),
+        );
         done(r.number);
       } else {
         if (dateError || !memo.trim())
@@ -133,6 +134,7 @@ export function QuickEntry({
           lines,
         };
         const result = await call<Preview>("preview", company, body);
+        confirm(false);
         preview({ body, result });
       }
     } catch (e) {
@@ -186,7 +188,14 @@ export function QuickEntry({
               {dateLabel(date)} · {memo}
             </p>
             <Lines lines={review.result.lines} accounts={data.accounts} />
-            {duplicate && (
+            {review.result.duplicate && (
+              <DuplicateCheck
+                number={review.result.duplicate}
+                confirmed={confirmed}
+                set={confirm}
+              />
+            )}
+            {duplicate && !review.result.duplicate && (
               <p role="alert">
                 A similar posting exists under {duplicate.number}. Check that
                 this transaction is separate before posting.
@@ -318,7 +327,12 @@ export function QuickEntry({
           <button
             key={review ? "post" : "preview"}
             type="submit"
-            disabled={busy || !!dateError || (!!dr && dr === cr)}
+            disabled={
+              busy ||
+              (!!review?.result.duplicate && !confirmed) ||
+              !!dateError ||
+              (!!dr && dr === cr)
+            }
             className="primary"
           >
             {busy ? (

@@ -23,6 +23,7 @@ import {
 import { glPage } from "./trade";
 
 type Filter = {
+  fields?: Record<string, string>;
   account?: string;
   source?: string;
   from?: string;
@@ -176,6 +177,9 @@ export function Banking({
     [through, end] = useState(initial.through ?? today());
   const [account, choose] = useState(initial.account ?? ""),
     [control, selectControl] = useState(initial.source ?? "");
+  const [documentNo, selectDocument] = useState(
+    initial.fields?.["Document No."]?.replace(/^=/, "") ?? "",
+  );
   const [status, setStatus] = useState("All");
   const ledger = page === bankLedgerPage,
     checking = page === bankCheckPage;
@@ -192,6 +196,7 @@ export function Banking({
   const byNo = new Map(banks.map((b) => [b.number, b]));
   const entries = book
     .flatMap((x) => x.rows)
+    .filter((r) => !documentNo || r.d.number === documentNo)
     .filter((r) => status === "All" || (status === "Cleared") === !!r.cleared)
     .sort(
       (a, b) => b.d.posting_date.localeCompare(a.d.posting_date) || b.id - a.id,
@@ -239,6 +244,15 @@ export function Banking({
       <div className="reportFilters">
         {ledger && (
           <>
+            {documentNo && (
+              <button
+                onClick={() => selectDocument("")}
+                className="link"
+                title="Show all documents"
+              >
+                {documentNo} ×
+              </button>
+            )}
             <label>
               Bank account
               <select
