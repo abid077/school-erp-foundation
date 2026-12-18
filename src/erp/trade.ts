@@ -17,13 +17,64 @@ export const isOpen = (d: Posted) => (d.remaining ?? 0) > 0;
 export const overdue = (d: Posted, day: string) =>
   isOpen(d) && !!d.due_date && d.due_date < day;
 
+// Only a complete, explicitly linked cancellation can resolve a journal.
+// Offsetting amounts on two unrelated documents are still exceptions.
+function historicalOffsets(docs: Posted[]) {
+  const byNo = new Map(docs.map((d) => [d.number, d]));
+  const resolved = new Set<string>();
+  for (const rev of docs) {
+    if (
+      rev.kind !== "Reversal" ||
+      !rev.reverses ||
+      rev.control ||
+      rev.vendor ||
+      rev.student ||
+      rev.movement
+    )
+      continue;
+    const src = byNo.get(rev.reverses);
+    if (
+      !src ||
+      src.kind !== "Journal" ||
+      src.control ||
+      src.vendor ||
+      src.student ||
+      src.movement ||
+      src.posting_date > rev.posting_date ||
+      src.amount !== rev.amount ||
+      src.lines.length !== rev.lines.length
+    )
+      continue;
+    if (
+      src.lines.every((l, i) => {
+        const other = rev.lines[i]!;
+        return (
+          l.account === other.account &&
+          l.paise === -other.paise &&
+          (l.fee ?? null) === (other.fee ?? null) &&
+          (l.bank_no ?? null) === (other.bank_no ?? null) &&
+          (l.bank_group ?? null) === (other.bank_group ?? null) &&
+          (!l.bank_no ||
+            (l.bank_amount === l.paise && other.bank_amount === other.paise))
+        );
+      })
+    ) {
+      resolved.add(src.number);
+      resolved.add(rev.number);
+    }
+  }
+  return resolved;
+}
+
 export function reconcile(accounts: Account[], docs: Posted[]) {
+  const resolved = historicalOffsets(docs);
   return accounts.filter(isControl).map((a) => {
     const factor = a.purpose === "Receivable" ? 1 : -1;
     let gl = 0,
       subledger = 0,
       outstanding = 0;
-    const exceptions: Posted[] = [];
+    const exceptions: Posted[] = [],
+      cancelled: Posted[] = [];
     for (const d of docs) {
       const matches = d.lines.filter((l) => l.account === a.code);
       const booked = matches.reduce((sum, l) => sum + l.paise, 0);
@@ -32,9 +83,9 @@ export function reconcile(accounts: Account[], docs: Posted[]) {
       subledger += movement * factor;
       if (d.control === a.code) outstanding += d.remaining ?? 0;
       if (booked !== movement || (matches.length > 0 && !movement))
-        exceptions.push(d);
+        (resolved.has(d.number) ? cancelled : exceptions).push(d);
     }
-    return { a, gl, subledger, outstanding, exceptions };
+    return { a, gl, subledger, outstanding, exceptions, cancelled };
   });
 }
 

@@ -69,6 +69,12 @@ export type Line = {
   fee?: string | null;
 };
 export type Preview = {
+  control_impact?: {
+    account: string;
+    purpose: string;
+    before: number;
+    after: number;
+  }[];
   vendor?: string | null;
   control?: string | null;
   posting_group?: string | null;

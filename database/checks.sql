@@ -439,10 +439,82 @@ begin
  exception when raise_exception then if sqlerrm not like 'Only the owner%' then raise; end if; end;
 end $packages$;
 
+-- Recreate the two sides of an old payable in the disposable test company only.
+reset role;
+do $legacy_fixture$
+declare c uuid; who uuid:=current_setting('test.owner')::uuid;
+begin
+ select company into strict c from school.members where person=who and role='Owner';
+ insert into school.documents(company,number,kind,posting_date,memo,amount,posted_by,request_id,request_body)
+ values(c,'OLD-BILL','Journal','2026-12-14','Legacy cost',100000,who,gen_random_uuid(),'{}'),
+       (c,'OLD-PAY','Journal','2026-12-14','Legacy payment',100000,who,gen_random_uuid(),'{}');
+ insert into school.entries(company,document,line_no,account,paise) values
+ (c,'OLD-BILL',1,'510300',100000),(c,'OLD-BILL',2,'210100',-100000),
+ (c,'OLD-PAY',1,'210100',100000),(c,'OLD-PAY',2,'110200',-100000);
+ insert into school.bank_entries(company,document,line_no,bank_no,posting_group,account,paise)
+ values(c,'OLD-PAY',2,'B-110200','BG-110200','110200',-100000);
+ -- Deliberately incorrect reclassification must fail, even if net debits equal credits.
+ begin
+  insert into school.documents(company,number,kind,posting_date,memo,amount,posted_by,request_id,request_body,reverses)
+  values(c,'BAD-REV','Reversal','2026-12-18','Wrong offset',100000,who,gen_random_uuid(),'{}','OLD-PAY');
+  insert into school.entries(company,document,line_no,account,paise)
+   values(c,'BAD-REV',1,'210100',-100000),(c,'BAD-REV',2,'110100',100000);
+  perform school.validate_posted(c,'BAD-REV');
+  raise exception 'Invalid reversal accepted';
+ exception when raise_exception then if sqlerrm not like 'Historical reversal must%' then raise; end if; end;
+end $legacy_fixture$;
+set local role authenticated;
+do $legacy$
+declare c uuid; x jsonb; p jsonb; r jsonb; n text; before_count int; book bigint; entry_id bigint;
+begin
+ perform set_config('request.jwt.claim.sub',current_setting('test.owner'),true);
+ c:=(public.school_erp('companies')#>>'{0,id}')::uuid;
+ x:=public.school_erp('workspace',c);
+ before_count:=jsonb_array_length(x->'documents');
+ select sum((l->>'paise')::bigint),max((l->>'entry')::bigint) filter(where d->>'number'='OLD-PAY')
+ into book,entry_id from jsonb_array_elements(x->'documents') d,
+ jsonb_array_elements(d->'lines') l where l->>'bank_no'='B-110200' and d->>'posting_date'<='2026-12-17';
+ perform public.school_erp('bank_finish',c,jsonb_build_object('id',gen_random_uuid(),'account','B-110200','through','2026-12-17',
+ 'book',book,'closing',-100000,'entries',array[entry_id]));
+ p:=jsonb_build_object('kind','Reversal','reference','OLD-PAY','date','2026-12-18','memo','Correct old payment','request',gen_random_uuid());
+ begin
+  perform public.school_erp('preview',c,p||'{"date":"2026-12-17"}');
+  raise exception 'Reversal touched closed bank date';
+ exception when raise_exception then if sqlerrm not like 'Bank statement closed%' then raise; end if; end;
+ begin
+  perform public.school_erp('post',c,p||'{"amount":500}');
+  raise exception 'Client override accepted';
+ exception when raise_exception then if sqlerrm not like 'Reversal lines must%' then raise; end if; end;
+ begin
+  perform public.school_erp('post',c,p||'{"expectedImpact":[]}');
+  raise exception 'Stale preview accepted';
+ exception when raise_exception then if sqlerrm not like 'Reconciliation changed%' then raise; end if; end;
+ r:=public.school_erp('preview',c,p);
+ assert r->'control_impact' @> '[{"account":"210100","before":0,"after":100000}]',r::text;
+ assert r->'lines' @> '[{"account":"210100","paise":-100000},{"account":"110200","bank_no":"B-110200","paise":100000}]';
+ assert jsonb_array_length(public.school_erp('workspace',c)->'documents')=before_count;
+ p:=p||jsonb_build_object('expectedImpact',r->'control_impact');
+ n:=public.school_erp('post',c,p)->>'number';
+ assert public.school_erp('post',c,p)->>'number'=n;
+ x:=public.school_erp('workspace',c);
+ assert jsonb_array_length(x->'documents')=before_count+1;
+ assert exists(select from jsonb_array_elements(x->'documents') d where d->>'number'=n and d->>'reverses'='OLD-PAY'
+  and d->>'control' is null and d->>'vendor' is null and d->'lines' @> '[{"bank_no":"B-110200","bank_amount":100000}]');
+ begin
+  perform public.school_erp('post',c,p||jsonb_build_object('request',gen_random_uuid()));
+  raise exception 'Duplicate reversal accepted';
+ exception when raise_exception then if sqlerrm not like 'Document unavailable%' then raise; end if; end;
+ p:=(p-'expectedImpact')||jsonb_build_object('reference','OLD-BILL','request',gen_random_uuid());
+ r:=public.school_erp('preview',c,p);
+ assert r->'control_impact' @> '[{"account":"210100","before":100000,"after":0}]';
+ perform public.school_erp('post',c,p);
+end $legacy$;
+
 set constraints all immediate;
 reset role;
 do $checks$
 begin
+ assert not has_function_privilege('authenticated','school.unlinked_control_journal(uuid,text)','execute');
  assert not has_table_privilege('authenticated','school.bank_entries','select,insert,update,delete');
  assert not has_function_privilege('authenticated','school.save_bank(uuid,jsonb)','execute');
  assert not exists(select from school.entries e join school.accounts a on a.company=e.company and a.code=e.account

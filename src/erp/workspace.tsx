@@ -1,3 +1,4 @@
+import { appliedDocuments } from "./reversal";
 import { Inspector, tablesPage, packagePage, type Target } from "./inspection";
 import { Packages } from "./packages";
 import { PanelRight } from "lucide-react";
@@ -712,6 +713,7 @@ function Books({
   );
   const selected =
     panel?.type === "document" ? docById.get(panel.number) : undefined;
+  const applied = selected ? appliedDocuments(data.documents, selected) : [];
   const isBook = [
     ...reports,
     ...journals,
@@ -1237,8 +1239,46 @@ function Books({
               ]),
             )}
             open={view}
-            empty="Every control entry has a matching subledger movement."
+            empty="No unresolved control entries at this date."
           />
+          {checks.some((x) => x.cancelled.length > 0) && (
+            <details className="cardTab">
+              <summary>Reversed historical journals</summary>
+              <p>
+                Each reversal exactly offsets its linked journal. Both remain in
+                the G/L and are excluded from the unlinked count from the
+                reversal date.
+              </p>
+              <Grid
+                compact
+                title="Reversed historical journals"
+                columns={[
+                  "Document No.",
+                  "Posting date",
+                  "G/L Account",
+                  "Reversal No.",
+                  "Reversal date",
+                ]}
+                rows={checks.flatMap((x) =>
+                  x.cancelled
+                    .filter((d) => d.kind === "Journal")
+                    .map((d) => {
+                      const rev = x.cancelled.find(
+                        (r) => r.reverses === d.number,
+                      )!;
+                      return [
+                        d.number,
+                        dateLabel(d.posting_date),
+                        x.a.code,
+                        rev.number,
+                        dateLabel(rev.posting_date),
+                      ];
+                    }),
+                )}
+                open={view}
+              />
+            </details>
+          )}
         </>
       )}
       {page === agingPage && (
@@ -2011,6 +2051,21 @@ function Books({
               ) && <p>No applications.</p>}
             </>
           )}
+          {canPost && applied.length > 0 && (
+            <p>
+              To reverse this invoice, reverse the following{" "}
+              {selected.vendor ? "payments" : "receipts"} first.{" "}
+              {applied.map((d) => (
+                <button
+                  className="link"
+                  key={d.number}
+                  onClick={() => view([d.number])}
+                >
+                  {d.number}
+                </button>
+              ))}
+            </p>
+          )}
           <footer>
             <button onClick={() => window.print()}>
               <Printer />
@@ -2022,6 +2077,7 @@ function Books({
               selected.kind !== "Reversal" &&
               !selected.reversed_by && (
                 <button
+                  disabled={applied.length > 0}
                   onClick={() =>
                     draft({ kind: "Reversal", reference: selected.number })
                   }

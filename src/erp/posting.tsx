@@ -1,3 +1,4 @@
+import { reversalIssue, unlinkedJournal } from "./reversal";
 import { postingAccounts, canDirect } from "./accounting";
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -62,10 +63,17 @@ export function Posting({
   );
   const supplier = data.vendors?.find((v) => v.number === vendor);
   const [reference, setReference] = useState(draft.reference ?? "");
+  const [postingDate, setPostingDate] = useState(today);
+  const original =
+    kind === "Reversal"
+      ? data.documents.find((d) => d.number === reference)
+      : undefined;
+  const issue =
+    kind === "Reversal" ? reversalIssue(data, original, postingDate) : "";
   const invoice = invoices.find((d) => d.number === reference);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || issue) return;
     setBusy(true);
     setError("");
     try {
@@ -109,6 +117,7 @@ export function Posting({
       }
       const result = await call<Preview>("preview", company, body);
       if (result.control) body["expectedControl"] = result.control;
+      if (result.control_impact) body["expectedImpact"] = result.control_impact;
       setPreview({ body, result });
     } catch (err) {
       setError(message(err));
@@ -131,7 +140,16 @@ export function Posting({
           <div className="fields">
             <label>
               Posting date
-              <input type="date" name="date" defaultValue={today()} required />
+              <input
+                type="date"
+                name="date"
+                value={postingDate}
+                onChange={(e) => {
+                  setPostingDate(e.target.value);
+                  setError("");
+                }}
+                required
+              />
             </label>
             <label>
               {kind === "Reversal" ? "Reason" : "Description"}
@@ -339,9 +357,28 @@ export function Posting({
             </>
           )}
         </fieldset>
+        {issue && <p role="alert">{issue}</p>}
+        {original && unlinkedJournal(data, original) && (
+          <p>
+            This journal has no customer or vendor entry. Reversing it offsets
+            only its original G/L and bank lines. Other journals stay posted.
+          </p>
+        )}
         {preview && (
           <>
             <h3>Posting preview</h3>
+            {preview.result.control_impact?.map((x) => (
+              <p key={x.account} role={x.after !== 0 ? "alert" : "status"}>
+                <strong>
+                  {x.purpose === "Payable" ? "Payables" : "Receivables"} · G/L{" "}
+                  {x.account}
+                </strong>
+                <br />
+                G/L difference from the{" "}
+                {x.purpose === "Payable" ? "vendor" : "customer"} ledger changes
+                from ₹{money(x.before)} to ₹{money(x.after)} on this date.
+              </p>
+            ))}
             {preview.result.control && (
               <p>
                 {preview.result.student
@@ -375,8 +412,14 @@ export function Posting({
               Edit
             </button>
           )}
-          <button className="primary" disabled={busy}>
-            {busy ? "Processing…" : preview ? "Post" : "Preview posting"}
+          <button className="primary" disabled={busy || !!issue}>
+            {busy
+              ? "Processing…"
+              : preview
+                ? kind === "Reversal"
+                  ? "Post reversal"
+                  : "Post"
+                : "Preview posting"}
           </button>
         </footer>
       </form>
