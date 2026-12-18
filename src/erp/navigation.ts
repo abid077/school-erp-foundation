@@ -1,5 +1,16 @@
+import { tablesPage, packagePage } from "./inspection";
 import type { Workspace } from "./model";
-import { dayBook, bankPage, quick, settingsPage } from "./accounting";
+import {
+  bankAccountsPage,
+  bankLedgerPage,
+  bankCheckPage,
+  rulesPage,
+  auditPage,
+  dayBook,
+  bankPage,
+  quick,
+  settingsPage,
+} from "./accounting";
 import {
   glPage,
   apPage,
@@ -15,6 +26,8 @@ export const commands = [
   "New G/L Account",
   "New Purchase Invoice",
   "New Vendor",
+  "New Customer",
+  "New Customer Invoice",
   "New Student",
   "New Fee Invoice",
 ];
@@ -59,24 +72,35 @@ const departments = [
         "General Journals",
         "Journal Batches",
         "G/L Registers",
+        dayBook,
         "Posted Documents",
       ),
-      list("Cash & bank", dayBook, "Cash & Bank Book", bankPage),
+      list(
+        "Cash & bank",
+        bankAccountsPage,
+        bankLedgerPage,
+        "Cash & Bank Book",
+        bankPage,
+      ),
       reports(
         "Trial Balance",
         "Income & Expenditure",
         "Balance Sheet",
         agingPage,
         reconciliation,
+        bankCheckPage,
       ),
       list(
         "Setup",
         settingsPage,
+        rulesPage,
+        auditPage,
         tradeGroups,
         "Accounting Periods",
         "Number Series",
         "User Setup",
       ),
+      list("Administration", tablesPage, packagePage),
       actions(quick, "New G/L Account"),
     ],
   },
@@ -85,12 +109,15 @@ const departments = [
     sections: [
       list(
         "Receivables",
+        "Customers",
+        "Posted Customer Invoices",
         arPage,
         "Open Invoices",
         "Cash Receipt Journals",
         "Posted Receipts",
         "Received Today",
       ),
+      actions("New Customer", "New Customer Invoice"),
     ],
   },
   {
@@ -131,6 +158,11 @@ const aliases: Record<string, string> = {
   "Cash Receipt Journals": "apply receipt receive payment",
   "Payment Journals": "pay bills vendor payment",
   "Income & Expenditure": "p&l profit and loss pnl",
+  [tablesPage]: "tables view page inspection ctrl alt f1",
+  [packagePage]: "config packages import export csv setup",
+  [bankLedgerPage]: "ble bank movements register",
+  [bankCheckPage]: "bank control reconciliation tie out",
+  [rulesPage]: "approval security posting dates terms",
   [bankPage]: "brs reconcile bank",
   [settingsPage]: "customise customize preferences templates",
   "New Purchase Invoice": "purchase bill",
@@ -143,7 +175,15 @@ export function navigation(role: Workspace["role"]) {
       .map((s) => ({
         ...s,
         pages: s.pages.filter((page) => {
-          if (["User Setup", "New G/L Account"].includes(page))
+          if (
+            [
+              "User Setup",
+              "New G/L Account",
+              rulesPage,
+              auditPage,
+              packagePage,
+            ].includes(page)
+          )
             return role === "Owner";
           if (s.type === "Actions") return role !== "Viewer";
           return true;

@@ -1,3 +1,27 @@
+import { Inspector, tablesPage, packagePage, type Target } from "./inspection";
+import { Packages } from "./packages";
+import { PanelRight } from "lucide-react";
+import { Banking } from "./banking";
+import { Policies } from "./policies";
+import {
+  bankAccountsPage,
+  bankLedgerPage,
+  bankCheckPage,
+  rulesPage,
+  auditPage,
+  needsApproval,
+  postingAccounts,
+} from "./accounting";
+import type { Customer } from "./model";
+const financePages = [
+  tablesPage,
+  packagePage,
+  bankAccountsPage,
+  bankLedgerPage,
+  bankCheckPage,
+  rulesPage,
+  auditPage,
+];
 import { Bank } from "./bank";
 import { QuickEntry } from "./quick";
 import { Settings } from "./settings";
@@ -93,14 +117,16 @@ const students = "Students",
 const registers: string[] = [gl, ledger, apPage];
 type Panel =
   | { type: "quick"; format: Format; copy?: Posted }
+  | { type: "customer"; customer: Customer }
+  | { type: "newCustomer" }
   | { type: "vendor"; vendor: Vendor }
   | {
       type: "assign";
-      party: "Student" | "Vendor";
+      party: "Customer" | "Vendor";
       number: string;
       group: string;
     }
-  | { type: "newVendor" | "studentGroup" | "vendorGroup" }
+  | { type: "newVendor" | "customerGroup" | "vendorGroup" }
   | { type: "draft"; draft: Draft }
   | { type: "student"; student: Student }
   | { type: "account"; account: Account }
@@ -123,6 +149,68 @@ export function RoleCenter({
   const [notice, setNotice] = useState(""),
     [page, setPage] = useState(home);
   const [panel, show] = useState<Panel | null>(null);
+  const [inspection, inspect] = useState<Target | null>(null);
+  function toggleInspection() {
+    if (inspection) {
+      inspect(null);
+      return;
+    }
+    const selected = document.querySelector<HTMLElement>(
+      ".erp main [aria-selected='true'][data-record],.erp main [data-source]",
+    );
+    const focus: Target = { page };
+    if (selected?.dataset["record"]) focus.record = selected.dataset["record"];
+    if (selected?.dataset["source"]) focus.table = selected.dataset["source"];
+    if (panel?.type === "document")
+      Object.assign(focus, {
+        table: "documents",
+        record: panel.number,
+        page: "Posted Document",
+      });
+    if (panel?.type === "customer")
+      Object.assign(focus, {
+        table: "customers",
+        record: panel.customer.number,
+        page: "Customer Card",
+      });
+    if (panel?.type === "student")
+      Object.assign(focus, {
+        table: "student_profiles",
+        record: panel.student.number,
+        page: "Student Card",
+      });
+    if (panel?.type === "vendor")
+      Object.assign(focus, {
+        table: "vendors",
+        record: panel.vendor.number,
+        page: "Vendor Card",
+      });
+    if (panel?.type === "account")
+      Object.assign(focus, {
+        table: "accounts",
+        record: panel.account.code,
+        page: "G/L Account Card",
+      });
+    if (panel?.type === "draft" || panel?.type === "quick")
+      Object.assign(focus, {
+        table: "",
+        record: "",
+        page: "Unposted transaction",
+      });
+    inspect(focus);
+  }
+  useEffect(() => {
+    function inspectKey(e: KeyboardEvent) {
+      if (e.ctrlKey && e.altKey && e.key === "F1" && !e.repeat) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleInspection();
+      }
+    }
+    window.addEventListener("keydown", inspectKey, true);
+    return () => window.removeEventListener("keydown", inspectKey, true);
+  });
+
   useEffect(() => {
     let live = true;
     setLoading(true);
@@ -174,6 +262,14 @@ export function RoleCenter({
       if (!data || data.role === "Viewer") return;
       if (target === "New G/L Account" && data.role === "Owner")
         show({ type: "newAccount" });
+      if (target === "New Customer") show({ type: "newCustomer" });
+      if (target === "New Customer Invoice") {
+        if (!data.customers?.length) {
+          setNotice("Create a customer first.");
+          show({ type: "newCustomer" });
+        } else
+          show({ type: "draft", draft: { kind: "Invoice", customer: "" } });
+      }
       if (target === "New Student") show({ type: "newStudent" });
       if (target === "New Vendor") show({ type: "newVendor" });
       if (target === quick) show({ type: "quick", format: "Expense" });
@@ -286,6 +382,13 @@ export function RoleCenter({
           Tell Me
         </button>
         <button
+          onClick={toggleInspection}
+          title="Page Inspection (Ctrl+Alt+F1)"
+          aria-label="Page Inspection"
+        >
+          <PanelRight />
+        </button>
+        <button
           aria-label="Refresh workspace"
           title="Refresh"
           disabled={loading}
@@ -324,6 +427,13 @@ export function RoleCenter({
           pages={pages}
         />
       </main>
+      {inspection && (
+        <Inspector
+          data={data}
+          target={inspection}
+          close={() => inspect(null)}
+        />
+      )}
     </>
   );
 }
@@ -421,10 +531,27 @@ function Books({
           .filter((g) => g.party === party)
           .map((g) => [g.code, groupName(g.code)]),
       ),
-      initial: party === "Student" ? "TRADE-AR" : "TRADE-AP",
+      initial: party === "Customer" ? "TRADE-AR" : "TRADE-AP",
     };
   }
   const totals = useMemo(() => balances(docs, control), [docs, control]);
+  const customers =
+    data.customers ??
+    data.students.map((s) => ({
+      ...s,
+      terms: 0,
+      posting_group: s.posting_group ?? "TRADE-AR",
+    }));
+  const customerById = new Map(customers.map((s) => [s.number, s]));
+  const customerCard = (customer: Customer) =>
+    show({ type: "customer", customer });
+  const cc = panel?.type === "customer" ? panel.customer : undefined;
+  const newBill = (
+    <button onClick={() => go("New Customer Invoice")}>
+      <Plus />
+      Customer Invoice
+    </button>
+  );
   const studentById = new Map(data.students.map((s) => [s.number, s]));
   const docById = new Map(data.documents.map((d) => [d.number, d]));
   const close = () => show(null);
@@ -435,7 +562,7 @@ function Books({
   const nameOf = (d: Posted) =>
     d.vendor
       ? (vendorById.get(d.vendor)?.name ?? "")
-      : (studentById.get(d.student ?? "")?.name ?? "");
+      : (customerById.get(d.student ?? "")?.name ?? "");
   function documentGrid(list: Posted[], compact = false) {
     return (
       <Grid
@@ -545,7 +672,7 @@ function Books({
         columns={[
           "Document No.",
           "Posting date",
-          "Student",
+          "Customer",
           "Name",
           "Type",
           "Applies to",
@@ -592,6 +719,7 @@ function Books({
     registersPage,
     dayBook,
     bankPage,
+    ...financePages,
     settingsPage,
     vendors,
     bills,
@@ -600,6 +728,8 @@ function Books({
     agingPage,
     tradeGroups,
     apPage,
+    "Customers",
+    "Posted Customer Invoices",
     "Posted Fee Invoices",
     "Posted Purchase Invoices",
     "Posted Receipts",
@@ -672,8 +802,8 @@ function Books({
   const groupParty =
     panel?.type === "vendorGroup"
       ? "Vendor"
-      : panel?.type === "studentGroup"
-        ? "Student"
+      : panel?.type === "customerGroup"
+        ? "Customer"
         : null;
   const enter = (format: Format) => show({ type: "quick", format });
   const common = {
@@ -720,20 +850,33 @@ function Books({
           registersPage,
           dayBook,
           bankPage,
+          ...financePages,
           settingsPage,
         ].includes(page) && (
           <div className="actions">
             {canPost && (
               <>
                 {page === students && newStudent}
+                {page === "Customers" && (
+                  <button onClick={() => go("New Customer")}>
+                    <Plus />
+                    New Customer
+                  </button>
+                )}
+                {[
+                  "Customers",
+                  "Posted Customer Invoices",
+                  posted,
+                  outstanding,
+                ].includes(page) && newBill}
                 {page === vendors && addVendor}
                 {[vendors, bills, posted].includes(page) && purchase}
                 {[vendors, bills, posted].includes(page) && payment}
                 {page === tradeGroups && data.role === "Owner" && (
                   <>
-                    <button onClick={() => show({ type: "studentGroup" })}>
+                    <button onClick={() => show({ type: "customerGroup" })}>
                       <Plus />
-                      Student Posting Group
+                      Customer Posting Group
                     </button>
                     <button onClick={() => show({ type: "vendorGroup" })}>
                       <Plus />
@@ -741,8 +884,7 @@ function Books({
                     </button>
                   </>
                 )}
-                {[home, students, posted, outstanding].includes(page) &&
-                  invoice}
+                {[students, "Posted Fee Invoices"].includes(page) && invoice}
                 {[home, ledger, posted, outstanding].includes(page) && receipt}
                 {[home, accounts, gl, posted].includes(page) && journal}
                 {page === accounts && data.role === "Owner" && (
@@ -773,6 +915,31 @@ function Books({
         )}
       {page === home && (
         <FinanceHome {...common} dates={dates} setDates={setDates} />
+      )}
+      {page === tablesPage && (
+        <Inspector data={data} target={{ page }} full close={() => {}} />
+      )}
+      {page === packagePage && data.role === "Owner" && (
+        <Packages company={company.id} data={data} done={done} />
+      )}
+      {[bankAccountsPage, bankLedgerPage, bankCheckPage].includes(page) && (
+        <Banking
+          key={page + JSON.stringify(scope)}
+          {...common}
+          company={company.id}
+          done={done}
+          page={page}
+          initial={page === target ? scope : {}}
+        />
+      )}
+      {[rulesPage, auditPage].includes(page) && data.role === "Owner" && (
+        <Policies
+          key={page + "-" + data.rules?.revision}
+          data={data}
+          company={company.id}
+          page={page}
+          done={done}
+        />
       )}
       {page === settingsPage && (
         <Settings
@@ -808,7 +975,39 @@ function Books({
           }}
         />
       )}
-      {panel?.type === "quick" && canPost && (
+      {(panel?.type === "draft" || panel?.type === "quick") &&
+        needsApproval(data) && (
+          <Dialog title="Owner approval required" close={close}>
+            <p>
+              Prepare and send a journal batch for approval. Only the owner can
+              post directly or reverse transactions while this rule is enabled.
+            </p>
+            <footer>
+              <button
+                className="primary"
+                onClick={() =>
+                  go(
+                    panel.type === "draft"
+                      ? ((
+                          {
+                            Payment: "Payment Journals",
+                            Receipt: "Cash Receipt Journals",
+                            Invoice:
+                              panel.draft.customer === undefined
+                                ? "Fee Generation Worksheet"
+                                : "General Journals",
+                          } as Record<string, string>
+                        )[panel.draft.kind] ?? "General Journals")
+                      : "General Journals",
+                  )
+                }
+              >
+                Open worksheet
+              </button>
+            </footer>
+          </Dialog>
+        )}
+      {panel?.type === "quick" && canPost && !needsApproval(data) && (
         <QuickEntry
           data={data}
           company={company.id}
@@ -846,7 +1045,7 @@ function Books({
           }
           party={(d) => {
             if (d.vendor) vendorCard(vendorById.get(d.vendor)!);
-            else if (d.student) studentCard(studentById.get(d.student)!);
+            else if (d.student) customerCard(customerById.get(d.student)!);
           }}
           actions={
             canPost &&
@@ -860,7 +1059,7 @@ function Books({
               </>
             ) : page === ledger ? (
               <>
-                {invoice}
+                {newBill}
                 {receipt}
               </>
             ) : (
@@ -922,7 +1121,17 @@ function Books({
       )}
       {page === payments && documentGrid(paidDocs)}
       {page === "Posted Fee Invoices" &&
-        documentGrid(docs.filter((d) => d.kind === "Invoice"))}
+        documentGrid(
+          docs.filter(
+            (d) => d.kind === "Invoice" && d.lines.some((l) => l.fee),
+          ),
+        )}
+      {page === "Posted Customer Invoices" &&
+        documentGrid(
+          docs.filter(
+            (d) => d.kind === "Invoice" && !d.lines.some((l) => l.fee),
+          ),
+        )}
       {page === "Posted Purchase Invoices" &&
         documentGrid(docs.filter((d) => d.kind === "Purchase"))}
       {page === "Posted Payments" &&
@@ -945,7 +1154,22 @@ function Books({
               "Account Name",
               "Direct Posting",
             ]}
-            rows={data.groups.map((g) => [
+            rows={[
+              ...data.groups,
+              ...[
+                ...new Map(
+                  (data.banks ?? []).map((b) => [
+                    b.posting_group,
+                    {
+                      code: b.posting_group,
+                      party: "Bank",
+                      name: "Bank control " + b.account,
+                      account: b.account,
+                    },
+                  ]),
+                ).values(),
+              ],
+            ].map((g) => [
               g.account,
               g.code,
               g.name,
@@ -1023,15 +1247,15 @@ function Books({
             Outstanding · {asOf ? dateLabel(asOf) : "All dates"} · Days past due
             · INR
           </p>
-          {["Student", "Vendor"].map((p) => {
+          {["Customer", "Vendor"].map((p) => {
             const lines = aged.filter((x) =>
               p === "Vendor" ? x.d.vendor : x.d.student,
             );
             return (
               <section key={p}>
                 <h3>
-                  {p === "Student" ? "Trade Receivables" : "Trade Payables"} · ₹
-                  {money(lines.reduce((n, x) => n + x.amount, 0))}
+                  {p === "Customer" ? "Trade Receivables" : "Trade Payables"} ·
+                  ₹{money(lines.reduce((n, x) => n + x.amount, 0))}
                 </h3>
                 <Grid
                   title={p + " aging"}
@@ -1061,6 +1285,29 @@ function Books({
             );
           })}
         </>
+      )}
+      {page === "Customers" && (
+        <Grid
+          title={page}
+          columns={[
+            "No.",
+            "Customer Name",
+            "Posting Group",
+            "Receivables Account",
+            "Terms (days)",
+            "Balance (₹)",
+          ]}
+          rows={customers.map((c) => [
+            c.number,
+            c.name,
+            c.posting_group,
+            data.groups.find((g) => g.code === c.posting_group)?.account ?? "",
+            String(c.terms),
+            totals.students.get(c.number) ?? 0,
+          ])}
+          open={(r) => customerCard(customerById.get(String(r[0]))!)}
+          empty="Choose New Customer to start."
+        />
       )}
       {page === students && (
         <Grid
@@ -1097,7 +1344,7 @@ function Books({
             columns={[
               "Invoice No.",
               "Posting date",
-              "Student",
+              "Customer",
               "Name",
               "Original (₹)",
               "Remaining (₹)",
@@ -1163,6 +1410,74 @@ function Books({
         />
       )}
 
+      {panel?.type === "newCustomer" && (
+        <FormCard
+          title="New Customer"
+          close={close}
+          fields={[
+            { name: "name", label: "Customer Name" },
+            groupField("Customer"),
+            {
+              name: "terms",
+              label: "Payment terms in days (0–365)",
+              initial: String(data.rules?.customer_terms ?? 0),
+              pattern: "[0-9]{1,3}",
+            },
+          ]}
+          save={async (v) => {
+            const c = await call<{ number: string }>("customer", company.id, v);
+            done("Customer " + c.number + " created.");
+          }}
+        />
+      )}
+      {cc && (
+        <Dialog title={"Customer Card · " + cc.number} close={close}>
+          <h2>{cc.name}</h2>
+          <dl>
+            <div>
+              <dt>Posting Group</dt>
+              <dd>{groupName(cc.posting_group)}</dd>
+            </div>
+            <div>
+              <dt>Payment terms</dt>
+              <dd>{cc.terms} days</dd>
+            </div>
+            <div>
+              <dt>Balance</dt>
+              <dd>₹{money(totals.students.get(cc.number) ?? 0)}</dd>
+            </div>
+          </dl>
+          {partyStatistics(cc.number, false)}
+          <div className="actions">
+            {canPost && (
+              <button
+                onClick={() => draft({ kind: "Invoice", customer: cc.number })}
+              >
+                New Customer Invoice
+              </button>
+            )}
+            <button onClick={() => drill(ledger, { source: cc.number })}>
+              Ledger Entries
+            </button>
+            {data.role === "Owner" && (
+              <button
+                onClick={() =>
+                  show({
+                    type: "assign",
+                    party: "Customer",
+                    number: cc.number,
+                    group: cc.posting_group,
+                  })
+                }
+              >
+                Change Posting Group
+              </button>
+            )}
+          </div>
+          <h3>{ledger}</h3>
+          {studentEntries(cc.number)}
+        </Dialog>
+      )}
       {panel?.type === "newVendor" && (
         <FormCard
           title="New Vendor"
@@ -1173,7 +1488,7 @@ function Books({
             {
               name: "terms",
               label: "Payment Terms (days)",
-              initial: "30",
+              initial: String(data.rules?.vendor_terms ?? 30),
               pattern: "[0-9]{1,3}",
             },
           ]}
@@ -1313,7 +1628,7 @@ function Books({
           title="New Student"
           fields={[
             { name: "name", label: "Student name" },
-            groupField("Student"),
+            groupField("Customer"),
             { name: "grade", label: "Class / section", pattern: ".{1,40}" },
             {
               name: "session",
@@ -1351,10 +1666,10 @@ function Books({
               ...field(
                 "purpose",
                 "Posting purpose",
-                choices("General", "Bank", "Cash"),
+                choices("General", "Cash"),
               ),
               initial: "General",
-              hint: "Bank and Cash require the Asset category.",
+              hint: "Cash requires Asset. For a bank, create a general asset and link it in Bank Accounts.",
             },
           ]}
           save={async (v) => {
@@ -1379,7 +1694,7 @@ function Books({
                 <dd>{panel.student.session}</dd>
               </div>
               <div>
-                <dt>Student Posting Group</dt>
+                <dt>Customer Posting Group</dt>
                 <dd>{groupName(panel.student.posting_group ?? "TRADE-AR")}</dd>
               </div>
               <div>
@@ -1413,7 +1728,7 @@ function Books({
                     type: "assign",
                     number: panel.student.number,
                     group: panel.student.posting_group ?? "TRADE-AR",
-                    party: "Student",
+                    party: "Customer",
                   })
                 }
               >
@@ -1444,7 +1759,7 @@ function Books({
               </div>
               <div>
                 <dt>Direct Posting</dt>
-                <dd>{isControl(panel.account) ? "No" : "Yes"}</dd>
+                <dd>{canDirect(panel.account) ? "Yes" : "No"}</dd>
               </div>
             </dl>
           </details>
@@ -1493,6 +1808,15 @@ function Books({
             <button onClick={() => drill(gl, { account: panel.account.code })}>
               General Ledger Entries
             </button>
+            {panel.account.purpose === "Bank" && (
+              <button
+                onClick={() =>
+                  drill(bankLedgerPage, { source: panel.account.code })
+                }
+              >
+                Bank Ledger Entries
+              </button>
+            )}
             {isControl(panel.account) && (
               <button
                 onClick={() =>
@@ -1509,7 +1833,7 @@ function Books({
           {entries(panel.account.code)}
         </Dialog>
       )}
-      {panel?.type === "draft" && (
+      {panel?.type === "draft" && canPost && !needsApproval(data) && (
         <Posting
           draft={panel.draft}
           data={data}
@@ -1534,10 +1858,13 @@ function Books({
         <Dialog
           title={
             (selected.kind === "Receipt"
-              ? "Fee Receipt"
-              : selected.kind === "Reversal"
-                ? "Reversal"
-                : labels[selected.kind]) +
+              ? "Receipt"
+              : selected.kind === "Invoice" &&
+                  !selected.lines.some((l) => l.fee)
+                ? "Customer Invoice"
+                : selected.kind === "Reversal"
+                  ? "Reversal"
+                  : labels[selected.kind]) +
             " · " +
             selected.number
           }
@@ -1577,7 +1904,9 @@ function Books({
             <p>
               <button
                 className="link"
-                onClick={() => studentCard(studentById.get(selected.student!)!)}
+                onClick={() =>
+                  customerCard(customerById.get(selected.student!)!)
+                }
               >
                 {selected.student} · {nameOf(selected)}
               </button>
@@ -1645,7 +1974,9 @@ function Books({
             selected.kind === "Journal" &&
             selected.lines.length === 2 &&
             selected.lines.every((l) =>
-              data.accounts.some((a) => a.code === l.account && canDirect(a)),
+              postingAccounts(data).some(
+                (a) => a.code === (l.bank_no ?? l.account) && canDirect(a),
+              ),
             ) && (
               <button
                 className="link"
@@ -1686,6 +2017,8 @@ function Books({
               Print
             </button>
             {canPost &&
+              (data.role === "Owner" ||
+                (!data.rules?.owner_reverse && !needsApproval(data))) &&
               selected.kind !== "Reversal" &&
               !selected.reversed_by && (
                 <button

@@ -176,7 +176,10 @@ export function Ledger({
   const rows: Row[] = useMemo(() => {
     const accounts = new Map(data.accounts.map((a) => [a.code, a.name]));
     const names = new Map(
-      [...data.students, ...data.vendors].map((s) => [s.number, s.name]),
+      [...(data.customers ?? data.students), ...data.vendors].map((s) => [
+        s.number,
+        s.name,
+      ]),
     );
     return effective.flatMap((d) => {
       if (!gl && !(vendor ? d.vendor : d.student)) return [];
@@ -227,16 +230,23 @@ export function Ledger({
         get: (r) => r.accountName,
         click: showAccount,
       },
-      { title: "Source Type", get: (r) => partyOf(r.d) },
+      {
+        title: "Source Type",
+        get: (r) =>
+          r.info.bank_no && !r.d.student && !r.d.vendor
+            ? "Bank Account"
+            : partyOf(r.d),
+      },
+      { title: "Bank No.", get: (r) => r.info.bank_no ?? "" },
     );
   cols.push(
     {
-      title: gl ? "Source No." : vendor ? "Vendor No." : "Student No.",
+      title: gl ? "Source No." : vendor ? "Vendor No." : "Customer No.",
       get: (r) => r.d.vendor || r.d.student || "",
       click: showParty,
     },
     {
-      title: gl ? "Source Name" : vendor ? "Vendor Name" : "Student Name",
+      title: gl ? "Source Name" : vendor ? "Vendor Name" : "Customer Name",
       get: (r) => r.name,
       click: showParty,
     },
@@ -344,7 +354,7 @@ export function Ledger({
       ? {
           "Not reviewed": () => true,
           Reviewed: () => true,
-          "Student entries": (d: Posted) => !!d.student,
+          "Customer entries": (d: Posted) => !!d.student,
           "Vendor entries": (d: Posted) => !!d.vendor,
           "General journals": (d: Posted) => d.kind === "Journal",
         }
@@ -450,7 +460,7 @@ export function Ledger({
     }
   }
   const sources = [
-    ...(page !== apPage ? data.students : []),
+    ...(page !== apPage ? (data.customers ?? data.students) : []),
     ...(page !== arPage ? data.vendors : []),
   ];
   return (
@@ -608,7 +618,7 @@ export function Ledger({
               : modal === "undo"
                 ? "Remove Review"
                 : modal === "statement"
-                  ? (vendor ? "Vendor" : "Student") + " Statement"
+                  ? (vendor ? "Vendor" : "Customer") + " Statement"
                   : modal === "find"
                     ? "Find Entries"
                     : "Detailed Ledger Entries"
@@ -698,7 +708,7 @@ export function Ledger({
                       related(selected.d, false);
                     }}
                   >
-                    {selected.d.vendor ? "Vendor" : "Student"} Ledger Entry
+                    {selected.d.vendor ? "Vendor" : "Customer"} Ledger Entry
                   </button>
                 )}
                 {selected.d.control && (
@@ -975,7 +985,7 @@ export function Ledger({
                 </select>
               </label>
               <label>
-                {gl ? "Source" : vendor ? "Vendor" : "Student"}
+                {gl ? "Source" : vendor ? "Vendor" : "Customer"}
                 <select
                   value={f.source}
                   onChange={(e) => set({ ...f, source: e.target.value })}
@@ -1123,6 +1133,7 @@ export function Ledger({
                 {shown.map((r) => (
                   <tr
                     key={r.id}
+                    data-record={gl ? String(r.info.entry) : r.d.number}
                     aria-selected={r.id === selected?.id}
                     onClick={() => select(r.id)}
                     onDoubleClick={() => show(r)}
@@ -1198,7 +1209,7 @@ export function Ledger({
                 money(remaining) +
                 (f.through ? " as of " + dateText(f.through) : "")}{" "}
             · Running balance by{" "}
-            {gl ? "account" : vendor ? "vendor" : "student"}
+            {gl ? "account" : vendor ? "vendor" : "customer"}
           </div>
         </section>
         {detail && selected && (

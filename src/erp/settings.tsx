@@ -1,3 +1,4 @@
+import { postingAccounts } from "./accounting";
 import { useState } from "react";
 import {
   ChevronUp,
@@ -50,7 +51,7 @@ export function Settings({
         ? (data.personal ?? personalDefaults)
         : (data.finance ?? sharedDefaults),
     );
-  const direct = data.accounts.filter(canDirect);
+  const direct = postingAccounts(data).filter(canDirect);
   function toggle(key: "watch" | "shortcuts" | "sections", value: string) {
     const current = personal[key];
     mine({

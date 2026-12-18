@@ -52,7 +52,7 @@ export function Setup({
       op: "member",
       title: "Manage Access",
       description:
-        "Use a registered, verified email. Accountants can record students and post documents. Viewers have read-only access.",
+        "Use a registered, verified email. Accountants prepare transactions under the company’s posting rules. Viewers have read-only access.",
       fields: [
         { name: "email", label: "Email", type: "email" },
         field("role", "Access", choices("Viewer", "Accountant", "Remove")),
@@ -73,9 +73,8 @@ export function Setup({
       {page === "Fee Posting Setup" && (
         <>
           <p>
-            Student receivables post to{" "}
-            {data.accounts.find((a) => a.purpose === "Receivable")?.code}. Each
-            fee head credits its mapped income account.
+            Each student's customer posting group determines the receivables
+            account. Each fee head credits its mapped income account.
           </p>
           <Grid
             title={page}

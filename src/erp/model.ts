@@ -22,10 +22,44 @@ export type Vendor = {
   posting_group: string;
   terms: number;
 };
-export type Group = Named & { party: "Student" | "Vendor"; account: string };
+export type Group = Named & { party: "Customer" | "Vendor"; account: string };
 export type Kind =
   "Purchase" | "Payment" | "Invoice" | "Receipt" | "Journal" | "Reversal";
+export type Customer = {
+  number: string;
+  name: string;
+  posting_group: string;
+  terms: number;
+};
+export type BankAccount = {
+  number: string;
+  name: string;
+  account: string;
+  posting_group: string;
+  blocked: boolean;
+  revision: number;
+};
+export type PostingRules = {
+  revision: number;
+  allow_from: string | null;
+  allow_to: string | null;
+  allow_future: boolean;
+  require_approval: boolean;
+  owner_reverse: boolean;
+  owner_reconcile: boolean;
+  customer_terms: number;
+  vendor_terms: number;
+};
+export type FinanceEvent = {
+  changed_at: string;
+  actor: string;
+  action: string;
+  reference?: string | null;
+};
 export type Line = {
+  bank_no?: string | null;
+  bank_group?: string | null;
+  bank_amount?: number | null;
   entry?: number;
   review?: string | null;
   reviewer?: string | null;
@@ -59,6 +93,10 @@ export type Posted = Preview & {
   remaining: number | null;
 };
 export type Workspace = {
+  customers?: Customer[];
+  banks?: BankAccount[];
+  rules?: PostingRules;
+  events?: FinanceEvent[];
   personal?: import("./accounting").Preferences | null;
   finance?: import("./accounting").FinanceSettings | null;
   statements?: import("./accounting").Statement[];

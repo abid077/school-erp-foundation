@@ -186,6 +186,7 @@ export function Chart({
     return (
       <tr
         key={a.code}
+        data-record={a.code}
         aria-selected={selected === x}
         onClick={() => select(a.code)}
         onDoubleClick={() => card(a)}
@@ -596,8 +597,12 @@ export function Chart({
                 <input
                   type="checkbox"
                   name="direct"
-                  disabled={isControl(edit)}
-                  defaultChecked={!isControl(edit) && edit.direct !== false}
+                  disabled={isControl(edit) || edit.purpose === "Bank"}
+                  defaultChecked={
+                    !isControl(edit) &&
+                    edit.purpose !== "Bank" &&
+                    edit.direct !== false
+                  }
                 />
                 Direct posting
               </label>

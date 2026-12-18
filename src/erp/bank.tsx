@@ -1,3 +1,4 @@
+import { postingAccounts } from "./accounting";
 import { useState } from "react";
 import { Check, Download, History, RotateCcw } from "lucide-react";
 import { bankRows, signedAmount, type Statement } from "./accounting";
@@ -26,7 +27,7 @@ export function Bank({
   done: (m: string) => void;
   open: (d: Posted) => void;
 }) {
-  const banks = data.accounts.filter((a) => a.purpose === "Bank");
+  const banks = postingAccounts(data).filter((a) => a.purpose === "Bank");
   const [account, choose] = useState(
     banks.some((a) => a.code === initial) ? initial : (banks[0]?.code ?? ""),
   );
@@ -49,7 +50,9 @@ export function Bank({
   const checked = unmatched.filter((l) => selected.has(l.id));
   const balance = checked.reduce((n, l) => n + l.amount, start);
   const diff = closing === null ? null : closing - balance;
-  const allowed = data.role !== "Viewer";
+  const allowed =
+    data.role !== "Viewer" &&
+    (data.role === "Owner" || !data.rules?.owner_reconcile);
   const validDate = date && (!last || last.through_date < date);
   const valid =
     allowed && validDate && diff === 0 && selection.length === checked.length;
@@ -116,7 +119,10 @@ export function Bank({
   }
   if (!banks.length)
     return (
-      <p>Create a bank account in Chart of Accounts to start reconciliation.</p>
+      <p>
+        Create a bank account under Accounting → Bank Accounts to start
+        reconciliation.
+      </p>
     );
   return (
     <section className="financeBook bankSheet">

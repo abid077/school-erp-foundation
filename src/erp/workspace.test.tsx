@@ -111,6 +111,28 @@ it("drills from overdue vendor bills to the vendor card, purchase and payment jo
     expect(host.querySelector("dialog")?.textContent).toContain(
       "Trade payables",
     );
+    async function inspect() {
+      await act(async () => {
+        window.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "F1",
+            ctrlKey: true,
+            altKey: true,
+            cancelable: true,
+          }),
+        );
+      });
+    }
+    await inspect();
+    const inspector = host.querySelector(
+      'dialog[aria-label="Page Inspection"]',
+    )!;
+    expect(inspector.textContent).toContain("school.vendors");
+    expect(inspector.textContent).toContain("Power Supply");
+    await click(".inspectContent button", "View table");
+    expect(inspector.querySelector("tbody")?.textContent).toContain("VEN-1");
+    await inspect();
+    expect(host.querySelector(".inspectContent")).toBeNull();
     await click("dialog tbody button", "PI-1");
     await click("dialog footer button", "Pay Vendor");
     expect(

@@ -9,6 +9,34 @@ import { isControl } from "./trade";
 export const canDirect = (a: Account) =>
   !a.blocked && !isControl(a) && a.direct !== false;
 
+// Bank account numbers resolve to control accounts inside the posting transaction.
+export const bankAccountsPage = "Bank Accounts",
+  bankLedgerPage = "Bank Ledger Entries",
+  bankCheckPage = "Bank Control Reconciliation",
+  rulesPage = "Posting Rules",
+  auditPage = "Change Log";
+export function postingAccounts(data: Workspace): Account[] {
+  if (!data.banks) return data.accounts;
+  const controls = new Map(
+    data.accounts.filter((a) => a.purpose === "Bank").map((a) => [a.code, a]),
+  );
+  return [
+    ...data.accounts.filter((a) => a.purpose !== "Bank"),
+    ...data.banks.map((b) => ({
+      code: b.number,
+      name: b.name + " · G/L " + b.account,
+      category: "Asset",
+      purpose: "Bank",
+      direct: true,
+      blocked:
+        b.blocked ||
+        !controls.has(b.account) ||
+        !!controls.get(b.account)?.blocked,
+    })),
+  ];
+}
+export const needsApproval = (data: Workspace) =>
+  data.role === "Accountant" && !!data.rules?.require_approval;
 export const dayBook = "Day Book",
   bankPage = "Bank Reconciliation",
   quick = "New Transaction";
@@ -68,7 +96,7 @@ export function quickLines(
   cr: string,
   value: string,
 ) {
-  const [left, right] = accountOptions(data.accounts, format);
+  const [left, right] = accountOptions(postingAccounts(data), format);
   if (!left.some((a) => a.code === dr) || !right.some((a) => a.code === cr))
     throw Error("Choose two available posting accounts.");
   if (dr === cr) throw Error("Select different accounts.");
@@ -142,8 +170,8 @@ export function bankRows(data: Workspace, account: string, cutoff: string) {
   const lines = data.documents
     .flatMap((d) =>
       d.lines
-        .filter((l) => l.account === account)
-        .map((l) => ({ d, id: l.entry!, amount: l.paise })),
+        .filter((l) => (data.banks ? l.bank_no : l.account) === account)
+        .map((l) => ({ d, id: l.entry!, amount: l.bank_amount ?? l.paise })),
     )
     .sort(
       (a, b) => a.d.posting_date.localeCompare(b.d.posting_date) || a.id - b.id,
@@ -229,7 +257,7 @@ export const titleFor = (page: string, data: Workspace) =>
 export const settingsPage = "Accounting Settings";
 export function startingAccounts(data: Workspace, format: Format) {
   const c = data.finance ?? sharedDefaults;
-  const [left, right] = accountOptions(data.accounts, format);
+  const [left, right] = accountOptions(postingAccounts(data), format);
   const debit =
     format === "Expense" ? c.expense : format === "Income" ? c.bank : "";
   const credit =
@@ -242,4 +270,68 @@ export function startingAccounts(data: Workspace, format: Format) {
     dr: left.some((a) => a.code === debit) ? debit : "",
     cr: right.some((a) => a.code === credit) ? credit : "",
   };
+}
+
+// Reconcile both totals and individual lines. Two unmatched offsets can net to zero.
+export function bankControls(data: Workspace, through: string) {
+  const controls = new Map(
+    data.accounts
+      .filter((a) => a.purpose === "Bank")
+      .map((a) => [a.code, { a, gl: 0, bank: 0, exceptions: 0, count: 0 }]),
+  );
+  const banks = new Map(data.banks?.map((b) => [b.number, b]));
+  for (const b of banks.values()) {
+    const row = controls.get(b.account);
+    if (row) row.count++;
+  }
+  for (const d of data.documents) {
+    if (d.posting_date > through) continue;
+    for (const l of d.lines) {
+      const gl = controls.get(l.account);
+      const bank = l.bank_no ? banks.get(l.bank_no) : undefined;
+      const linked = bank && controls.get(bank.account);
+      if (gl) gl.gl += l.paise;
+      if (linked) linked.bank += l.bank_amount ?? 0;
+      if (
+        gl &&
+        (!linked ||
+          gl !== linked ||
+          bank?.posting_group !== l.bank_group ||
+          l.paise !== l.bank_amount)
+      )
+        gl.exceptions++;
+      if (linked && gl !== linked) linked.exceptions++;
+    }
+  }
+  return [...controls.values()];
+}
+export function bankRegister(
+  data: Workspace,
+  number: string,
+  from: string,
+  through: string,
+) {
+  const byEntry = new Map<number, string>();
+  for (const st of data.statements ?? []) {
+    if (st.account === number && !st.reopened_at && st.through_date <= through)
+      for (const id of st.cleared) byEntry.set(id, st.through_date);
+  }
+  let opening = 0,
+    balance = 0,
+    debit = 0,
+    credit = 0;
+  const rows = bankRows(data, number, through).lines.flatMap(
+    ({ d, id, amount }) => {
+      if (d.posting_date > through) return [];
+      balance += amount;
+      if (d.posting_date < from) {
+        opening = balance;
+        return [];
+      }
+      if (amount > 0) debit += amount;
+      else credit -= amount;
+      return [{ d, id, number, amount, balance, cleared: byEntry.get(id) }];
+    },
+  );
+  return { opening, debit, credit, balance, rows };
 }

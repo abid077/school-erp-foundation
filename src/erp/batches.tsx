@@ -1,3 +1,4 @@
+import { postingAccounts, needsApproval } from "./accounting";
 import { useEffect, useState } from "react";
 import {
   Plus,
@@ -112,7 +113,11 @@ const initialForm = (mode: Mode, data: Workspace): Sheet => ({
   due: "",
   memo: "",
   party: "",
-  bank: data.accounts.find((a) => a.purpose === "Bank")?.code ?? "",
+  bank:
+    data.finance?.bank ||
+    postingAccounts(data).find((a) => a.purpose === "Bank" && canDirect(a))
+      ?.code ||
+    "",
   fee: data.fees[0]?.code ?? "",
   total: 0,
   rows: mode === "Journal" ? [newLine(), newLine("Credit")] : [],
@@ -168,7 +173,7 @@ export function parseJournal(text: string, data: Workspace): Row[] {
       if (
         !account ||
         extra.some(Boolean) ||
-        !data.accounts.some((a) => a.code === account && canDirect(a))
+        !postingAccounts(data).some((a) => a.code === account && canDirect(a))
       )
         throw Error(
           "Row " +
@@ -207,7 +212,7 @@ function JournalLines({
     [error, warn] = useState(""),
     [version, bump] = useState(0);
   const [focus, select] = useState(0);
-  const direct = data.accounts.filter(canDirect);
+  const direct = postingAccounts(data).filter(canDirect);
   const rows = form.rows;
   const update = (i: number, p: Partial<Row>) =>
     edit({ rows: rows.map((l, j) => (i === j ? { ...l, ...p } : l)) });
@@ -237,9 +242,9 @@ function JournalLines({
     bump((v) => v + 1);
   };
   const control = (r: Row) => {
-    const master = (r.type === "Student" ? data.students : data.vendors).find(
-      (x) => x.number === r.account,
-    );
+    const master = (
+      r.type === "Customer" ? (data.customers ?? data.students) : data.vendors
+    ).find((x) => x.number === r.account);
     return (
       data.groups.find((g) => g.code === master?.posting_group)?.account ?? ""
     );
@@ -343,7 +348,7 @@ function JournalLines({
                   ? [
                       "Description",
                       "Document Type",
-                      "Bal. Account / Fee Head",
+                      "Bal. Account",
                       "Applies-to Doc. No.",
                       "External Doc. No.",
                       "Due Date",
@@ -357,33 +362,37 @@ function JournalLines({
           </thead>
           <tbody>
             {rows.map((r, i) => {
-              const student = paired && r.type === "Student",
+              const customer = paired && r.type === "Customer",
                 vendor = paired && r.type === "Vendor",
-                third = student || vendor;
+                third = customer || vendor;
               const applying =
-                (student && r.side === "Credit") ||
+                (customer && r.side === "Credit") ||
                 (vendor && r.side === "Debit");
-              const parties = student ? data.students : data.vendors;
-              const accounts = third
-                ? parties.map((p) => ({ code: p.number, name: p.name }))
-                : r.type === "Bank Account"
-                  ? direct.filter((a) => a.purpose === "Bank")
-                  : direct;
-              const doc = student
+              const parties = customer
+                ? (data.customers ?? data.students)
+                : data.vendors;
+              const accounts = !paired
+                ? direct
+                : third
+                  ? parties.map((p) => ({ code: p.number, name: p.name }))
+                  : r.type === "Bank Account"
+                    ? direct.filter((a) => a.purpose === "Bank")
+                    : direct.filter((a) => a.purpose !== "Bank");
+              const doc = customer
                 ? applying
                   ? "Receipt"
-                  : "Fee Invoice"
+                  : "Customer Invoice"
                 : vendor
                   ? applying
                     ? "Payment"
                     : "Purchase Invoice"
                   : "Journal";
               const options = applying
-                ? data.accounts.filter(
+                ? direct.filter(
                     (a) => !a.blocked && ["Cash", "Bank"].includes(a.purpose),
                   )
-                : student
-                  ? data.fees
+                : customer
+                  ? direct.filter((a) => a.category === "Income")
                   : vendor
                     ? direct.filter(
                         (a) =>
@@ -394,8 +403,8 @@ function JournalLines({
               const invoices = data.documents.filter(
                 (d) =>
                   !!d.remaining &&
-                  (student ? d.student : d.vendor) === r.account &&
-                  d.kind === (student ? "Invoice" : "Purchase"),
+                  (customer ? d.student : d.vendor) === r.account &&
+                  d.kind === (customer ? "Invoice" : "Purchase"),
               );
               return (
                 <tr
@@ -437,7 +446,7 @@ function JournalLines({
                         >
                           {[
                             "G/L Account",
-                            "Student",
+                            "Customer",
                             "Vendor",
                             "Bank Account",
                           ].map((x) => (
@@ -512,10 +521,10 @@ function JournalLines({
                             }
                           >
                             <option value="Debit">
-                              {student ? "Fee Invoice" : "Payment"}
+                              {customer ? "Customer Invoice" : "Payment"}
                             </option>
                             <option value="Credit">
-                              {student ? "Receipt" : "Purchase Invoice"}
+                              {customer ? "Receipt" : "Purchase Invoice"}
                             </option>
                           </select>
                         ) : (
@@ -529,8 +538,8 @@ function JournalLines({
                           onChange={(e) => update(i, { bal: e.target.value })}
                         >
                           <option value="">
-                            {student && !applying
-                              ? "Choose fee head"
+                            {customer && !applying
+                              ? "Choose income account"
                               : "Choose account"}
                           </option>
                           {options.map((a) => (
@@ -617,7 +626,7 @@ function JournalLines({
           <Plus />
           New Line
         </button>
-        {line && paired && ["Student", "Vendor"].includes(line.type ?? "") && (
+        {line && paired && ["Customer", "Vendor"].includes(line.type ?? "") && (
           <span>
             Control account ·{" "}
             {data.documents.find((d) => d.number === line.reference)?.control ||
@@ -839,10 +848,14 @@ export function Worksheet({
   const [version, bump] = useState(0);
   const pending = batch?.state === "Pending Approval",
     locked = data.role === "Viewer" || pending;
-  const canPost = data.role !== "Viewer" && (!pending || data.role === "Owner");
+  const canPost =
+    !needsApproval(data) &&
+    data.role !== "Viewer" &&
+    (!pending || data.role === "Owner");
   const pupils = data.students;
+  const customers = data.customers ?? data.students;
   const cohort = pupils.filter((s) => !session || s.session === session);
-  const parties = vendor ? data.vendors : pupils;
+  const parties = vendor ? data.vendors : customers;
   const party = (id: string) =>
     parties.find((p) => p.number === id)?.name ?? id;
   const candidates = fee
@@ -1098,9 +1111,9 @@ export function Worksheet({
               {apply && (
                 <>
                   <label>
-                    {vendor ? "Vendor" : "Student"}
+                    {vendor ? "Vendor" : "Customer"}
                     <select
-                      aria-label={vendor ? "Vendor" : "Student"}
+                      aria-label={vendor ? "Vendor" : "Customer"}
                       value={form.party}
                       onChange={(e) =>
                         edit({ party: e.target.value, rows: [] })
@@ -1120,8 +1133,12 @@ export function Worksheet({
                       value={form.bank}
                       onChange={(e) => edit({ bank: e.target.value })}
                     >
-                      {data.accounts
-                        .filter((a) => ["Cash", "Bank"].includes(a.purpose))
+                      {postingAccounts(data)
+                        .filter(
+                          (a) =>
+                            canDirect(a) &&
+                            ["Cash", "Bank"].includes(a.purpose),
+                        )
                         .map((a) => (
                           <option key={a.code} value={a.code}>
                             {named(a)}
@@ -1333,7 +1350,7 @@ export function Worksheet({
           </dl>
           {apply && (
             <>
-              <h3>{vendor ? "Vendor" : "Student"} Details</h3>
+              <h3>{vendor ? "Vendor" : "Customer"} Details</h3>
               <p>{party(form.party)}</p>
               <p>
                 Open balance ₹
@@ -1347,11 +1364,14 @@ export function Worksheet({
               ? "One invoice per selected student."
               : journal
                 ? paired
-                  ? "Each line creates a balanced document. Student and vendor entries use their posting groups. Select a document type to apply a payment."
-                  : "One document per batch. Enter debits and credits or choose Balancing Accounts to post through students and vendors."
+                  ? "Each line creates a balanced document. Customer and vendor entries use their posting groups. Select a document type to apply a payment."
+                  : "One document per batch. Enter debits and credits or choose Balancing Accounts to post through customers and vendors."
                 : "The batch settles invoices for one party only."}
           </p>
           {pending && <p>Awaiting owner approval.</p>}
+          {!pending && needsApproval(data) && (
+            <p>Send this batch for owner approval after preview.</p>
+          )}
         </aside>
       </div>
       {preview && (
@@ -1384,7 +1404,7 @@ export function Worksheet({
                 dateLabel(d.posting_date || form.date),
                 d.kind || kind,
                 d.source ?? "",
-                [...data.vendors, ...data.students].find(
+                [...data.vendors, ...(data.customers ?? data.students)].find(
                   (p) => p.number === (d.vendor ?? d.student),
                 )?.name ?? "",
                 d.memo || form.memo,

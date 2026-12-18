@@ -1,3 +1,4 @@
+import { postingAccounts } from "./accounting";
 import { useState, useRef, type FormEvent } from "react";
 import {
   ArrowRight,
@@ -72,10 +73,14 @@ export function QuickEntry({
   const start = startingAccounts(data, initial);
   const templates = data.finance?.templates ?? [];
   const [dr, debit] = useState(
-    copy?.lines.find((l) => l.paise > 0)?.account ?? start.dr,
+    copy?.lines.find((l) => l.paise > 0)?.bank_no ??
+      copy?.lines.find((l) => l.paise > 0)?.account ??
+      start.dr,
   );
   const [cr, credit] = useState(
-    copy?.lines.find((l) => l.paise < 0)?.account ?? start.cr,
+    copy?.lines.find((l) => l.paise < 0)?.bank_no ??
+      copy?.lines.find((l) => l.paise < 0)?.account ??
+      start.cr,
   );
   const [amount, setAmount] = useState(
     copy ? (copy.amount / 100).toFixed(2) : "",
@@ -86,7 +91,7 @@ export function QuickEntry({
   const [busy, setBusy] = useState(false),
     [error, warn] = useState("");
   const lock = useRef(false);
-  const [left, right] = accountOptions(data.accounts, format);
+  const [left, right] = accountOptions(postingAccounts(data), format);
   const [drName, crName, hint] = prompts[format];
   const duplicate =
     review &&
@@ -97,8 +102,8 @@ export function QuickEntry({
         d.posting_date === date &&
         d.amount === review.result.amount &&
         d.lines.length === 2 &&
-        d.lines.some((l) => l.paise > 0 && l.account === dr) &&
-        d.lines.some((l) => l.paise < 0 && l.account === cr),
+        d.lines.some((l) => l.paise > 0 && (l.bank_no ?? l.account) === dr) &&
+        d.lines.some((l) => l.paise < 0 && (l.bank_no ?? l.account) === cr),
     );
   const period = data.periods.find((p) => p.starts <= date && p.ends >= date);
   const dateError = !period

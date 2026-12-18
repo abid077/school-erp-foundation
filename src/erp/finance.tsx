@@ -35,6 +35,8 @@ import {
   type Dates,
   dayBook,
   bankPage,
+  bankAccountsPage,
+  bankLedgerPage,
   bookRows,
   liquid,
   periods,
@@ -55,6 +57,7 @@ type Common = {
       through?: string;
       view?: string;
       account?: string;
+      source?: string;
     },
   ) => void;
 };
@@ -281,7 +284,11 @@ export function FinanceHome(props: HomeProps) {
               <button
                 key={x.a.code}
                 className="financeRow"
-                onClick={() => drill(cash, { ...dates, account: x.a.code })}
+                onClick={() =>
+                  x.a.purpose === "Bank"
+                    ? drill(bankLedgerPage, { ...dates, source: x.a.code })
+                    : drill(cash, { ...dates, account: x.a.code })
+                }
               >
                 <span>
                   {x.a.name}
@@ -593,7 +600,14 @@ export function Book(
         )}
         <button onClick={() => go("General Journals")}>General Journals</button>
         {isCash ? (
-          <button onClick={() => props.drill(bankPage, { account })}>
+          <button
+            onClick={() => {
+              const options = data.banks?.filter((b) => b.account === account);
+              if (options?.length === 1)
+                props.drill(bankPage, { account: options[0]!.number });
+              else go(bankAccountsPage);
+            }}
+          >
             <FileCheck2 />
             Reconcile bank
           </button>
