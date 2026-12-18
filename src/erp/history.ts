@@ -1,4 +1,4 @@
-import type { Posted } from "./model";
+import { isReversed, type Posted } from "./model";
 import { ageInvoices } from "./trade";
 
 // Rebuild open balances from movements effective by cutoff. Filtering the
@@ -14,6 +14,8 @@ export function atDate(docs: Posted[], cutoff: string) {
   );
   return eligible.map((d) => ({
     ...d,
+    // Reversed is a current audit flag. Balances and applications are as of the cutoff.
+    reversed: isReversed(d),
     reversed_by: reversed.get(d.number) ?? null,
     remaining:
       ["Purchase", "Invoice"].includes(d.kind) && !reversed.has(d.number)

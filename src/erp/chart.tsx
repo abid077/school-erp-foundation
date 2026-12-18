@@ -1,3 +1,4 @@
+import { documentNo, reversedText } from "./model";
 import { useState } from "react";
 import {
   ChevronDown,
@@ -514,8 +515,10 @@ export function Chart({
                 onClick={() => open(d)}
               >
                 <span>
-                  {d.number} · {dateLabel(d.posting_date)}
-                  <small>{d.memo}</small>
+                  {documentNo(d)} · {dateLabel(d.posting_date)}
+                  <small>
+                    {d.kind} · Reversed {reversedText(d)} · {d.memo}
+                  </small>
                 </span>
                 {money(
                   d.lines.reduce(

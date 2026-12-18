@@ -25,6 +25,9 @@ import {
 } from "lucide-react";
 import {
   call,
+  documentNo,
+  reversedText,
+  isReversed,
   message,
   type Line,
   money,
@@ -204,8 +207,15 @@ export function Ledger({
       }));
     });
   }, [data, gl, vendor, effective]);
-  const current = (d: Posted) =>
-    data.documents.find((x) => x.number === d.number) ?? d;
+  const byPosting = useMemo(
+    () => new Map(data.documents.map((d) => [d.number, d])),
+    [data.documents],
+  );
+  const current = (d: Posted) => byPosting.get(d.number) ?? d;
+  const appliesTo = (d: Posted) =>
+    d.applies_to ??
+    (d.reverses ? byPosting.get(d.reverses)?.applies_to : null) ??
+    "";
   const show = (r: Row) => open(current(r.d));
   const showAccount = (r: Row) => {
     const a = byCode.get(r.account);
@@ -220,7 +230,8 @@ export function Ledger({
       click: show,
     },
     { title: "Document Type", get: (r) => kindText(r.d) },
-    { title: "Document No.", get: (r) => r.d.number, click: show },
+    { title: "Document No.", get: (r) => documentNo(r.d), click: show },
+    { title: "Reversed", get: (r) => reversedText(r.d) },
   ];
   if (gl)
     cols.push(
@@ -306,9 +317,10 @@ export function Ledger({
     { title: "External Document No.", get: (r) => r.d.external_no || "" },
     {
       title: "Applies to Doc. No.",
-      get: (r) => r.d.applies_to ?? r.d.reverses ?? "",
+      get: (r) => appliesTo(r.d),
     },
-    { title: "Reversed by", get: (r) => r.d.reversed_by ?? "" },
+    { title: "Posting ID", get: (r) => r.d.number, click: show },
+    { title: "Reversed by", get: (r) => current(r.d).reversed_by ?? "" },
     {
       title: "Created",
       get: (r) =>
@@ -366,7 +378,8 @@ export function Ledger({
         }),
     Invoices: (d) => d.kind === "Invoice" || d.kind === "Purchase",
     Payments: (d) => d.kind === "Receipt" || d.kind === "Payment",
-    Reversals: (d) => !!d.reverses || !!d.reversed_by,
+    Reversals: isReversed,
+    "Not reversed": (d) => !isReversed(d),
   };
   const query = f.query.trim().toLowerCase();
   const shown = rows.filter(
@@ -639,6 +652,7 @@ export function Ledger({
                     <tr>
                       <th>Entry No.</th>
                       <th>Document No.</th>
+                      <th>Reversed</th>
                       <th>G/L Account</th>
                       <th className="num">Amount (₹)</th>
                     </tr>
@@ -647,7 +661,8 @@ export function Ledger({
                     {(modal === "undo" ? undoLines : checked).map((r) => (
                       <tr key={r.info.entry}>
                         <td>{r.info.entry}</td>
-                        <td>{r.d.number}</td>
+                        <td>{documentNo(r.d)}</td>
+                        <td>{reversedText(r.d)}</td>
                         <td>{r.account}</td>
                         <td className="num">{money(r.amount)}</td>
                       </tr>
@@ -679,7 +694,7 @@ export function Ledger({
           ) : modal === "find" ? (
             <>
               <h3>
-                {selected.d.number} · {kindText(selected.d)}
+                {documentNo(selected.d)} · {kindText(selected.d)}
               </h3>
               <p>
                 {dateText(selected.d.posting_date)} · {selected.d.memo}
@@ -699,7 +714,7 @@ export function Ledger({
                     related(selected.d, true);
                   }}
                 >
-                  General Ledger Entries ({selected.d.lines.length})
+                  General Ledger Entries
                 </button>
                 {selected.d.control && (
                   <button
@@ -708,7 +723,7 @@ export function Ledger({
                       related(selected.d, false);
                     }}
                   >
-                    {selected.d.vendor ? "Vendor" : "Customer"} Ledger Entry
+                    {selected.d.vendor ? "Vendor" : "Customer"} Ledger Entries
                   </button>
                 )}
                 {selected.d.control && (
@@ -778,6 +793,7 @@ export function Ledger({
                         "Posting Date",
                         "Document Type",
                         "Document No.",
+                        "Reversed",
                         "Applied to",
                         "Debit",
                         "Credit",
@@ -801,10 +817,11 @@ export function Ledger({
                                 open(current(d));
                               }}
                             >
-                              {d.number}
+                              {documentNo(d)}
                             </button>
                           </td>
-                          <td>{d.applies_to ?? d.reverses}</td>
+                          <td>{reversedText(d)}</td>
+                          <td>{appliesTo(d)}</td>
                           <td className="num">
                             {money(Math.max(d.movement ?? 0, 0))}
                           </td>
@@ -852,7 +869,8 @@ export function Ledger({
                       [
                         "Date",
                         "Type",
-                        "Document",
+                        "Document No.",
+                        "Reversed",
                         "Description",
                         "Applied to",
                         "Debit",
@@ -862,9 +880,10 @@ export function Ledger({
                         (d) => [
                           d.posting_date,
                           kindText(d),
-                          d.number,
+                          documentNo(d),
+                          reversedText(d),
                           d.memo,
-                          d.applies_to ?? d.reverses ?? "",
+                          appliesTo(d),
                           Math.max(d.movement ?? 0, 0) / 100,
                           Math.max(0, -(d.movement ?? 0)) / 100,
                         ],

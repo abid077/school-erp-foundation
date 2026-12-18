@@ -24,7 +24,7 @@ import {
   type Posted,
   type Preview,
 } from "./model";
-import { Grid, Dialog } from "./controls";
+import { Grid, PostingGrid, Dialog, type PostingRow } from "./controls";
 import { canDirect } from "./chart";
 
 export const journals = [
@@ -764,10 +764,9 @@ export function BatchList({
       />
       {posted && <h3>Document Register · All posted transactions</h3>}
       {posted && (
-        <Grid
+        <PostingGrid
           title="Document Register"
           columns={[
-            "Document No.",
             "Posting date",
             "Type",
             "Description",
@@ -778,7 +777,7 @@ export function BatchList({
             "Posted (IST)",
           ]}
           rows={data.documents.map((d) => [
-            d.number,
+            d,
             dateLabel(d.posting_date),
             d.kind,
             d.memo,
@@ -790,7 +789,7 @@ export function BatchList({
               timeZone: "Asia/Kolkata",
             }),
           ])}
-          open={(row) => view(data.documents.find((d) => d.number === row[0])!)}
+          open={view}
         />
       )}
       {current && (
@@ -805,21 +804,22 @@ export function BatchList({
             Prepared by {current.prepared_by.slice(0, 8)} · Posted by{" "}
             {current.posted_by?.slice(0, 8)}
           </p>
-          <Grid
+          <PostingGrid
             compact
             title="Register entries"
-            columns={["Document No.", "Account", "Debit (₹)", "Credit (₹)"]}
+            columns={["Type", "Account", "Debit (₹)", "Credit (₹)"]}
             rows={list.flatMap((d) =>
-              d.lines.map((l) => [
-                d.number,
+              d.lines.map<PostingRow>((l) => [
+                d,
+                d.kind,
                 l.account,
                 Math.max(l.paise, 0),
                 Math.max(0, -l.paise),
               ]),
             )}
-            open={(r) => {
+            open={(d) => {
               setCurrent(undefined);
-              view(list.find((d) => d.number === r[0])!);
+              view(d);
             }}
           />
         </Dialog>

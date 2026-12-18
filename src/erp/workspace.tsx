@@ -1,3 +1,4 @@
+import { PostingGrid, type PostingRow } from "./controls";
 import { AccountingReview } from "./review";
 import { DocumentTrace } from "./trace";
 import { reviewPage } from "./accounting";
@@ -81,6 +82,9 @@ import {
   call,
   message,
   money,
+  documentNo,
+  reversedText,
+  isReversed,
   named,
   dateLabel,
   today,
@@ -570,11 +574,10 @@ function Books({
       : (customerById.get(d.student ?? "")?.name ?? "");
   function documentGrid(list: Posted[], compact = false) {
     return (
-      <Grid
+      <PostingGrid
         title={posted}
         compact={compact}
         columns={[
-          "Document No.",
           "Posting date",
           "Type",
           "Description",
@@ -583,13 +586,13 @@ function Books({
           "Status",
         ]}
         rows={list.map((d) => [
-          d.number,
+          d,
           dateLabel(d.posting_date),
           d.kind,
           d.memo,
           nameOf(d),
           d.amount,
-          d.reversed_by
+          isReversed(d)
             ? "Reversed"
             : d.remaining === 0
               ? "Paid"
@@ -597,7 +600,7 @@ function Books({
                 ? "Open"
                 : "Posted",
         ])}
-        open={view}
+        open={(d) => view([d.number])}
         empty="Posted invoices, receipts and journals will appear here."
       />
     );
@@ -642,12 +645,12 @@ function Books({
   }
   function entries(account?: string) {
     return (
-      <Grid
+      <PostingGrid
         title={gl}
         compact={!!account}
         columns={[
-          "Document No.",
           "Posting date",
+          "Type",
           "Account",
           "Description",
           "Debit (₹)",
@@ -656,26 +659,26 @@ function Books({
         rows={docs.flatMap((d) =>
           d.lines
             .filter((l) => !account || l.account === account)
-            .map((l) => [
-              d.number,
+            .map<PostingRow>((l) => [
+              d,
               dateLabel(d.posting_date),
+              d.kind,
               l.account,
               d.memo,
               Math.max(0, l.paise),
               Math.max(0, -l.paise),
             ]),
         )}
-        open={view}
+        open={(d) => view([d.number])}
       />
     );
   }
   function studentEntries(student?: string) {
     return (
-      <Grid
+      <PostingGrid
         title={ledger}
         compact={!!student}
         columns={[
-          "Document No.",
           "Posting date",
           "Customer",
           "Name",
@@ -686,15 +689,15 @@ function Books({
         rows={docs
           .filter((d) => d.student && (!student || student === d.student))
           .map((d) => [
-            d.number,
+            d,
             dateLabel(d.posting_date),
             d.student!,
             nameOf(d),
             d.kind,
-            d.applies_to ?? d.reverses ?? "",
+            d.applies_to ?? docById.get(d.reverses ?? "")?.applies_to ?? "",
             d.movement ?? 0,
           ])}
-        open={view}
+        open={(d) => view([d.number])}
       />
     );
   }
@@ -717,6 +720,9 @@ function Books({
   );
   const selected =
     panel?.type === "document" ? docById.get(panel.number) : undefined;
+  const opposite = selected
+    ? docById.get(selected.reverses ?? selected.reversed_by ?? "")
+    : undefined;
   const applied = selected ? appliedDocuments(data.documents, selected) : [];
   const isBook = [
     ...reports,
@@ -1049,7 +1055,7 @@ function Books({
           account={accountCard}
           related={(d, toGL) =>
             drill(toGL ? gl : d.vendor ? apPage : ledger, {
-              fields: { "Document No.": "=" + d.number },
+              fields: { "Document No.": "=" + documentNo(d) },
             })
           }
           settle={(d) =>
@@ -1229,19 +1235,18 @@ function Books({
             open={(r) => drill(gl, { account: String(r[0]), through: asOf })}
           />
           <h3>Entries without a matching subledger movement</h3>
-          <Grid
+          <PostingGrid
             compact
             title="Exceptions"
             columns={[
-              "Document No.",
               "Posting date",
               "G/L Account",
               "Description",
               "Amount (₹)",
             ]}
             rows={checks.flatMap((x) =>
-              x.exceptions.map((d) => [
-                d.number,
+              x.exceptions.map<PostingRow>((d) => [
+                d,
                 dateLabel(d.posting_date),
                 x.a.code,
                 d.memo,
@@ -1251,7 +1256,7 @@ function Books({
                 ),
               ]),
             )}
-            open={view}
+            open={(d) => view([d.number])}
             empty="No unresolved control entries at this date."
           />
           {checks.some((x) => x.cancelled.length > 0) && (
@@ -1269,7 +1274,8 @@ function Books({
                   "Document No.",
                   "Posting date",
                   "G/L Account",
-                  "Reversal No.",
+                  "Reversal posting ID",
+                  "Reversed",
                   "Reversal date",
                 ]}
                 rows={checks.flatMap((x) =>
@@ -1284,6 +1290,7 @@ function Books({
                         dateLabel(d.posting_date),
                         x.a.code,
                         rev.number,
+                        reversedText(rev),
                         dateLabel(rev.posting_date),
                       ];
                     }),
@@ -1656,12 +1663,12 @@ function Books({
             )}
           </div>
           <h3>Vendor Ledger Entries</h3>
-          <Grid
+          <PostingGrid
             compact
             title={apPage}
             columns={[
-              "Document No.",
               "Posting date",
+              "Type",
               "Description",
               "Amount (₹)",
               "Remaining (₹)",
@@ -1669,13 +1676,14 @@ function Books({
             rows={docs
               .filter((d) => d.vendor === pc.number)
               .map((d) => [
-                d.number,
+                d,
                 dateLabel(d.posting_date),
+                d.kind,
                 d.memo,
                 d.movement!,
                 d.remaining ? -d.remaining : 0,
               ])}
-            open={view}
+            open={(d) => view([d.number])}
           />
         </Dialog>
       )}
@@ -1896,7 +1904,11 @@ function Books({
           company={company.id}
           close={close}
           done={(number) => {
-            done("Posted " + number + ".");
+            done(
+              panel.draft.kind === "Reversal"
+                ? "Posted reversal for " + panel.draft.reference + "."
+                : "Posted " + number + ".",
+            );
             show({ type: "document", number });
           }}
         />
@@ -1922,13 +1934,17 @@ function Books({
                   ? "Reversal"
                   : labels[selected.kind]) +
             " · " +
-            selected.number
+            documentNo(selected)
           }
           close={close}
         >
           <h2>{company.name}</h2>
           <p>
             {dateLabel(selected.posting_date)} · {selected.memo}
+          </p>
+          <p>
+            Reversed · <strong>{reversedText(selected)}</strong>
+            {isReversed(selected) && <> · Posting ID {selected.number}</>}
           </p>
           {selected.vendor && (
             <p>
@@ -1968,19 +1984,11 @@ function Books({
               </button>
             </p>
           )}
-          {selected.reverses && (
-            <button className="link" onClick={() => view([selected.reverses!])}>
-              Reverses {selected.reverses}
-            </button>
-          )}
-          {selected.reversed_by && (
-            <p role="alert">
-              Reversed by{" "}
-              <button
-                className="link"
-                onClick={() => view([selected.reversed_by!])}
-              >
-                {selected.reversed_by}
+          {opposite && (
+            <p>
+              <button className="link" onClick={() => view([opposite.number])}>
+                {selected.reverses ? "Open original" : "Open reversal"} ·{" "}
+                {dateLabel(opposite.posting_date)}
               </button>
             </p>
           )}
@@ -2002,19 +2010,19 @@ function Books({
             <button
               onClick={() =>
                 drill(gl, {
-                  through: selected.posting_date,
-                  fields: { "Document No.": "=" + selected.number },
+                  fields: { "Document No.": "=" + documentNo(selected) },
                 })
               }
             >
               <BookOpen />
-              G/L Entries ({selected.lines.length})
+              G/L Entries (
+              {selected.lines.length + (opposite?.lines.length ?? 0)})
             </button>
             {selected.control && (
               <button
                 onClick={() =>
                   drill(selected.vendor ? apPage : ledger, {
-                    fields: { "Document No.": "=" + selected.number },
+                    fields: { "Document No.": "=" + documentNo(selected) },
                   })
                 }
               >

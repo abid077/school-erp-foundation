@@ -62,7 +62,12 @@ begin
  perform public.school_erp('post',c,undo||'{"reference":"REC-000001"}'::jsonb);
  assert public.school_erp('workspace',c)#>>'{documents,3,remaining}'='400000';
  perform public.school_erp('post',c,undo||jsonb_build_object('request',gen_random_uuid()));
- assert public.school_erp('workspace',c)#>>'{documents,4,remaining}' is null;
+ state:=public.school_erp('workspace',c);
+ assert state#>>'{documents,4,remaining}' is null;
+ assert (select count(*)=4 from jsonb_array_elements(state->'documents') d
+   where d->>'document_no' in ('INV-000001','REC-000001') and d->'reversed'='true'::jsonb);
+ assert exists(select from jsonb_array_elements(state->'documents') d
+   where d->>'document_no'='GJ-000001' and d->'reversed'='false'::jsonb);
  perform set_config('request.jwt.claim.sub',other_id,true);
  assert public.school_erp('companies')='[]'::jsonb;
  begin
@@ -128,7 +133,11 @@ begin
  perform public.school_erp('post',c,reversal||'{"reference":"PAY-000001"}'::jsonb);
  assert public.school_erp('workspace',c)#>>'{documents,2,remaining}'='120000';
  perform public.school_erp('post',c,reversal||jsonb_build_object('request',gen_random_uuid()));
- assert public.school_erp('workspace',c)#>>'{documents,3,remaining}' is null;
+ books:=public.school_erp('workspace',c);
+ assert books#>>'{documents,3,remaining}' is null;
+ assert (select count(*)=4 and count(distinct d->>'number')=4 and count(distinct d->>'document_no')=2
+  from jsonb_array_elements(books->'documents') d where d->>'document_no' in ('PI-000001','PAY-000001')
+   and d->'reversed'='true'::jsonb);
  perform public.school_erp('account',c,'{"code":"110900","name":"Boarders","purpose":"General","category":"Asset"}');
  perform public.school_erp('group',c,'{"code":"BOARD","party":"Customer","account":"110900","name":"Boarders"}');
  perform public.school_erp('assign',c,'{"party":"Customer","number":"PUP-000001","group":"BOARD"}');
@@ -579,13 +588,18 @@ begin
   raise exception 'Stale preview accepted';
  exception when raise_exception then if sqlerrm not like 'Reconciliation changed%' then raise; end if; end;
  r:=public.school_erp('preview',c,p);
+ assert r->>'document_no'='OLD-PAY' and r->'reversed'='true'::jsonb;
  assert r->'control_impact' @> '[{"account":"210100","before":0,"after":100000}]',r::text;
  assert r->'lines' @> '[{"account":"210100","paise":-100000},{"account":"110200","bank_no":"B-110200","paise":100000}]';
  assert jsonb_array_length(public.school_erp('workspace',c)->'documents')=before_count;
  p:=p||jsonb_build_object('expectedImpact',r->'control_impact');
  n:=public.school_erp('post',c,p)->>'number';
- assert public.school_erp('post',c,p)->>'number'=n;
+ r:=public.school_erp('post',c,p);
+ assert r->>'number'=n and n<>'OLD-PAY' and r->>'document_no'='OLD-PAY' and r->'reversed'='true'::jsonb;
  x:=public.school_erp('workspace',c);
+ assert (select count(*)=2 and count(distinct d->>'number')=2
+  from jsonb_array_elements(x->'documents') d
+  where d->>'document_no'='OLD-PAY' and d->'reversed'='true'::jsonb);
  assert jsonb_array_length(x->'documents')=before_count+1;
  assert exists(select from jsonb_array_elements(x->'documents') d where d->>'number'=n and d->>'reverses'='OLD-PAY'
   and d->>'control' is null and d->>'vendor' is null and d->'lines' @> '[{"bank_no":"B-110200","bank_amount":100000}]');
@@ -630,6 +644,17 @@ begin
  assert not has_function_privilege('anon','public.school_erp(text,uuid,jsonb)','execute');
  assert not has_table_privilege('authenticated','school.entries','insert');
  assert not has_function_privilege('authenticated','school.post(uuid,jsonb,boolean)','execute');
+ -- Each pair has one shared business number and opposite amounts on every ledger.
+ assert not exists(select from school.documents r join school.documents d on d.company=r.company and d.number=r.reverses
+  where d.document_no<>r.document_no or d.number=r.number);
+ assert not exists(select from school.documents d join school.entries e on e.company=d.company and e.document=d.number
+  left join school.bank_entries b on b.company=e.company and b.document=e.document and b.line_no=e.line_no
+  where d.reverses is not null or exists(select from school.documents r where r.company=d.company and r.reverses=d.number)
+  group by d.company,d.document_no,e.line_no,e.account,b.bank_no
+  having count(*)<>2 or sum(e.paise)<>0 or coalesce(sum(b.paise),0)<>0);
+ assert not exists(select from school.documents d join school.party_entries e on e.company=d.company and e.document=d.number
+  where d.reverses is not null or exists(select from school.documents r where r.company=d.company and r.reverses=d.number)
+  group by d.company,d.document_no,e.account,e.vendor_no,e.customer_no having count(*)<>2 or sum(e.paise)<>0);
  assert not exists(select from school.entries group by company,document having sum(paise)<>0);
 end $checks$;
 select 'School ERP checks passed' as result;

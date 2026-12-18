@@ -404,6 +404,14 @@ export function Posting({
         {preview && (
           <>
             <h3>Posting preview</h3>
+            {kind === "Reversal" && (
+              <p>
+                Document No.{" "}
+                <strong>{preview.result.document_no ?? reference}</strong> · The
+                opposite lines will use the original document number. Both
+                postings will show <strong>Reversed = Yes</strong>.
+              </p>
+            )}
             {preview.result.duplicate && (
               <DuplicateCheck
                 number={preview.result.duplicate}

@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Plus, Printer, BookOpen, FileCheck2 } from "lucide-react";
-import { Grid, Dialog } from "./controls";
+import { Grid, PostingGrid, Dialog } from "./controls";
 import {
   call,
+  documentNo as businessNo,
   dateLabel,
   message,
   money,
@@ -196,7 +197,7 @@ export function Banking({
   const byNo = new Map(banks.map((b) => [b.number, b]));
   const entries = book
     .flatMap((x) => x.rows)
-    .filter((r) => !documentNo || r.d.number === documentNo)
+    .filter((r) => !documentNo || businessNo(r.d) === documentNo)
     .filter((r) => status === "All" || (status === "Cleared") === !!r.cleared)
     .sort(
       (a, b) => b.d.posting_date.localeCompare(a.d.posting_date) || b.id - a.id,
@@ -400,13 +401,13 @@ export function Banking({
             Balances include all movements in the selected accounts through{" "}
             {dateLabel(through)}. Running balances are per bank.
           </small>
-          <Grid
+          <PostingGrid
             title={page}
             columns={[
-              "Document No.",
               "Posting date",
               "Bank No.",
               "Entry No.",
+              "Type",
               "Description",
               "G/L Account",
               "Posting Group",
@@ -416,10 +417,11 @@ export function Banking({
               "Cleared through",
             ]}
             rows={entries.map((x) => [
-              x.d.number,
+              x.d,
               dateLabel(x.d.posting_date),
               x.number,
               String(x.id),
+              x.d.kind,
               x.d.memo,
               byNo.get(x.number)!.account,
               byNo.get(x.number)!.posting_group,
@@ -428,7 +430,7 @@ export function Banking({
               x.balance,
               x.cleared ? dateLabel(x.cleared) : "Outstanding",
             ])}
-            open={(r) => open(data.documents.find((d) => d.number === r[0])!)}
+            open={open}
             empty="No bank movements in this view."
           />
         </>

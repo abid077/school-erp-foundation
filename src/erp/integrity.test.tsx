@@ -1,3 +1,9 @@
+import { Ledger } from "./ledger";
+import { Banking } from "./banking";
+import { tableCatalog } from "./inspection";
+import { arPage } from "./trade";
+import { atDate } from "./history";
+import { reversedText } from "./model";
 import { Worksheet, type Batch } from "./batches";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -393,4 +399,180 @@ it("requires the operator to review batch matches again after reopening preview"
       confirm_duplicates: true,
     });
   });
+});
+
+function pairedBooks(customer = false): Workspace {
+  const control = customer ? "110300" : "210100";
+  const sign = customer ? -1 : 1;
+  return {
+    ...data,
+    banks: [
+      {
+        number: "B1",
+        account: "110200",
+        name: "Bank",
+        posting_group: "BANK",
+        blocked: false,
+        revision: 1,
+      },
+    ],
+    accounts: [
+      { code: "110200", name: "Bank", purpose: "Bank", category: "Asset" },
+      {
+        code: control,
+        name: "Trade",
+        purpose: customer ? "Receivable" : "Payable",
+        category: customer ? "Asset" : "Liability",
+      },
+    ],
+    documents: [payment, reversal, later].map((d, i) => {
+      const movement = sign * (d.reverses ? -d.amount : d.amount);
+      return {
+        ...d,
+        customer_no: customer ? "C" : null,
+        student: customer ? "C" : null,
+        vendor: customer ? null : "V1",
+        kind: customer && d.kind === "Payment" ? "Receipt" : d.kind,
+        control,
+        movement,
+        document_no: d.reverses ?? d.number,
+        reversed: !!(d.reverses || d.reversed_by),
+        lines: [
+          {
+            entry: 9 + i,
+            account: "110200",
+            bank_no: "B1",
+            bank_group: "BANK",
+            bank_amount: -movement,
+            paise: -movement,
+          },
+          { entry: 21 + i, account: control, paise: movement },
+        ],
+      };
+    }),
+  };
+}
+it.each([glPage, apPage, arPage])(
+  "shows both sides under one Document No. and keeps exact posting links in %s",
+  async (page) => {
+    await mount(async (host, render) => {
+      const books = pairedBooks(page === arPage),
+        open = vi.fn();
+      const props = {
+        company: "C",
+        page,
+        scope: "check-" + page,
+        data: books,
+        open,
+        party: vi.fn(),
+        account: vi.fn(),
+        actions: null,
+        done: vi.fn(),
+        settle: vi.fn(),
+        related: vi.fn(),
+      };
+      const table = () =>
+        host.querySelector<HTMLTableElement>(
+          'table[aria-label="' + page + '"]',
+        )!;
+      const rows = () => Array.from(table().tBodies[0]!.rows);
+      const column = (title: string) =>
+        Array.from(table().tHead!.rows[0]!.cells).findIndex(
+          (c) => c.textContent === title,
+        );
+      const cells = (title: string) =>
+        rows().map((r) => r.cells[column(title)]!.textContent);
+      await render(
+        <Ledger
+          {...props}
+          initial={{ fields: { "Document No.": "=PAY-1" } }}
+        />,
+      );
+      const count = page === glPage ? 4 : 2;
+      expect(cells("Document No.")).toEqual(Array(count).fill("PAY-1"));
+      expect(cells("Reversed")).toEqual(Array(count).fill("Yes"));
+      expect(cells("Entry No.").filter(Boolean)).toHaveLength(count);
+      expect(new Set(cells("Entry No.")).size).toBe(count);
+      expect(cells("Debit Amount (₹)").sort()).toEqual(
+        cells("Credit Amount (₹)").sort(),
+      );
+      const opposite = rows().find(
+        (r) => r.cells[column("Document Type")]!.textContent === "Reversal",
+      )!;
+      await act(async () =>
+        opposite.cells[column("Document No.")]!.querySelector(
+          "button",
+        )!.click(),
+      );
+      expect(open).toHaveBeenCalledWith(books.documents[1]);
+      await render(
+        <Ledger
+          key="other"
+          {...props}
+          initial={{ fields: { Reversed: "=No" } }}
+        />,
+      );
+      expect(cells("Document No.")).toEqual(Array(count / 2).fill("PAY-2"));
+      expect(cells("Reversed")).toEqual(Array(count / 2).fill("No"));
+    });
+  },
+);
+it("opens the right bank movement after sorting two entries with the same document number", async () => {
+  await mount(async (host, render, click) => {
+    const books = pairedBooks(),
+      open = vi.fn();
+    await render(
+      <Banking
+        page={bankLedgerPage}
+        data={books}
+        company="C"
+        done={vi.fn()}
+        open={open}
+        drill={vi.fn()}
+        initial={{
+          through: "2026-05-31",
+          fields: { "Document No.": "=PAY-1" },
+        }}
+      />,
+    );
+    await click("Posting date");
+    const rows = Array.from(
+      host.querySelectorAll<HTMLTableRowElement>("tbody tr"),
+    );
+    expect(
+      rows.map((r) => [r.cells[0]?.textContent, r.cells[1]?.textContent]),
+    ).toEqual([
+      ["PAY-1", "Yes"],
+      ["PAY-1", "Yes"],
+    ]);
+    for (const [i, r] of rows.entries()) {
+      await act(async () => r.querySelector("button")!.click());
+      expect(open).toHaveBeenLastCalledWith(books.documents[i]);
+    }
+  });
+});
+it("keeps audit identifiers distinct in inspection and balances effective at the selected date", () => {
+  const books = pairedBooks();
+  const catalog = tableCatalog(books);
+  for (const name of [
+    "entries",
+    "party_entries",
+    "bank_entries",
+    "documents",
+  ]) {
+    const table = catalog.find((t) => t.name === name)!;
+    const pair = table.rows.filter(
+      (r) => (r["document_no"] ?? r["document"]) === "PAY-1",
+    );
+    expect(pair).toHaveLength(name === "entries" ? 4 : 2);
+    expect(pair.every((r) => r["reversed"] === "Yes")).toBe(true);
+    expect(new Set(pair.map((r) => r["posting_id"]))).toEqual(
+      new Set(["RV-1", "PAY-1"]),
+    );
+  }
+  const earlier = atDate(books.documents, "2026-05-04");
+  expect(earlier).toHaveLength(1);
+  expect(earlier[0]?.reversed_by).toBeNull();
+  expect(reversedText(earlier[0]!)).toBe("Yes");
+  expect(earlier[0]?.movement).toBe(8000);
 });

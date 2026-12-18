@@ -1,3 +1,4 @@
+import { documentNo, reversedText } from "./model";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -169,13 +170,17 @@ export function AccountingReview({
         x.outstanding === null ? "" : (x.ledger - x.outstanding) / 100,
       ]),
       [],
-      ["Area", "Document", "Account", "Reason"],
-      ...r.issues.map((i) => [
-        i.area,
-        i.document ?? "",
-        i.account ?? "",
-        i.reason,
-      ]),
+      ["Area", "Document No.", "Reversed", "Account", "Reason"],
+      ...r.issues.map((i) => {
+        const d = i.document ? currentDocs.get(i.document) : undefined;
+        return [
+          i.area,
+          d ? documentNo(d) : (i.document ?? ""),
+          d ? reversedText(d) : "",
+          i.account ?? "",
+          i.reason,
+        ];
+      }),
     ]);
   }
   return (
@@ -401,6 +406,7 @@ export function AccountingReview({
                   <tr>
                     <th>Check</th>
                     <th>Document No.</th>
+                    <th>Reversed</th>
                     <th>Account</th>
                     <th>Finding</th>
                     <th>Review</th>
@@ -415,12 +421,13 @@ export function AccountingReview({
                         <td>
                           {d ? (
                             <button className="link" onClick={() => open(d)}>
-                              {d.number}
+                              {documentNo(d)}
                             </button>
                           ) : (
                             (x.document ?? "—")
                           )}
                         </td>
+                        <td>{d ? reversedText(d) : "—"}</td>
                         <td>{x.account ?? "—"}</td>
                         <td className="finding">{x.reason}</td>
                         <td>

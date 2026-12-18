@@ -76,6 +76,8 @@ export type Application = {
   after: number;
 };
 export type Preview = {
+  document_no?: string;
+  reversed?: boolean;
   application?: Application;
   review_key?: string;
   duplicate?: string | null;
@@ -108,6 +110,14 @@ export type Posted = Preview & {
   reversed_by: string | null;
   remaining: number | null;
 };
+// number identifies one immutable posting. A document and its exact opposite
+// share a document number but must never be used interchangeably for navigation.
+export const documentNo = (d: Posted) =>
+  d.document_no ?? d.reverses ?? d.number;
+export const isReversed = (d: Posted) =>
+  d.reversed ?? !!(d.reverses || d.reversed_by);
+export const reversedText = (d: Posted) => (isReversed(d) ? "Yes" : "No");
+
 export type Workspace = {
   customers?: Customer[];
   banks?: BankAccount[];

@@ -1,3 +1,4 @@
+import { documentNo, reversedText } from "./model";
 import { dateLabel, money, today, type Workspace, type Posted } from "./model";
 import { applications } from "./history";
 import { bankLedgerPage, reviewPage } from "./accounting";
@@ -64,8 +65,14 @@ export function DocumentTrace({ data, selected, drill, open }: Props) {
   const showBank = (d: Posted, number: string) =>
     drill(bankLedgerPage, {
       account: number,
-      through: d.posting_date > today() ? d.posting_date : today(),
-      fields: { "Document No.": "=" + d.number },
+      through: rows.reduce(
+        (end, row) =>
+          documentNo(row.d) === documentNo(d) && row.d.posting_date > end
+            ? row.d.posting_date
+            : end,
+        today(),
+      ),
+      fields: { "Document No.": "=" + documentNo(d) },
     });
   const unlinked = unlinkedJournal(data, selected) && !selected.reversed_by;
   if (!isTrade && !movements.length && rows.length <= 1 && !unlinked)
@@ -164,6 +171,7 @@ export function DocumentTrace({ data, selected, drill, open }: Props) {
                 <tr>
                   <th>Posting date</th>
                   <th>Document No.</th>
+                  <th>Reversed</th>
                   <th>Type</th>
                   <th>Bank No.</th>
                   <th className="num">Amount (₹)</th>
@@ -179,16 +187,17 @@ export function DocumentTrace({ data, selected, drill, open }: Props) {
                     <td>{dateLabel(d.posting_date)}</td>
                     <td>
                       {d.number === selected.number ? (
-                        <strong>{d.number}</strong>
+                        <strong>{documentNo(d)}</strong>
                       ) : (
                         <button className="link" onClick={() => open(d)}>
-                          {d.number}
+                          {documentNo(d)}
                         </button>
                       )}
                     </td>
+                    <td>{reversedText(d)}</td>
                     <td>
                       {d.reverses
-                        ? "Reverses " + d.reverses
+                        ? "Reversal"
                         : d.kind === "Purchase"
                           ? "Purchase invoice"
                           : d.kind}

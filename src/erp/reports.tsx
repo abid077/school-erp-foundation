@@ -1,3 +1,4 @@
+import { documentNo, reversedText } from "./model";
 import {
   sharedDefaults,
   titleFor,
@@ -442,9 +443,9 @@ export function Report({
                 <h3>Recent postings</h3>
                 {recent.map((d) => (
                   <p key={d.number}>
-                    {dateLabel(d.posting_date)} · {d.number}
+                    {dateLabel(d.posting_date)} · {documentNo(d)}
                     <br />
-                    {d.memo}
+                    {d.kind} · Reversed {reversedText(d)} · {d.memo}
                   </p>
                 ))}
               </aside>

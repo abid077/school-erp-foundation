@@ -1,3 +1,4 @@
+import { documentNo, reversedText } from "./model";
 import { postingAccounts } from "./accounting";
 import { useState } from "react";
 import { Check, Download, History, RotateCcw } from "lucide-react";
@@ -63,7 +64,7 @@ export function Bank({
     warn("");
   };
   const matches = unmatched.filter((l) =>
-    [l.d.number, l.d.memo, money(l.amount)]
+    [documentNo(l.d), l.d.number, reversedText(l.d), l.d.memo, money(l.amount)]
       .join(" ")
       .toLowerCase()
       .includes(q.toLowerCase().trim()),
@@ -75,7 +76,9 @@ export function Bank({
       .filter((l) => cleared.has(l.id) || pending.has(l.id))
       .map((l) => [
         l.d.posting_date,
-        l.d.number,
+        documentNo(l.d),
+        reversedText(l.d),
+        l.d.kind,
         l.d.memo,
         l.amount / 100,
         cleared.has(l.id) ? "Cleared" : "Outstanding",
@@ -236,6 +239,8 @@ export function Bank({
               <th>Clear</th>
               <th>Posting Date</th>
               <th>Document No.</th>
+              <th>Reversed</th>
+              <th>Type</th>
               <th>Description</th>
               <th className="num">Money In</th>
               <th className="num">Money Out</th>
@@ -248,7 +253,7 @@ export function Bank({
                   <input
                     type="checkbox"
                     disabled={!allowed || !validDate}
-                    aria-label={"Clear " + d.number + " entry " + id}
+                    aria-label={"Clear " + documentNo(d) + " entry " + id}
                     checked={selected.has(id)}
                     onChange={(e) =>
                       select(
@@ -262,9 +267,11 @@ export function Bank({
                 <td>{dateLabel(d.posting_date)}</td>
                 <td>
                   <button className="link" onClick={() => open(d)}>
-                    {d.number}
+                    {documentNo(d)}
                   </button>
                 </td>
+                <td>{reversedText(d)}</td>
+                <td>{d.kind}</td>
                 <td>{d.memo}</td>
                 <td className="num">{amount > 0 ? money(amount) : "–"}</td>
                 <td className="num">{amount < 0 ? money(-amount) : "–"}</td>
@@ -309,7 +316,9 @@ export function Bank({
                 <tr>
                   {[
                     "Date",
-                    "Document",
+                    "Document No.",
+                    "Reversed",
+                    "Type",
                     "Description",
                     "Amount (₹)",
                     "Status",
@@ -356,7 +365,15 @@ export function Bank({
                       "Book balance",
                       inspect.book_balance / 100,
                     ],
-                    ["Date", "Document", "Description", "Amount", "Status"],
+                    [
+                      "Date",
+                      "Document No.",
+                      "Reversed",
+                      "Type",
+                      "Description",
+                      "Amount",
+                      "Status",
+                    ],
                     ...statementRows(inspect),
                   ],
                 )

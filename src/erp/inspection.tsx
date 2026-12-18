@@ -1,3 +1,4 @@
+import { documentNo, reversedText } from "./model";
 import { useMemo, useState } from "react";
 import { Database, Download, ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, exportRows } from "./controls";
@@ -47,7 +48,9 @@ export function tableCatalog(d: Workspace) {
   const entries = docs.flatMap((x) =>
     x.lines.map((l, i) => ({
       ...l,
-      document: x.number,
+      document: documentNo(x),
+      posting_id: x.number,
+      reversed: reversedText(x),
       line_no: i + 1,
       posting_date: x.posting_date,
     })),
@@ -55,7 +58,9 @@ export function tableCatalog(d: Workspace) {
   const related = docs
     .filter((x) => x.control)
     .map((x) => ({
-      document: x.number,
+      document: documentNo(x),
+      posting_id: x.number,
+      reversed: reversedText(x),
       posting_date: x.posting_date,
       party: x.vendor ? "Vendor" : "Customer",
       customer_no: x.student,
@@ -86,7 +91,7 @@ export function tableCatalog(d: Workspace) {
       "entries",
       "General Ledger Entries",
       "entry",
-      "entry document line_no posting_date account paise fee bank_no review reviewed_at",
+      "entry document reversed posting_id line_no posting_date account paise fee bank_no review reviewed_at",
       entries,
       [
         glPage,
@@ -98,9 +103,15 @@ export function tableCatalog(d: Workspace) {
     table(
       "documents",
       "Posted Documents",
-      "number",
-      "number kind posting_date memo customer_no vendor amount due_date remaining applies_to reverses reversed_by batch posted_at",
-      docs.map((x) => ({ ...x, customer_no: x.student })),
+      "posting_id",
+      "document_no reversed posting_id kind posting_date memo customer_no vendor amount due_date remaining applies_to reverses reversed_by batch posted_at",
+      docs.map((x) => ({
+        ...x,
+        document_no: documentNo(x),
+        reversed: reversedText(x),
+        posting_id: x.number,
+        customer_no: x.student,
+      })),
       [
         dayBook,
         "Posted Documents",
@@ -135,8 +146,8 @@ export function tableCatalog(d: Workspace) {
     table(
       "party_entries",
       "Customer and Vendor Entries",
-      "document",
-      "document posting_date party customer_no vendor_no posting_group account paise remaining due_date",
+      "posting_id",
+      "document reversed posting_id posting_date party customer_no vendor_no posting_group account paise remaining due_date",
       related,
       [arPage, apPage],
     ),
@@ -160,7 +171,7 @@ export function tableCatalog(d: Workspace) {
       "bank_entries",
       "Bank Ledger Entries",
       "entry",
-      "entry document posting_date line_no bank_no bank_group account bank_amount",
+      "entry document reversed posting_id posting_date line_no bank_no bank_group account bank_amount",
       entries.filter((l) => l.bank_no),
       [bankLedgerPage],
     ),

@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Download, Search, X } from "lucide-react";
-import { money, message, type Line, type Account } from "./model";
+import {
+  documentNo,
+  reversedText,
+  money,
+  message,
+  type Line,
+  type Account,
+  type Posted,
+} from "./model";
 
 export function Dialog({
   title,
@@ -139,6 +147,7 @@ export function FormCard({
   );
 }
 export type Cell = string | number;
+export type PostingRow = [Posted, ...Cell[]];
 export function exportRows(title: string, rows: Cell[][]) {
   const csv = rows
     .map((row) =>
@@ -162,6 +171,36 @@ export function exportRows(title: string, rows: Cell[][]) {
   link.download = title + ".csv";
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+// Sorting and filtering must open the selected posting even when two rows
+// carry the same document number, posting date and amount.
+export function PostingGrid({
+  columns,
+  rows,
+  open,
+  ...options
+}: {
+  title: string;
+  compact?: boolean;
+  empty?: string;
+  columns: string[];
+  rows: PostingRow[];
+  open: (posting: Posted) => void;
+}) {
+  const documents = new Map<Cell[], Posted>();
+  const values = rows.map(([d, ...fields]) => {
+    const cells = [documentNo(d), reversedText(d), ...fields];
+    documents.set(cells, d);
+    return cells;
+  });
+  return (
+    <Grid
+      {...options}
+      columns={["Document No.", "Reversed", ...columns]}
+      rows={values}
+      open={(r) => open(documents.get(r)!)}
+    />
+  );
 }
 export function Grid({
   title,

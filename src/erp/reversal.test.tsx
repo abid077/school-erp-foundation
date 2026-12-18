@@ -219,6 +219,8 @@ it("previews the G/L difference and posts the reviewed reference without allowin
     await act(async () => primary().click());
     expect(call).toHaveBeenCalledTimes(1);
     expect(form.textContent).toContain("₹0.00 to ₹1,000.00");
+    expect(form.textContent).toContain("Document No. GJ-2");
+    expect(form.textContent).toContain("Reversed = Yes");
     expect(primary().textContent).toBe("Post reversal");
     await act(async () => primary().click());
     const args = vi.mocked(call).mock.calls[1]!;

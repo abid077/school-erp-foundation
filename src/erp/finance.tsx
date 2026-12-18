@@ -1,3 +1,4 @@
+import { documentNo, reversedText } from "./model";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -453,13 +454,14 @@ function DayRows({
             {[
               "Posting Date",
               "Document No.",
+              "Reversed",
               "Type",
               "Description",
               "Debit Account",
               "Credit Account",
               "Amount (₹)",
             ].map((h, i) => (
-              <th key={h} className={i === 6 ? "num" : ""}>
+              <th key={h} className={i === 7 ? "num" : ""}>
                 {h}
               </th>
             ))}
@@ -471,13 +473,11 @@ function DayRows({
               <td>{dateLabel(d.posting_date)}</td>
               <td>
                 <button className="link" onClick={() => open(d)}>
-                  {d.number}
+                  {documentNo(d)}
                 </button>
               </td>
-              <td>
-                {d.kind}
-                {d.reversed_by ? " · Reversed" : ""}
-              </td>
+              <td>{reversedText(d)}</td>
+              <td>{d.kind}</td>
               <td title={d.memo}>{d.memo}</td>
               {[true, false].map((side) => (
                 <td key={String(side)} title={accounts(d, side)}>
@@ -510,7 +510,9 @@ export function Book(
     (!kind || kind === d.kind) &&
     [
       d.memo,
+      documentNo(d),
       d.number,
+      reversedText(d),
       d.student,
       d.vendor,
       d.external_no,
@@ -540,6 +542,8 @@ export function Book(
   const header = [
     "Posting Date",
     "Document No.",
+    "Reversed",
+    "Type",
     "Description",
     "Cash / Bank",
     "Money In",
@@ -571,7 +575,9 @@ export function Book(
             header,
             ...rows.map((x) => [
               x.d.posting_date,
-              x.d.number,
+              documentNo(x.d),
+              reversedText(x.d),
+              x.d.kind,
               x.d.memo,
               x.accounts.join(", "),
               Math.max(x.net, 0) / 100,
@@ -583,6 +589,7 @@ export function Book(
             [
               "Posting Date",
               "Document No.",
+              "Reversed",
               "Type",
               "Description",
               "Debit",
@@ -591,7 +598,8 @@ export function Book(
             ],
             ...day.map((d) => [
               d.posting_date,
-              d.number,
+              documentNo(d),
+              reversedText(d),
               d.kind,
               d.memo,
               info(d, true),
@@ -728,7 +736,7 @@ export function Book(
                   <thead>
                     <tr>
                       {header.map((h, i) => (
-                        <th key={h} className={i >= 4 ? "num" : ""}>
+                        <th key={h} className={i >= 6 ? "num" : ""}>
                           {h}
                         </th>
                       ))}
@@ -740,9 +748,11 @@ export function Book(
                         <td>{dateLabel(d.posting_date)}</td>
                         <td>
                           <button className="link" onClick={() => open(d)}>
-                            {d.number}
+                            {documentNo(d)}
                           </button>
                         </td>
+                        <td>{reversedText(d)}</td>
+                        <td>{d.kind}</td>
                         <td title={d.memo}>{d.memo}</td>
                         <td>{accounts.map((a) => names.get(a)).join(" / ")}</td>
                         <td className="num">{net > 0 ? money(net) : "–"}</td>

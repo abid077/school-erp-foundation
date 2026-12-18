@@ -6,7 +6,7 @@ The app uses the existing TanStack Start client and Supabase Auth. There is no i
 
 Use Node 24 and the existing Bun lockfile with `bun install --frozen-lockfile`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in an ignored .env.local for local development. Use the public browser key only. Run `npm run dev`. For checks use `npx tsc --noEmit`, `npm test` and `npm run build`.
 
-Migration 20261214162206 (school_finance_foundation) is already applied to the School ERP project. For a **fresh** Supabase instance, apply database/001_school_finance.sql, database/002_trade_subledgers.sql, database/003_accounting_worksheets.sql, database/004_ledger_workbench.sql, database/005_bank_statements.sql, database/006_single_school.sql, database/007_finance_controls.sql, database/008_limit_ddl_trigger.sql, database/009_historical_journal_reversals.sql and database/010_accounting_review.sql once each in order. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
+Migration 20261214162206 (school_finance_foundation) is already applied to the School ERP project. For a **fresh** Supabase instance, apply database/001_school_finance.sql, database/002_trade_subledgers.sql, database/003_accounting_worksheets.sql, database/004_ledger_workbench.sql, database/005_bank_statements.sql, database/006_single_school.sql, database/007_finance_controls.sql, database/008_limit_ddl_trigger.sql, database/009_historical_journal_reversals.sql, database/010_accounting_review.sql and database/011_reversal_document_numbers.sql once each in order. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
 
 Run database/checks.sql as database owner in a test project in a single SQL session. The transaction rolls back the temporary users, company and posting tests. It exercises isolation, preview, partial payment, duplicate requests, closed periods, unbalanced journals, direct control account posting and reversals.
 
@@ -94,6 +94,12 @@ Owners can prepare **Configuration Packages** in Accounting → Administration. 
 Use **Accounting → Reports → Accounting Review**. Pick a cutoff or a period end. The report compares G/L totals with customer, vendor and bank entries and compares trade ledgers with open invoices. Payables appear as positive amounts owed. Follow a balance to the ledger, or select a flagged document to inspect its posting. The trial balance can balance even if a control account is missing its party entry.
 
 Review unposted batches and uncleared movements separately. Uncleared movements already count toward the book balance. At a period end, an owner can confirm closure after all accounting checks pass. The server checks again before closing. Refresh and review changed totals. Use Accounting Periods to reopen a closed period.
+
+## Finding both sides of a reversal
+
+Filter **Document No.** by the original number in General Ledger Entries, Customer Ledger Entries, Vendor Ledger Entries or Bank Ledger Entries. A reversal posts opposite amounts under that same number. **Reversed** shows **Yes** on the original and the reversal, and **No** on every other posting. Use **Document Type** to distinguish the reversal. Each posting keeps its own immutable posting ID and each ledger line has its own entry number.
+
+The flag reflects the current audit trail even when a date filter hides one side. Running balances and open amounts still use only postings effective by the cutoff. Opening a posted document and selecting **G/L Entries** shows both sides across posting dates.
 
 ## Posting and correcting entries
 
