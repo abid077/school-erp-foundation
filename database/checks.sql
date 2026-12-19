@@ -533,6 +533,28 @@ end $integrity$;
 
 -- Recreate the two sides of an old payable in the disposable test company only.
 reset role;
+-- Verify every normal posting before simulating pre-migration documents.
+set constraints all immediate;
+set constraints all deferred;
+do $batch_integrity$
+declare c uuid; bid uuid;
+begin
+ select company into strict c from school.members where person=current_setting('test.owner')::uuid and role='Owner';
+ select id into strict bid from school.batches where company=c and state='Posted' limit 1;
+ begin
+  update school.batches set result='{}' where company=c and id=bid;
+  raise exception 'Batch result was editable';
+ exception when raise_exception then if sqlerrm not like 'Posted entries are immutable%' then raise; end if; end;
+ begin
+  delete from school.batch_documents where company=c and batch=bid;
+  raise exception 'Batch link was removable';
+ exception when raise_exception then if sqlerrm not like 'Posted entries are immutable%' then raise; end if; end;
+ begin
+  insert into school.batch_documents values(c,bid,'GJ-000001');
+  raise exception 'Late batch link accepted';
+ exception when raise_exception then if sqlerrm not like 'Cannot attach a document%' then raise; end if; end;
+end $batch_integrity$;
+savepoint simulated_history;
 do $legacy_fixture$
 declare c uuid; who uuid:=current_setting('test.owner')::uuid;
 begin
@@ -624,7 +646,6 @@ begin
  perform public.school_erp('lock',c,jsonb_build_object('starts','2026-04-01','closed',true,'review',r));
 end $legacy$;
 
-set constraints all immediate;
 reset role;
 do $checks$
 begin
@@ -657,5 +678,8 @@ begin
   group by d.company,d.document_no,e.account,e.vendor_no,e.customer_no having count(*)<>2 or sum(e.paise)<>0);
  assert not exists(select from school.entries group by company,document having sum(paise)<>0);
 end $checks$;
+-- The fabricated historical headers intentionally have no posting receipts.
+rollback to savepoint simulated_history;
+set constraints all immediate;
 select 'School ERP checks passed' as result;
 rollback;

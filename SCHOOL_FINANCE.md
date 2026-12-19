@@ -6,9 +6,19 @@ The app uses the existing TanStack Start client and Supabase Auth. There is no i
 
 Use Node 24 and the existing Bun lockfile with `bun install --frozen-lockfile`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in an ignored .env.local for local development. Use the public browser key only. Run `npm run dev`. For checks use `npx tsc --noEmit`, `npm test` and `npm run build`.
 
-Migration 20261214162206 (school_finance_foundation) is already applied to the School ERP project. For a **fresh** Supabase instance, apply database/001_school_finance.sql, database/002_trade_subledgers.sql, database/003_accounting_worksheets.sql, database/004_ledger_workbench.sql, database/005_bank_statements.sql, database/006_single_school.sql, database/007_finance_controls.sql, database/008_limit_ddl_trigger.sql, database/009_historical_journal_reversals.sql, database/010_accounting_review.sql and database/011_reversal_document_numbers.sql once each in order. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
+Migration 20261214162206 (school_finance_foundation) is already applied to the School ERP project. For a **fresh** Supabase instance, apply database/001_school_finance.sql, database/002_trade_subledgers.sql, database/003_accounting_worksheets.sql, database/004_ledger_workbench.sql, database/005_bank_statements.sql, database/006_single_school.sql, database/007_finance_controls.sql, database/008_limit_ddl_trigger.sql, database/009_historical_journal_reversals.sql, database/010_accounting_review.sql, database/011_reversal_document_numbers.sql and database/012_posting_integrity.sql once each in order. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
 
 Run database/checks.sql as database owner in a test project in a single SQL session. The transaction rolls back the temporary users, company and posting tests. It exercises isolation, preview, partial payment, duplicate requests, closed periods, unbalanced journals, direct control account posting and reversals.
+
+## Posting integrity
+
+Apply 012 in one transaction. It takes a short write lock and fails on lock contention after three seconds. The existing dispatcher still authorizes requests, locks the company and checks the posting rules. Use the public RPC for all posting operations. Keep the document-to-receipt constraint deferred until the posting finishes.
+
+Each new posting stores an immutable result in the same transaction as the document. Its lines, subledgers and reversal links are checked against the persisted records. Posted batches must match the attached documents and amounts. Review metadata can change without changing the entry number. A correction requires a reversal.
+
+After a network failure, resend the exact same request with the same request ID and user. The server returns the saved posting result, even after later settlements or reversals. For documents posted before 012, only the number and amount are available on retry. Historical rows receive a seal without reconstructing past open balances. The seal timestamp for those rows is the migration time. Use the document posting timestamp for audit reports.
+
+Run database/integrity_checks.sql as the database owner in a separate test session after database/checks.sql. Both scripts roll back. The second tests replay, wrong-user and changed-body requests, missing or mismatched results, late writes, renumbering and a balanced reversal against the wrong account.
 
 ## First posting
 
