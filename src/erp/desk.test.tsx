@@ -347,7 +347,7 @@ it("keeps the amount when a user backs out of discard and opens the customer mat
     },
     async (h) => {
       await key("a", window, true);
-      await key("F7");
+      await key("F4");
       await type(h, ".quickForm input[inputmode=decimal]", "658.33");
       await click(h, ".quickForm footer button[type=button]");
       await click(h, "dialog footer .primary");
@@ -365,3 +365,140 @@ it("keeps the amount when a user backs out of discard and opens the customer mat
       );
     },
   ));
+
+async function choose(h: HTMLElement, label: string, value: string) {
+  const el = h.querySelector<HTMLSelectElement>(
+    'select[aria-label="' + label + '"]',
+  )!;
+  await act(async () => {
+    el.value = value;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+async function pressLabel(h: HTMLElement, label: string) {
+  const button = Array.from(h.querySelectorAll("button")).find(
+    (b) => b.textContent?.trim() === label,
+  )!;
+  await act(async () => button.click());
+}
+it("opens the full worksheet from New Transaction and inserts a standard journal without posting", async () =>
+  run(
+    {
+      ...books,
+      finance: {
+        ...books.finance!,
+        templates: [
+          {
+            name: "Stationery",
+            memo: "Office supplies",
+            debit: "EXP",
+            credit: "B1",
+          },
+        ],
+      },
+    },
+    async (h) => {
+      await key("a", window, true);
+      await key("F4");
+      await pressLabel(h.querySelector(".quickForm")!, "Journal");
+      expect(h.querySelector(".quickForm")).toBeNull();
+      expect(h.querySelector<HTMLInputElement>("#jTitle")?.value).toBe(
+        "DEFAULT",
+      );
+      expect(h.querySelector(".jTable thead")?.textContent).toContain(
+        "Document No.",
+      );
+      await pressLabel(h, "Get Standard Journals…");
+      await click(h, ".jTemplates button");
+      expect(
+        h.querySelector<HTMLSelectElement>('[aria-label="Account 1"]')?.value,
+      ).toBe("EXP");
+      expect(
+        h.querySelector<HTMLSelectElement>(
+          '[aria-label="Balancing account type 1"]',
+        )?.value,
+      ).toBe("Bank Account");
+      expect(
+        h.querySelector<HTMLInputElement>('[aria-label="Description 1"]')
+          ?.value,
+      ).toBe("Office supplies");
+      expect(vi.mocked(call).mock.calls.map((c) => c[0])).toEqual([
+        "workspace",
+      ]);
+    },
+  ));
+it("uses F7 for vendor applications, checks remaining balances and previews the persisted revision", async () =>
+  run(books, async (h) => {
+    await key("a", window, true);
+    await key("F7");
+    await choose(h, "Account type 1", "Vendor");
+    await choose(h, "Account 1", "V01");
+    await choose(h, "Document type 1", "Payment");
+    await choose(h, "Balancing account type 1", "Bank Account");
+    await choose(h, "Balancing account 1", "B1");
+    await choose(h, "Apply to 1", "PI-101");
+    await type(h, '[aria-label="Description 1"]', "Settle bill");
+    await type(h, '[aria-label="Amount 1"]', "126");
+    await pressLabel(h, "Preview Posting");
+    expect(h.querySelector("[role=alert]")?.textContent).toContain(
+      "available amount",
+    );
+    expect(call).toHaveBeenCalledTimes(1);
+    await type(h, '[aria-label="Amount 1"]', "125");
+    const rpc = vi.mocked(call);
+    rpc.mockImplementation(async (op) =>
+      op === "batch_save"
+        ? {
+            id: "saved",
+            batch_no: 11,
+            revision: 2,
+            state: "Open",
+            title: "DEFAULT",
+          }
+        : op === "batch_preview"
+          ? { items: [], amount: 12500 }
+          : books,
+    );
+    await pressLabel(h, "Preview Posting");
+    expect(call).toHaveBeenCalledWith(
+      "batch_save",
+      "test",
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          style: "Vouchers",
+          rows: [
+            expect.objectContaining({
+              account: "V01",
+              side: "Debit",
+              bal: "B1",
+              reference: "PI-101",
+              amount: 12500,
+            }),
+          ],
+        }),
+      }),
+    );
+    expect(call).toHaveBeenCalledWith(
+      "batch_preview",
+      "test",
+      expect.objectContaining({ revision: 2 }),
+    );
+    expect(rpc.mock.calls.some((c) => c[0] === "batch_post")).toBe(false);
+  }));
+it("converts a negative amount to credit and balances a split document", async () =>
+  run(books, async (h) => {
+    await key("a", window, true);
+    await key("F7");
+    await pressLabel(h, "Split G/L Entry");
+    await type(h, '[aria-label="Amount 1"]', "-251.75");
+    expect(h.querySelector(".jFoot div:last-child strong")?.textContent).toBe(
+      "-251.75",
+    );
+    await pressLabel(h, "Balance Journal");
+    expect(
+      h.querySelector<HTMLInputElement>('[aria-label="Amount 2"]')?.value,
+    ).toBe("251.75");
+    expect(h.querySelector(".jFoot div:last-child strong")?.textContent).toBe(
+      "0.00",
+    );
+  }));

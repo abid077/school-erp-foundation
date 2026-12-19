@@ -156,7 +156,7 @@ const registers: string[] = [gl, ledger, apPage];
 type Panel =
   | { type: "lookup" }
   | { type: "settle"; kind: "Payment" | "Receipt" }
-  | { type: "quick"; format: Format; copy?: Posted }
+  | { type: "quick"; format: Exclude<Format, "Journal"> }
   | { type: "customer"; customer: Customer }
   | { type: "newCustomer" }
   | { type: "vendor"; vendor: Vendor }
@@ -327,8 +327,8 @@ export function RoleCenter({
     }
     if (action === "Payment" || action === "Receipt")
       show({ type: "settle", kind: action });
-    else if (action === "Journal" || action === "Transfer")
-      show({ type: "quick", format: action });
+    else if (action === "Journal") go("General Journals");
+    else if (action === "Transfer") show({ type: "quick", format: action });
     else go(action);
   }
   useEffect(() => {
@@ -638,15 +638,18 @@ function Books({
 }) {
   const prefs = data.personal ?? personalDefaults;
   const [dates, setDates] = useState(() => period(prefs.period, data));
+  const [copyJournal, setCopyJournal] = useState<Posted>();
   const [chosenBatch, pickBatch] = useState<Batch>();
   const [sheetKey, reset] = useState(0);
   function start(b: Batch) {
+    setCopyJournal(undefined);
     pickBatch(b);
     reset((v) => v + 1);
     go(pageOf(b));
   }
   useEffect(() => {
     if (!journals.includes(page)) pickBatch(undefined);
+    if (page !== "General Journals") setCopyJournal(undefined);
   }, [page]);
   const [scope, setScope] = useState<{
     view?: string;
@@ -984,7 +987,10 @@ function Books({
       : panel?.type === "customerGroup"
         ? "Customer"
         : null;
-  const enter = (format: Format) => show({ type: "quick", format });
+  const enter = (format: Format) =>
+    format === "Journal"
+      ? go("General Journals")
+      : show({ type: "quick", format });
   const common = {
     data,
     docs,
@@ -1004,8 +1010,11 @@ function Books({
     done,
     initialStatus: page === target ? (scope.view ?? "") : "",
     go: (p: string) => {
-      pickBatch(undefined);
-      reset((v) => v + 1);
+      if (p === page) {
+        setCopyJournal(undefined);
+        pickBatch(undefined);
+        reset((v) => v + 1);
+      }
       go(p);
     },
     view: (d: Posted) => view([d.number]),
@@ -1224,7 +1233,6 @@ function Books({
           data={data}
           company={company.id}
           initial={panel.format}
-          copy={panel.copy}
           close={close}
           go={go}
           done={(number) => {
@@ -1263,7 +1271,7 @@ function Books({
             canPost &&
             (page === gl ? (
               <>
-                <button onClick={() => enter("Journal")}>
+                <button onClick={() => enter("Expense")}>
                   <Plus />
                   New transaction
                 </button>
@@ -1646,7 +1654,7 @@ function Books({
         />
       )}
       {journals.includes(page) && (
-        <Worksheet key={page + sheetKey} {...props} />
+        <Worksheet key={page + sheetKey} {...props} copyJournal={copyJournal} />
       )}
       {(page === queue || page === registersPage) && (
         <BatchList key={page + props.initialStatus} {...props} />
@@ -2233,7 +2241,7 @@ function Books({
           )}
           {canPost &&
             selected.kind === "Journal" &&
-            selected.lines.length === 2 &&
+            selected.lines.length >= 2 &&
             selected.lines.every((l) =>
               postingAccounts(data).some(
                 (a) => a.code === (l.bank_no ?? l.account) && canDirect(a),
@@ -2241,9 +2249,18 @@ function Books({
             ) && (
               <button
                 className="link"
-                onClick={() =>
-                  show({ type: "quick", format: "Journal", copy: selected })
-                }
+                onClick={() => {
+                  if (
+                    page === "General Journals" &&
+                    document.querySelector('[data-unsaved="true"]') &&
+                    !window.confirm("Replace the unsaved journal with a copy?")
+                  )
+                    return;
+                  setCopyJournal(selected);
+                  pickBatch(undefined);
+                  reset((v) => v + 1);
+                  go("General Journals");
+                }}
               >
                 Copy as new journal
               </button>

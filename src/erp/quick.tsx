@@ -8,7 +8,6 @@ import { dateIssue, DuplicateCheck, reviewedBody } from "./settlement";
 import { postingAccounts } from "./accounting";
 import { useState, useRef, type FormEvent } from "react";
 import {
-  ArrowRight,
   ArrowDownLeft,
   ArrowUpRight,
   ArrowLeftRight,
@@ -22,7 +21,6 @@ import {
   today,
   dateLabel,
   call,
-  type Posted,
   type Workspace,
   type Preview,
   type Body,
@@ -62,37 +60,24 @@ export function QuickEntry({
   data,
   company,
   initial,
-  copy,
   close,
   done,
   go,
 }: {
   data: Workspace;
   company: string;
-  initial: Format;
-  copy: Posted | undefined;
+  initial: Exclude<Format, "Journal">;
   close: () => void;
   done: (number: string) => void;
   go: (title: string) => void;
 }) {
   const [format, change] = useState<Format>(initial);
   const start = startingAccounts(data, initial);
-  const templates = data.finance?.templates ?? [];
-  const [dr, debit] = useState(
-    copy?.lines.find((l) => l.paise > 0)?.bank_no ??
-      copy?.lines.find((l) => l.paise > 0)?.account ??
-      start.dr,
-  );
-  const [cr, credit] = useState(
-    copy?.lines.find((l) => l.paise < 0)?.bank_no ??
-      copy?.lines.find((l) => l.paise < 0)?.account ??
-      start.cr,
-  );
-  const [amount, setAmount] = useState(
-    copy ? (copy.amount / 100).toFixed(2) : "",
-  );
+  const [dr, debit] = useState(start.dr);
+  const [cr, credit] = useState(start.cr);
+  const [amount, setAmount] = useState("");
   const [date, postDate] = useState(today);
-  const [memo, describe] = useState(copy?.memo ?? "");
+  const [memo, describe] = useState("");
   const [review, preview] = useState<{ body: Body; result: Preview }>();
   const [busy, setBusy] = useState(false),
     [error, warn] = useState("");
@@ -215,13 +200,7 @@ export function QuickEntry({
 
   return (
     <Dialog
-      title={
-        review
-          ? "Review transaction"
-          : copy
-            ? "Copy as new journal"
-            : "New Transaction"
-      }
+      title={review ? "Review transaction" : "New Transaction"}
       close={() => abandon()}
       locked={busy}
     >
@@ -282,6 +261,7 @@ export function QuickEntry({
                     aria-pressed={format === f}
                     key={f}
                     onClick={() => {
+                      if (f === "Journal") return abandon("journal");
                       if (f !== format) {
                         const next = startingAccounts(data, f);
                         change(f);
@@ -297,31 +277,6 @@ export function QuickEntry({
                 );
               })}
             </div>
-            {templates.length > 0 && (
-              <label>
-                Journal template
-                <select
-                  value=""
-                  onChange={(e) => {
-                    const t = templates[Number(e.target.value)]!;
-                    change("Journal");
-                    debit(t.debit);
-                    credit(t.credit);
-                    describe(t.memo);
-                    warn("");
-                  }}
-                >
-                  <option value="" disabled>
-                    Use saved accounts and description…
-                  </option>
-                  {templates.map((t, i) => (
-                    <option key={i} value={i}>
-                      {t.name} · {t.debit} / {t.credit}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
             <p>{hint}</p>
             <div className="fields voucherFields">
               <label>
@@ -361,13 +316,6 @@ export function QuickEntry({
             {dr && cr && dr === cr && (
               <p role="alert">Choose two different accounts.</p>
             )}
-            <button
-              type="button"
-              className="link"
-              onClick={() => abandon("journal")}
-            >
-              Open General Journals <ArrowRight />
-            </button>
           </fieldset>
         )}
         {error && <p role="alert">{error}</p>}

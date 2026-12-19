@@ -66,7 +66,7 @@ export const vouchers = [
   {
     key: "F7",
     label: "Journal",
-    hint: "Enter a debit and credit",
+    hint: "Open General Journals",
     icon: BookOpen,
     action: "Journal",
   },
@@ -335,9 +335,9 @@ export function AccountingDesk({
             <section>
               <div className="deskTitle">
                 <h2>Vouchers</h2>
-                <button className="link" onClick={() => go("General Journals")}>
+                <button className="link" onClick={() => go("Journal Batches")}>
                   <List />
-                  Multi-line journal
+                  Journal batches
                 </button>
               </div>
               {review ? (

@@ -372,7 +372,23 @@ it("requires the operator to review batch matches again after reopening preview"
         company="C"
         page="General Journals"
         initialStatus=""
-        data={data}
+        data={{
+          ...data,
+          accounts: [
+            {
+              code: "510300",
+              name: "Electricity",
+              purpose: "General",
+              category: "Expense",
+            },
+            {
+              code: "110100",
+              name: "Cash",
+              purpose: "Cash",
+              category: "Asset",
+            },
+          ],
+        }}
         view={vi.fn()}
         go={vi.fn()}
         done={vi.fn()}
