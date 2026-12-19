@@ -613,7 +613,7 @@
   .erp .generalJournal .jShared label:last-child input {
     width: 100%;
   }
-  .erp .generalJournal fieldset {
+  .erp .generalJournal .jViewport {
     display: flex;
     flex: 1;
     min-height: 190px;
@@ -621,6 +621,11 @@
     min-inline-size: 0;
     max-width: 100%;
     padding: 0;
+  }
+  .erp .generalJournal .jTable fieldset {
+    display: block;
+    min-width: 100%;
+    width: max-content;
   }
   .erp .generalJournal .jTable {
     overflow: auto;

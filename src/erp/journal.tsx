@@ -223,6 +223,9 @@ function AmountCell({
         e.target.select();
       }}
       onBlur={() => write(undefined)}
+      onKeyDown={(e) => {
+        if (e.key === "F8" && index > 1) write(undefined);
+      }}
       onChange={(e) => {
         const value = e.target.value;
         if (!/^-?\d{0,10}(\.\d{0,2})?$/.test(value)) {
@@ -675,7 +678,7 @@ export function JournalSheet({
           </label>
         </div>
       )}
-      <fieldset disabled={disabled}>
+      <div className="jViewport">
         <div
           className="jTable"
           ref={grid}
@@ -715,273 +718,276 @@ export function JournalSheet({
             }
           }}
         >
-          <table aria-label="General journal lines">
-            <thead>
-              <tr>
-                {[
-                  "",
-                  ...(paired ? ["Posting Date", "Document Type"] : []),
-                  "Document No.",
-                  "Account Type",
-                  "Account No.",
-                  ...(paired ? ["Description"] : []),
-                  "Amount (₹)",
-                  ...(paired
-                    ? [
-                        "Bal. Account Type",
-                        "Bal. Account No.",
-                        "External Document No.",
-                        "Applies-to Doc. No.",
-                        "Due Date",
-                      ]
-                    : []),
-                  "Actions",
-                ].map((h) => (
-                  <th key={h} scope="col">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => {
-                const l = info[i]!,
-                  n = i + 1,
-                  limits = capacities.get(dates[i]!);
-                const set = (patch: Partial<Row>) => update(i, patch);
-                const invoices = l.applying
-                  ? data.documents.filter(
-                      (d) =>
-                        limits?.has(d.number) &&
-                        (l.customer ? d.student : d.vendor) === r.account &&
-                        d.kind === (l.customer ? "Invoice" : "Purchase"),
-                    )
-                  : [];
-                const reset = {
-                  bal: "",
-                  balType: gl,
-                  reference: "",
-                  external: "",
-                  due: "",
-                };
-                const changeType = (type: string) =>
-                  set({
-                    ...reset,
-                    type,
-                    account: "",
-                    side:
-                      type === "Vendor"
-                        ? "Credit"
-                        : type === "Customer"
-                          ? "Debit"
-                          : (r.side ?? "Debit"),
-                  });
-                return (
-                  <tr
-                    key={i}
-                    aria-selected={i === focus}
-                    onFocus={() => select(i)}
-                    onClick={() => select(i)}
-                  >
-                    <td>{i === focus ? <ArrowRight /> : n}</td>
-                    {paired && (
-                      <>
-                        <td>
-                          <input
-                            type="date"
-                            aria-label={"Posting date " + n}
-                            value={dates[i]}
-                            onChange={(e) => set({ date: e.target.value })}
-                          />
-                        </td>
-                        <td>
-                          <select
-                            aria-label={"Document type " + n}
-                            value={l.kind}
-                            onChange={(e) => {
-                              const kind = e.target.value;
-                              const type =
-                                kind === "Invoice" || kind === "Receipt"
-                                  ? "Customer"
-                                  : kind === "Purchase" || kind === "Payment"
-                                    ? "Vendor"
-                                    : gl;
-                              set({
-                                ...reset,
-                                type,
-                                account:
-                                  type === l.type ? (r.account ?? "") : "",
-                                side:
-                                  kind === "Receipt" || kind === "Purchase"
-                                    ? "Credit"
-                                    : "Debit",
-                              });
-                            }}
-                          >
-                            <option>Journal</option>
-                            <option value="Invoice">Invoice</option>
-                            <option>Receipt</option>
-                            <option value="Purchase">Purchase Invoice</option>
-                            <option>Payment</option>
-                          </select>
-                        </td>
-                      </>
-                    )}
-                    <td
-                      className="jNumber"
-                      title="Estimated number. Assigned on posting."
+          <fieldset disabled={disabled}>
+            <table aria-label="General journal lines">
+              <thead>
+                <tr>
+                  {[
+                    "",
+                    ...(paired ? ["Posting Date", "Document Type"] : []),
+                    "Document No.",
+                    "Account Type",
+                    "Account No.",
+                    ...(paired ? ["Description"] : []),
+                    "Amount (₹)",
+                    ...(paired
+                      ? [
+                          "Bal. Account Type",
+                          "Bal. Account No.",
+                          "External Document No.",
+                          "Applies-to Doc. No.",
+                          "Due Date",
+                        ]
+                      : []),
+                    "Actions",
+                  ].map((h) => (
+                    <th key={h} scope="col">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => {
+                  const l = info[i]!,
+                    n = i + 1,
+                    limits = capacities.get(dates[i]!);
+                  const set = (patch: Partial<Row>) => update(i, patch);
+                  const invoices = l.applying
+                    ? data.documents.filter(
+                        (d) =>
+                          limits?.has(d.number) &&
+                          (l.customer ? d.student : d.vendor) === r.account &&
+                          d.kind === (l.customer ? "Invoice" : "Purchase"),
+                      )
+                    : [];
+                  const reset = {
+                    bal: "",
+                    balType: gl,
+                    reference: "",
+                    external: "",
+                    due: "",
+                  };
+                  const changeType = (type: string) =>
+                    set({
+                      ...reset,
+                      type,
+                      account: "",
+                      side:
+                        type === "Vendor"
+                          ? "Credit"
+                          : type === "Customer"
+                            ? "Debit"
+                            : (r.side ?? "Debit"),
+                    });
+                  return (
+                    <tr
+                      key={i}
+                      aria-selected={i === focus}
+                      onFocus={() => select(i)}
+                      onClick={() => select(i)}
                     >
-                      {numbers[i]}
-                    </td>
-                    <td>
-                      <select
-                        aria-label={"Account type " + n}
-                        value={l.type}
-                        onChange={(e) => changeType(e.target.value)}
-                      >
-                        {(paired
-                          ? [gl, "Customer", "Vendor", bank]
-                          : [gl, bank]
-                        ).map((t) => (
-                          <option key={t}>{t}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="jAccount">
-                      <AccountSelect
-                        label={"Account " + n}
-                        items={l.accounts}
-                        value={r.account ?? ""}
-                        set={(account) =>
-                          set({
-                            account,
-                            reference: "",
-                            external: "",
-                            ...(account === r.bal ? { bal: "" } : {}),
-                          })
-                        }
-                      />
-                    </td>
-                    {paired && (
-                      <td className="jMemo">
-                        <input
-                          aria-label={"Description " + n}
-                          maxLength={180}
-                          value={r.memo ?? ""}
-                          placeholder={form.memo}
-                          onChange={(e) => set({ memo: e.target.value })}
-                        />
-                      </td>
-                    )}
-                    <td>
-                      <AmountCell
-                        key={l.kind}
-                        row={r}
-                        index={n}
-                        party={l.party}
-                        set={set}
-                      />
-                    </td>
-                    {paired && (
-                      <>
-                        <td>
-                          <select
-                            aria-label={"Balancing account type " + n}
-                            value={l.balType}
-                            onChange={(e) =>
-                              set({ balType: e.target.value, bal: "" })
-                            }
-                          >
-                            <option>{gl}</option>
-                            {(!l.party || l.applying) && (
-                              <option>{bank}</option>
-                            )}
-                          </select>
-                        </td>
-                        <td className="jAccount">
-                          <AccountSelect
-                            label={"Balancing account " + n}
-                            value={r.bal ?? ""}
-                            items={l.balance}
-                            set={(bal) => set({ bal })}
-                          />
-                        </td>
-                        <td>
-                          {l.kind === "Purchase" && (
-                            <input
-                              aria-label={"Vendor invoice " + n}
-                              required
-                              placeholder="Required"
-                              value={r.external ?? ""}
-                              maxLength={50}
-                              onChange={(e) =>
-                                set({ external: e.target.value })
-                              }
-                            />
-                          )}
-                        </td>
-                        <td className="jAccount">
-                          {l.applying && (
-                            <select
-                              className="jApply"
-                              aria-label={"Apply to " + n}
-                              value={r.reference ?? ""}
-                              onChange={(e) =>
-                                set({
-                                  reference: e.target.value,
-                                  amount: limits?.get(e.target.value) ?? 0,
-                                })
-                              }
-                            >
-                              <option value="">
-                                {invoices.length
-                                  ? "Choose invoice…"
-                                  : "No open invoices"}
-                              </option>
-                              {invoices.map((d) => (
-                                <option key={d.number} value={d.number}>
-                                  {d.number} · ₹{money(limits!.get(d.number)!)}
-                                </option>
-                              ))}
-                            </select>
-                          )}
-                        </td>
-                        <td>
-                          {l.party && !l.applying && (
+                      <td>{i === focus ? <ArrowRight /> : n}</td>
+                      {paired && (
+                        <>
+                          <td>
                             <input
                               type="date"
-                              aria-label={"Due date " + n}
-                              value={r.due ?? ""}
-                              onChange={(e) => set({ due: e.target.value })}
+                              aria-label={"Posting date " + n}
+                              value={dates[i]}
+                              onChange={(e) => set({ date: e.target.value })}
                             />
-                          )}
-                        </td>
-                      </>
-                    )}
-                    <td>
-                      <button
-                        aria-label={"Delete line " + n}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          remove(i);
-                        }}
+                          </td>
+                          <td>
+                            <select
+                              aria-label={"Document type " + n}
+                              value={l.kind}
+                              onChange={(e) => {
+                                const kind = e.target.value;
+                                const type =
+                                  kind === "Invoice" || kind === "Receipt"
+                                    ? "Customer"
+                                    : kind === "Purchase" || kind === "Payment"
+                                      ? "Vendor"
+                                      : gl;
+                                set({
+                                  ...reset,
+                                  type,
+                                  account:
+                                    type === l.type ? (r.account ?? "") : "",
+                                  side:
+                                    kind === "Receipt" || kind === "Purchase"
+                                      ? "Credit"
+                                      : "Debit",
+                                });
+                              }}
+                            >
+                              <option>Journal</option>
+                              <option value="Invoice">Invoice</option>
+                              <option>Receipt</option>
+                              <option value="Purchase">Purchase Invoice</option>
+                              <option>Payment</option>
+                            </select>
+                          </td>
+                        </>
+                      )}
+                      <td
+                        className="jNumber"
+                        title="Estimated number. Assigned on posting."
                       >
-                        <Trash2 />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {rows.length < 100 && (
-            <button className="jAdd" onClick={() => add()}>
-              <Plus />
-              New Line
-            </button>
-          )}
+                        {numbers[i]}
+                      </td>
+                      <td>
+                        <select
+                          aria-label={"Account type " + n}
+                          value={l.type}
+                          onChange={(e) => changeType(e.target.value)}
+                        >
+                          {(paired
+                            ? [gl, "Customer", "Vendor", bank]
+                            : [gl, bank]
+                          ).map((t) => (
+                            <option key={t}>{t}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="jAccount">
+                        <AccountSelect
+                          label={"Account " + n}
+                          items={l.accounts}
+                          value={r.account ?? ""}
+                          set={(account) =>
+                            set({
+                              account,
+                              reference: "",
+                              external: "",
+                              ...(account === r.bal ? { bal: "" } : {}),
+                            })
+                          }
+                        />
+                      </td>
+                      {paired && (
+                        <td className="jMemo">
+                          <input
+                            aria-label={"Description " + n}
+                            maxLength={180}
+                            value={r.memo ?? ""}
+                            placeholder={form.memo}
+                            onChange={(e) => set({ memo: e.target.value })}
+                          />
+                        </td>
+                      )}
+                      <td>
+                        <AmountCell
+                          key={l.kind}
+                          row={r}
+                          index={n}
+                          party={l.party}
+                          set={set}
+                        />
+                      </td>
+                      {paired && (
+                        <>
+                          <td>
+                            <select
+                              aria-label={"Balancing account type " + n}
+                              value={l.balType}
+                              onChange={(e) =>
+                                set({ balType: e.target.value, bal: "" })
+                              }
+                            >
+                              <option>{gl}</option>
+                              {(!l.party || l.applying) && (
+                                <option>{bank}</option>
+                              )}
+                            </select>
+                          </td>
+                          <td className="jAccount">
+                            <AccountSelect
+                              label={"Balancing account " + n}
+                              value={r.bal ?? ""}
+                              items={l.balance}
+                              set={(bal) => set({ bal })}
+                            />
+                          </td>
+                          <td>
+                            {l.kind === "Purchase" && (
+                              <input
+                                aria-label={"Vendor invoice " + n}
+                                required
+                                placeholder="Required"
+                                value={r.external ?? ""}
+                                maxLength={50}
+                                onChange={(e) =>
+                                  set({ external: e.target.value })
+                                }
+                              />
+                            )}
+                          </td>
+                          <td className="jAccount">
+                            {l.applying && (
+                              <select
+                                className="jApply"
+                                aria-label={"Apply to " + n}
+                                value={r.reference ?? ""}
+                                onChange={(e) =>
+                                  set({
+                                    reference: e.target.value,
+                                    amount: limits?.get(e.target.value) ?? 0,
+                                  })
+                                }
+                              >
+                                <option value="">
+                                  {invoices.length
+                                    ? "Choose invoice…"
+                                    : "No open invoices"}
+                                </option>
+                                {invoices.map((d) => (
+                                  <option key={d.number} value={d.number}>
+                                    {d.number} · ₹
+                                    {money(limits!.get(d.number)!)}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </td>
+                          <td>
+                            {l.party && !l.applying && (
+                              <input
+                                type="date"
+                                aria-label={"Due date " + n}
+                                value={r.due ?? ""}
+                                onChange={(e) => set({ due: e.target.value })}
+                              />
+                            )}
+                          </td>
+                        </>
+                      )}
+                      <td>
+                        <button
+                          aria-label={"Delete line " + n}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            remove(i);
+                          }}
+                        >
+                          <Trash2 />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {rows.length < 100 && (
+              <button className="jAdd" onClick={() => add()}>
+                <Plus />
+                New Line
+              </button>
+            )}
+          </fieldset>
         </div>
-      </fieldset>
+      </div>
       <div className="jHint">
         <span>
           {selectedAccount
