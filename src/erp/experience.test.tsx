@@ -17,6 +17,11 @@ function Sample() {
 }
 it("saves motion and density across visits, separately from the campus illustration", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  });
   const host = document.createElement("div");
   const root = createRoot(host);
   const control = (name: string) =>
@@ -38,8 +43,7 @@ it("saves motion and density across visits, separately from the campus illustrat
     expect(control(names[2]!).getAttribute("aria-pressed")).toBe("false");
   } finally {
     await act(async () => root.unmount());
-    localStorage.removeItem("school:compact");
-    localStorage.removeItem("school:still");
+
     vi.unstubAllGlobals();
   }
 });
