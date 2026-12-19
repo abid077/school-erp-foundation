@@ -1,3 +1,24 @@
+import { Loading } from "./experience";
+import {
+  LayoutDashboard,
+  ShoppingBag,
+  Calculator,
+  ArrowDownLeft,
+  ArrowUpRight,
+  GraduationCap,
+  List,
+  FileChartColumn,
+  ArrowRight,
+  CornerDownLeft,
+  X,
+} from "lucide-react";
+const departmentIcons: Record<string, typeof List> = {
+  Purchase: ShoppingBag,
+  Accounting: Calculator,
+  Receivable: ArrowDownLeft,
+  Payable: ArrowUpRight,
+  School: GraduationCap,
+};
 import { PostingGrid, type PostingRow } from "./controls";
 import { AccountingReview } from "./review";
 import { DocumentTrace } from "./trace";
@@ -307,6 +328,7 @@ export function RoleCenter({
     show(null);
     window.scrollTo(0, 0);
   }
+  if (!data && !error) return <Loading />;
   if (!data)
     return (
       <section className="first">
@@ -326,15 +348,39 @@ export function RoleCenter({
   ).filter((p) => !commands.includes(p));
   return (
     <>
-      <nav aria-label="Departments">
+      {loading && (
+        <div
+          className="refreshLine"
+          aria-label="Refreshing workspace"
+          role="progressbar"
+        />
+      )}
+      <nav
+        aria-label="Departments"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            const menu =
+              e.target instanceof HTMLElement
+                ? e.target.closest("details")
+                : null;
+            if (menu) {
+              menu.open = false;
+              menu.querySelector("summary")?.focus();
+            }
+          }
+        }}
+      >
         <strong className="schoolName" title={company.name}>
           {company.name}
         </strong>
         <button
-          className={page === home ? "active" : ""}
+          className={page === home ? "roleHome active" : "roleHome"}
+          aria-label={home}
+          title={home}
           onClick={() => go(home)}
         >
-          {home}
+          <LayoutDashboard />
+          <span>{home}</span>
         </button>
         {menu.map((g) => (
           <details
@@ -353,6 +399,7 @@ export function RoleCenter({
                   : ""
               }
             >
+              <DepartmentIcon name={g.name} />
               {g.name}
               <ChevronDown />
             </summary>
@@ -388,7 +435,7 @@ export function RoleCenter({
           onClick={() => show({ type: "search" })}
         >
           <Search />
-          Tell Me
+          Tell Me <kbd>Alt Q</kbd>
         </button>
         <button
           onClick={toggleInspection}
@@ -401,12 +448,13 @@ export function RoleCenter({
           aria-label="Refresh workspace"
           title="Refresh"
           disabled={loading}
-          onClick={() => done("Refreshed.")}
+          onClick={() => done("")}
         >
-          <RefreshCw />
+          <RefreshCw className={loading ? "spin" : undefined} />
         </button>
       </nav>
       <main
+        data-screen={page}
         className={
           "work" +
           (registers.includes(page) || page === accounts ? " ledgerWork" : "")
@@ -415,7 +463,9 @@ export function RoleCenter({
         {notice && (
           <div role="status">
             {notice}
-            <button onClick={() => setNotice("")}>Dismiss</button>
+            <button aria-label="Dismiss" onClick={() => setNotice("")}>
+              <X />
+            </button>
           </div>
         )}
         {page !== home && page !== accounts && !registers.includes(page) && (
@@ -926,7 +976,12 @@ function Books({
           </div>
         )}
       {page === home && (
-        <FinanceHome {...common} dates={dates} setDates={setDates} />
+        <FinanceHome
+          userName={userName}
+          {...common}
+          dates={dates}
+          setDates={setDates}
+        />
       )}
       {page === reviewPage && (
         <AccountingReview
@@ -2126,22 +2181,52 @@ function Books({
             close();
           }}
         >
-          <input
-            autoFocus
-            type="search"
-            aria-label="Tell Me"
-            placeholder="Search lists, reports and actions"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+          <div className="commandSearch">
+            <Search />
+            <input
+              autoFocus
+              type="search"
+              aria-label="Tell Me"
+              placeholder="Search lists, reports and actions"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  const items = e.currentTarget
+                    .closest("dialog")
+                    ?.querySelectorAll<HTMLButtonElement>(".navResults button");
+                  if (items?.length)
+                    items[
+                      e.key === "ArrowDown" ? 0 : items.length - 1
+                    ]?.focus();
+                }
+                if (e.key === "Enter" && matches[0]) {
+                  e.preventDefault();
+                  setQuery("");
+                  go(matches[0].page);
+                }
+              }}
+            />
+            <kbd>Esc</kbd>
+          </div>
+          <div
+            className="results navResults"
             onKeyDown={(e) => {
-              if (e.key === "Enter" && matches[0]) {
-                e.preventDefault();
-                setQuery("");
-                go(matches[0].page);
-              }
+              if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+              e.preventDefault();
+              const buttons = Array.from(
+                e.currentTarget.querySelectorAll("button"),
+              );
+              const i =
+                buttons.indexOf(e.target as HTMLButtonElement) +
+                (e.key === "ArrowDown" ? 1 : -1);
+              const next =
+                buttons[i] ??
+                e.currentTarget.closest("dialog")?.querySelector("input");
+              next?.focus();
             }}
-          />
-          <div className="results navResults">
+          >
             {!matches.length && (
               <p role="status">No lists, reports or actions found.</p>
             )}
@@ -2158,8 +2243,16 @@ function Books({
                         go(m.page);
                       }}
                     >
+                      {m.type === "Reports" ? (
+                        <FileChartColumn />
+                      ) : m.type === "Actions" ? (
+                        <ArrowRight />
+                      ) : (
+                        <List />
+                      )}
                       <span>{m.label}</span>
                       <small>{m.module}</small>
+                      <CornerDownLeft />
                     </button>
                   ))}
               </section>
@@ -2169,4 +2262,9 @@ function Books({
       )}
     </>
   );
+}
+
+function DepartmentIcon({ name }: { name: string }) {
+  const Icon = departmentIcons[name] ?? List;
+  return <Icon />;
 }

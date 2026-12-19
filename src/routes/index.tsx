@@ -3,7 +3,11 @@ import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   Building2,
-  GraduationCap,
+  Eye,
+  EyeOff,
+  Mail,
+  LockKeyhole,
+  LoaderCircle,
   Grid3X3,
   LogOut,
   ArrowRight,
@@ -11,6 +15,9 @@ import {
 import { call, message, yearStart, type Company } from "../erp/model";
 import { FormCard } from "../erp/controls";
 import { RoleCenter } from "../erp/workspace";
+import { Brand, Loading, useDisplay } from "../erp/experience";
+import { Campus } from "../erp/campus";
+import design from "../erp/design.css?url";
 import erpCss from "../erp/erp.css?url";
 import { registerEmail, resendConfirmation } from "../erp/confirmation";
 
@@ -23,12 +30,16 @@ export const Route = createFileRoute("/")({
         content: "Accounting, journals, cash, bank and financial reports.",
       },
     ],
-    links: [{ rel: "stylesheet", href: erpCss }],
+    links: [
+      { rel: "stylesheet", href: erpCss },
+      { rel: "stylesheet", href: design },
+    ],
   }),
   component: Index,
 });
 
 function Index() {
+  const display = useDisplay();
   const [user, setUser] = useState<User | null | undefined>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -51,19 +62,23 @@ function Index() {
     };
   }, []);
   return (
-    <div className="erp">
+    <div className={display.className}>
       {error ? (
         <p role="alert">{error}</p>
       ) : user ? (
-        <Companies key={user.id} user={user} />
+        <Companies key={user.id} user={user} display={display} />
+      ) : user === undefined ? (
+        <Loading session />
       ) : (
-        <Login loading={user === undefined} />
+        <Login motion={display.motion} />
       )}
     </div>
   );
 }
 
-function Login({ loading }: { loading: boolean }) {
+function Login({ motion }: { motion: React.ReactNode }) {
+  const [visible, reveal] = useState(false);
+  const [caps, showCaps] = useState(false);
   const [register, setRegister] = useState(false),
     [busy, setBusy] = useState(false);
   const [error, setError] = useState(""),
@@ -77,48 +92,15 @@ function Login({ loading }: { loading: boolean }) {
   }, [cooldown]);
   return (
     <main className="welcome">
-      <section className="identity">
-        <div className="brand">
-          <GraduationCap />
-          School ERP
-        </div>
-        <div className="intro">
-          <span>FINANCE &amp; ADMINISTRATION</span>
-          <h1>Accounting &amp; finance</h1>
-          <p>
-            Manage transactions, banking and financial reports in one workspace.
-          </p>
-        </div>
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 660 210"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-        >
-          <path d="M2 195H658M180 195v-8h300v8m-290-8v-9h280v9M200 178v-9h260v9M202 169V81h256v88M183 81h294L330 9Z M218 73h224L330 20Z" />
-          <circle cx="330" cy="51" r="13" />
-          <path d="M330 42v9l6 4M206 94h248M308 169v-40a22 22 0 0 1 44 0v40M330 108v61M44 195V106h158m256 0h158v89M34 106V96h168m256 0h168v10h-10M44 117h158m256 0h158" />
-          {[216, 250, 284, 364, 398, 432].map((x) => (
-            <path
-              key={x}
-              transform={"translate(" + x + " 94)"}
-              d="M0 0h13v6H0zm3 6v63h7V6M0 69h13v6H0Z"
-            />
-          ))}
-          {[60, 96, 132, 168, 472, 508, 544, 580].map((x) => (
-            <path
-              key={x}
-              transform={"translate(" + x + " 128)"}
-              d="M0 0h20v22H0Zm10 0v22M0 33h20v22H0Zm10 0v22"
-            />
-          ))}
-        </svg>
-      </section>
       <section className="access">
+        <header>
+          <Brand />
+          {motion}
+        </header>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            if (busy) return;
             const values = new FormData(e.currentTarget);
             const credentials = {
               email: String(values.get("email")).trim(),
@@ -143,6 +125,7 @@ function Login({ loading }: { loading: boolean }) {
                   "Check your email to confirm your account, then sign in here.",
                 );
                 setRegister(false);
+                reveal(false);
                 setShowResend(true);
                 setCooldown(true);
               }
@@ -153,62 +136,88 @@ function Login({ loading }: { loading: boolean }) {
             }
           }}
         >
-          <h2>{register ? "Create account" : "Sign in"}</h2>
+          <h1 key={String(register)}>
+            {register ? "Create account" : "Welcome back"}
+            <em>.</em>
+          </h1>
           <p>
             {register
               ? "Use your school email to get started."
-              : "Enter your school account details."}
+              : "Sign in to your school’s finance workspace."}
           </p>
           <label>
             Email address
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              placeholder="name@school.edu"
-            />
+            <span className="fieldIcon">
+              <Mail />
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                placeholder="name@school.edu"
+              />
+            </span>
           </label>
-          <label>
-            Password
+          <label htmlFor="school-password">Password</label>
+          <div className="fieldIcon secret">
+            <LockKeyhole />
             <input
+              id="school-password"
+              placeholder={
+                register ? "At least 8 characters" : "Enter your password"
+              }
+              onKeyUp={(e) => showCaps(e.getModifierState("CapsLock"))}
+              onBlur={() => showCaps(false)}
               name="password"
-              type="password"
+              type={visible ? "text" : "password"}
               required
               minLength={register ? 8 : 1}
               autoComplete={register ? "new-password" : "current-password"}
             />
-          </label>
+            <button
+              type="button"
+              aria-label={visible ? "Hide password" : "Show password"}
+              onClick={() => reveal(!visible)}
+            >
+              {visible ? <EyeOff /> : <Eye />}
+            </button>
+          </div>
+          {caps && <small>Caps Lock is on</small>}
           {error && <p role="alert">{error}</p>}
           {notice && <p role="status">{notice}</p>}
-          <button disabled={loading || busy} className="primary">
-            {loading
-              ? "Connecting…"
-              : busy
-                ? "Please wait…"
-                : register
-                  ? "Create account"
-                  : "Sign in"}
-            <ArrowRight />
+          <button disabled={busy} className="primary" aria-busy={busy}>
+            {busy ? (
+              <>
+                <LoaderCircle className="spin" />
+                Please wait…
+              </>
+            ) : (
+              <>
+                {register ? "Create account" : "Sign in"}
+                <ArrowRight />
+              </>
+            )}
           </button>
           <button
             className="link"
             type="button"
             onClick={() => {
               setRegister(!register);
+              reveal(false);
               setShowResend(false);
               setError("");
               setNotice("");
             }}
             disabled={busy}
           >
-            {register ? "Already registered? Sign in" : "Create an account"}
+            {register ? "Already registered?" : "New to School ERP?"}{" "}
+            <strong>{register ? "Sign in" : "Create an account"}</strong>
           </button>
           {showResend && !register && (
             <button
               className="link"
               type="button"
-              disabled={busy || loading || cooldown}
+              disabled={busy || cooldown}
               onClick={async (e) => {
                 const input = e.currentTarget.form?.elements.namedItem("email");
                 if (
@@ -242,12 +251,22 @@ function Login({ loading }: { loading: boolean }) {
             </button>
           )}
         </form>
+        <span className="accessFoot">
+          School ERP <i /> Finance &amp; administration
+        </span>
       </section>
+      <Campus />
     </main>
   );
 }
 
-function Companies({ user }: { user: User }) {
+function Companies({
+  user,
+  display,
+}: {
+  user: User;
+  display: ReturnType<typeof useDisplay>;
+}) {
   const [companies, setCompanies] = useState<Company[]>();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
@@ -279,19 +298,18 @@ function Companies({ user }: { user: User }) {
             <Grid3X3 />
           </button>
         )}
-        <span className="brand">
-          <GraduationCap />
-          School ERP
-        </span>
+        <Brand />
 
         <span className="user">
-          <small>Environment</small>
+          <i aria-hidden="true" />
           {window.location.hostname === "school-erp-foundation.vercel.app" ||
           window.location.hostname ===
             "school-erp-foundation-abidnasim2016-7349.vercel.app"
             ? "Production"
             : "Preview"}
         </span>
+        {active && display.density}
+        {display.motion}
         <span className="badgeUser" title={user.email}>
           {user.email?.slice(0, 2).toUpperCase()}
         </span>
@@ -351,7 +369,7 @@ function Companies({ user }: { user: User }) {
           </button>
         </section>
       ) : (
-        !error && <p className="empty">Loading workspace…</p>
+        !error && <Loading />
       )}
       {adding && (
         <FormCard

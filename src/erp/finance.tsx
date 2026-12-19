@@ -1,5 +1,5 @@
 import { documentNo, reversedText } from "./model";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -13,6 +13,14 @@ import {
   Download,
   Search,
   CalendarDays,
+  Wallet,
+  TrendingUp,
+  Landmark,
+  Banknote,
+  ReceiptText,
+  SlidersHorizontal,
+  Pin,
+  CircleDollarSign,
 } from "lucide-react";
 import { dateLabel, money, today, type Workspace, type Posted } from "./model";
 import { FinanceInsights, calculate, bs, pl, tb, coa, cash } from "./reports";
@@ -64,7 +72,11 @@ type Common = {
     },
   ) => void;
 };
-type HomeProps = Common & { dates: Dates; setDates: (p: Dates) => void };
+type HomeProps = Common & {
+  userName?: string;
+  dates: Dates;
+  setDates: (p: Dates) => void;
+};
 export function PeriodSelect({
   data,
   dates,
@@ -101,6 +113,62 @@ export function PeriodSelect({
 const totalOpen = (list: Posted[]) =>
   list.reduce((s, d) => s + (d.remaining ?? 0), 0);
 const sum = (list: Posted[]) => list.reduce((s, d) => s + d.amount, 0);
+// Equal time intervals, based only on posted movements. Reconstruct invoice
+// balances at each cutoff so later payments and reversals stay in their period.
+export function balanceHistory(data: Workspace, dates: Dates) {
+  const days = data.documents.map((d) => d.posting_date).sort();
+  const from = dates.from || days[0],
+    end = dates.through || days.at(-1);
+  if (!from || !end || end <= from) return [];
+  const span = (Date.parse(end) - Date.parse(from)) / 86400000;
+  const steps = Math.min(span, 15);
+  return Array.from({ length: steps + 1 }, (_, index) => {
+    const through = new Date(
+      Date.parse(from) + 86400000 * Math.round((span * index) / steps),
+    )
+      .toISOString()
+      .slice(0, 10);
+    const r = calculate(data.accounts, data.documents, from, through);
+    const docs = atDate(data.documents, through);
+    return [
+      r.liquid.reduce((sum, x) => sum + x.closing, 0),
+      totalOpen(docs.filter((d) => d.kind === "Invoice")),
+      totalOpen(docs.filter((d) => d.kind === "Purchase")),
+      r.income - r.expenses,
+    ];
+  });
+}
+function Movement({ values }: { values: number[] }) {
+  const lo = Math.min(...values),
+    hi = Math.max(...values);
+  if (values.length < 2 || lo === hi) return null;
+  const points = values
+    .map((n, i) =>
+      [
+        2 + (84 * i) / (values.length - 1),
+        28 - (24 * (n - lo)) / (hi - lo),
+      ].join(","),
+    )
+    .join(" ");
+  return (
+    <svg className="movement" aria-hidden="true" viewBox="0 0 88 32">
+      <polygon
+        points={"2,32 " + points + " 86,32"}
+        fill="currentColor"
+        opacity=".095"
+      />
+      <polyline
+        points={points}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        pathLength={1}
+      />
+    </svg>
+  );
+}
 export function FinanceHome(props: HomeProps) {
   const { docs, data, go, drill, enter, open, dates, setDates } = props;
   const prefs = data.personal ?? personalDefaults,
@@ -136,7 +204,13 @@ export function FinanceHome(props: HomeProps) {
   const lateBills = owed.filter((d) => overdue(d, cutoff));
   const lateInvoices = due.filter((d) => overdue(d, cutoff));
   const posting = data.role !== "Viewer";
+  const series = useMemo(
+    () => (has("Balances") ? balanceHistory(data, dates) : []),
+    [data, dates.from, dates.through],
+  );
   const kpi = (
+    index: number,
+    Icon: typeof Wallet,
     title: string,
     amount: number,
     hint: string,
@@ -144,11 +218,17 @@ export function FinanceHome(props: HomeProps) {
   ) => (
     <button className="moneyTile" onClick={click}>
       <span>
+        <i>
+          <Icon />
+        </i>
         {title}
-        <ArrowRight />
+        <ArrowUpRight />
       </span>
       <strong>₹{money(amount)}</strong>
-      <small>{hint}</small>
+      <small>
+        {hint}
+        <Movement values={series.map((s) => s[index]!)} />
+      </small>
     </button>
   );
   const task = (
@@ -180,6 +260,7 @@ export function FinanceHome(props: HomeProps) {
   return (
     <div className="financeHome">
       <div className="bcShortcuts">
+        <Pin aria-label="Shortcuts" />
         {prefs.shortcuts
           .filter((p) => p !== "User Setup" || data.role === "Owner")
           .map((p) => (
@@ -187,11 +268,27 @@ export function FinanceHome(props: HomeProps) {
               {titleFor(p, data)}
             </button>
           ))}
-        <button onClick={() => go(settingsPage)}>Customise</button>
+        <button onClick={() => go(settingsPage)}>
+          <SlidersHorizontal />
+          Customise
+        </button>
       </div>
       <section className="financeHeading">
-        <h1>Finance</h1>
+        <div className="titleBlock">
+          <h1>Finance overview</h1>
+          <p>
+            {props.userName ? props.userName.split(" ")[0] + " · " : ""}
+            {new Date(today() + "T00:00:00Z").toLocaleDateString("en-IN", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+              timeZone: "UTC",
+            })}
+          </p>
+        </div>
         <div className="overviewScope">
+          <CalendarDays />
           <select
             aria-label="Reporting period"
             value={
@@ -217,21 +314,32 @@ export function FinanceHome(props: HomeProps) {
       {has("Balances") && (
         <div className="financeMetrics">
           {kpi(
+            0,
+            Wallet,
             "Cash & bank",
             r.liquid.reduce((s, x) => s + x.closing, 0),
             boundary,
             () => drill(cash, dates),
           )}
           {kpi(
+            1,
+            ArrowDownLeft,
             "Receivables",
             totalOpen(due),
-            due.length + " open invoices",
+            due.length === 1 ? "1 open invoice" : due.length + " open invoices",
             () => drill(arPage, { view: "Open entries", through }),
           )}
-          {kpi("Payables", totalOpen(owed), owed.length + " open bills", () =>
-            drill(apPage, { view: "Open entries", through }),
+          {kpi(
+            2,
+            ArrowUpRight,
+            "Payables",
+            totalOpen(owed),
+            owed.length === 1 ? "1 open bill" : owed.length + " open bills",
+            () => drill(apPage, { view: "Open entries", through }),
           )}
           {kpi(
+            3,
+            TrendingUp,
             shared.result,
             r.income - r.expenses,
             from
@@ -258,6 +366,7 @@ export function FinanceHome(props: HomeProps) {
       )}
       {posting && has("Quick actions") && (
         <div className="financeActions">
+          <strong>Quick actions</strong>
           {quickActions.map(([title, Icon]) => (
             <button className="link" key={title} onClick={() => enter(title)}>
               <Icon />
@@ -266,9 +375,11 @@ export function FinanceHome(props: HomeProps) {
           ))}
           <i />
           <button className="link" onClick={() => go("Cash Receipt Journals")}>
+            <ReceiptText />
             Apply receipt
           </button>
           <button className="link" onClick={() => go("Payment Journals")}>
+            <Banknote />
             Pay bills
           </button>
           <button className="link" onClick={() => go(bankPage)}>
@@ -296,6 +407,9 @@ export function FinanceHome(props: HomeProps) {
                     : drill(cash, { ...dates, account: x.a.code })
                 }
               >
+                <i>
+                  {x.a.purpose === "Bank" ? <Landmark /> : <CircleDollarSign />}
+                </i>
                 <span>
                   {x.a.name}
                   <small>
@@ -404,7 +518,7 @@ export function FinanceHome(props: HomeProps) {
         )}
       </div>
       {has("Recent transactions") && (
-        <>
+        <section className="recentPanel">
           <div className="activityTitle">
             <h2>Recent transactions</h2>
             <button className="link" onClick={() => drill(dayBook, dates)}>
@@ -412,7 +526,7 @@ export function FinanceHome(props: HomeProps) {
             </button>
           </div>
           <DayRows docs={nominated.slice(0, 8)} open={open} data={data} />
-        </>
+        </section>
       )}
       {has("Six-month trend") && (
         <details className="trend">
@@ -477,7 +591,11 @@ function DayRows({
                 </button>
               </td>
               <td>{reversedText(d)}</td>
-              <td>{d.kind}</td>
+              <td>
+                <span className="docType" data-kind={d.kind}>
+                  {d.kind}
+                </span>
+              </td>
               <td title={d.memo}>{d.memo}</td>
               {[true, false].map((side) => (
                 <td key={String(side)} title={accounts(d, side)}>
@@ -752,7 +870,11 @@ export function Book(
                           </button>
                         </td>
                         <td>{reversedText(d)}</td>
-                        <td>{d.kind}</td>
+                        <td>
+                          <span className="docType" data-kind={d.kind}>
+                            {d.kind}
+                          </span>
+                        </td>
                         <td title={d.memo}>{d.memo}</td>
                         <td>{accounts.map((a) => names.get(a)).join(" / ")}</td>
                         <td className="num">{net > 0 ? money(net) : "–"}</td>

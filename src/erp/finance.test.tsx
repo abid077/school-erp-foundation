@@ -1,3 +1,4 @@
+import { balanceHistory } from "./finance";
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -192,4 +193,12 @@ describe("Finance", () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+it("uses opening cash and only the selected period's profit in the dashboard trends", () => {
+  const dates = { from: "2026-07-01", through: "2026-07-31" };
+  const history = balanceHistory({ ...demo, documents: docs }, dates);
+  expect(history[0]).toEqual([10000, 0, 0, 0]);
+  expect(history.at(-1)).toEqual([9600, 0, 0, -400]);
+  expect(balanceHistory(demo, { ...dates, from: dates.through })).toEqual([]);
 });

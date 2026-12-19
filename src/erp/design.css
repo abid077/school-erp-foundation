@@ -1,0 +1,1813 @@
+/* School ERP | shared type, ink and motion */
+.erp {
+  --teal: #096d5f;
+  --dark: #064f46;
+  --pale: #e3f4ec;
+  --rule: #dee6e4;
+  --muted: #586d70;
+  --ink: #142f35;
+  --paper: #f4f7f6;
+  --lift: 0 2px 4px #123a3305, 0 6px 22px #14343304;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --gutter: clamp(18px, 3.2vw, 72px);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+.erp :is(input, select, button, textarea) {
+  font-family: inherit;
+  accent-color: var(--teal);
+}
+.erp :focus-visible {
+  outline: 3px solid #12a88e;
+  outline-offset: 2px;
+}
+.erp kbd {
+  font-weight: 500;
+  line-height: 1.45;
+  font-family: inherit;
+  font-size: 11px;
+  color: #486467;
+  border-radius: 5px;
+  border: 1px solid #d8e2df;
+  box-shadow: 0 1px 0 var(--rule);
+  padding: 1px 5px;
+  background: white;
+}
+.erp .brand {
+  font-weight: 680;
+  letter-spacing: -0.04em;
+  gap: 10px;
+  font-size: 21px;
+}
+.erp .brand img {
+  flex: none;
+}
+.erp :is(button, summary) {
+  border-radius: 8px;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    box-shadow 0.18s,
+    transform 0.18s var(--ease);
+}
+.erp button:not(:disabled):active {
+  transform: scale(0.98);
+}
+.erp .primary {
+  background: var(--teal);
+  color: white;
+  box-shadow:
+    inset 0 1px 0 #ffffff21,
+    0 2px 3px #154a3c1a;
+}
+.erp .primary:hover:not(:disabled) {
+  background: #075649;
+  color: white;
+  box-shadow: 0 4px 12px #07352e22;
+}
+.erp :is(input, select, textarea):not([type="checkbox"], [type="radio"]) {
+  border-radius: 7px;
+  border-color: #c7d4d1;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.erp :is(input, select, textarea):not([type="checkbox"], [type="radio"]):focus {
+  border-color: #0e8974;
+  box-shadow: 0 0 0 3px #1390771b;
+  outline: none;
+}
+.erp input::placeholder {
+  color: #758587;
+  opacity: 1;
+}
+.erp [role="alert"],
+.erp [role="status"] {
+  border-radius: 9px;
+  gap: 8px;
+  animation: appear 0.22s var(--ease);
+  font-size: 14px;
+}
+.erp [role="alert"] {
+  background: #fff0e6;
+  color: #922e13;
+}
+.erp ::selection {
+  color: #0a463a;
+  background: #b7f1d9;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-105%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -180% 0;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes drift {
+  to {
+    transform: translateX(30px);
+  }
+}
+@keyframes sail {
+  to {
+    transform: translate(42px, -15px);
+  }
+}
+@keyframes water {
+  to {
+    transform: translate(14px, 2px);
+    opacity: 0.65;
+  }
+}
+@keyframes veil {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes expandBar {
+  from {
+    transform: scaleY(0);
+  }
+}
+.erp .spin,
+.erp .busyDot {
+  animation: spin 0.84s linear infinite;
+}
+.erp .busyDot {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #c4ded9;
+  border-top-color: var(--teal);
+  border-radius: 50%;
+  margin-left: auto;
+}
+.erp .refreshLine,
+.erp .loadLabel i {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: #13886d1f;
+  overflow: hidden;
+}
+.erp .refreshLine:before,
+.erp .loadLabel i:before {
+  content: "";
+  display: block;
+  width: 34%;
+  height: 100%;
+  background: #28be98;
+  animation: sweep 1.36s ease-in-out infinite;
+}
+.erp .loader[role="status"] {
+  display: block;
+  background: transparent;
+  padding: 24px var(--gutter);
+  color: var(--ink);
+  margin: 0;
+}
+.erp .loader.sessionLoader {
+  display: grid;
+  place-content: center;
+  min-height: 100dvh;
+  background: #fbfcf8;
+}
+.erp .loadLabel {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 14px;
+  font-weight: 600;
+}
+.erp .loadLabel i {
+  position: absolute;
+  bottom: 0;
+  top: auto;
+  border-radius: 8px;
+}
+.erp .skeleton {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 28px;
+}
+.erp .skeleton > div {
+  height: 144px;
+  border-radius: 16px;
+  background: linear-gradient(100deg, #e4ece9 25%, #f3f7f6 46%, #e4ece9 68%);
+  background-size: 230% 100%;
+  animation: shimmer 2s linear infinite;
+}
+.erp .skeleton > div:nth-child(n + 5) {
+  height: 230px;
+  grid-column: span 2;
+}
+.erp .skeleton > div:nth-child(n + 7) {
+  height: 46px;
+  grid-column: 1/-1;
+}
+
+/* Arrival */
+.erp .welcome {
+  display: grid;
+  grid-template-columns: minmax(420px, 0.92fr) 1.08fr;
+  min-height: 100dvh;
+  padding: 18px;
+  background: #fcfcf9;
+}
+.erp .access {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: clamp(12px, 2.3vw, 40px) clamp(34px, 4.6vw, 92px)
+    clamp(8px, 1.8vw, 32px) clamp(24px, 3.4vw, 70px);
+}
+.erp .access header,
+.erp .accessFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.erp .access .motionSwitch {
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  width: 35px;
+  color: var(--muted);
+}
+.erp .access .motionSwitch svg {
+  stroke-width: 2;
+  width: 14px;
+  height: 14px;
+}
+.erp .access form {
+  width: min(100%, 400px);
+  margin: auto;
+  padding: 58px 0;
+  animation: appear 0.55s var(--ease);
+}
+.erp .access h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-stretch: normal;
+  color: #113f39;
+  font-size: clamp(40px, 3.95vw, 66px);
+  letter-spacing: -0.06em;
+  line-height: 1.13;
+  font-weight: 400;
+  animation: appear 0.33s var(--ease);
+}
+.erp .access h1 em {
+  color: #dd6a3a;
+  font-style: normal;
+}
+.erp .access h1 + p {
+  font-size: 15px;
+  margin: 12px 0 38px;
+  line-height: 1.55;
+}
+.erp .access label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #243e3d;
+  margin: 0 0 8px;
+  gap: 8px;
+}
+.erp .access label:first-of-type {
+  margin-bottom: 22px;
+}
+.erp .fieldIcon {
+  display: flex;
+  position: relative;
+  align-items: center;
+}
+.erp .fieldIcon input:not([type="checkbox"]) {
+  border-radius: 11px;
+  height: 52px;
+  font-weight: 400;
+  padding: 0 44px 0 46px;
+  background: white;
+  color: var(--ink);
+  font-size: 15px;
+  box-shadow: 0 2px 3px #0e553807;
+}
+.erp .fieldIcon > svg {
+  position: absolute;
+  left: 16px;
+  color: #64827e;
+  pointer-events: none;
+  width: 18px;
+  height: 18px;
+}
+.erp .fieldIcon:focus-within > svg {
+  color: var(--teal);
+}
+.erp .fieldIcon button {
+  position: absolute;
+  right: 7px;
+  color: var(--muted);
+}
+.erp .access form > .primary {
+  height: 52px;
+  border-radius: 11px;
+  margin: 30px 0 15px;
+  font-size: 16px;
+  justify-content: center;
+  gap: 10px;
+  background: #096754;
+}
+.erp .access .primary svg {
+  transition: transform 0.18s var(--ease);
+}
+.erp .access .primary:hover svg {
+  transform: translateX(4px);
+}
+.erp .access form > .link {
+  margin: 6px auto;
+  justify-content: center;
+  font-size: 14px;
+  color: #566964;
+  gap: 6px;
+  font-weight: 400;
+  white-space: normal;
+  min-height: 36px;
+}
+.erp .access form > .link strong {
+  color: var(--teal);
+  font-weight: 650;
+}
+.erp .access form > [role] {
+  margin: 16px 0 0;
+}
+.erp .accessFoot {
+  gap: 10px;
+  justify-content: flex-start;
+  color: #677976;
+  font-size: 12px;
+}
+.erp .accessFoot i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #c87744;
+}
+.erp .campus {
+  --sky: #86c6c1;
+  --haze: #ffdb9e;
+  --cloud: #fff6da;
+  --hill: #cfad83;
+  --ridge: #749e8b;
+  --mid: #407f72;
+  --pine: #1b6158;
+  --deep: #103e40;
+  --wall: #e79f66;
+  --trim: #ffe6ac;
+  --roof: #284858;
+  --tile: #ca6741;
+  --pane: #376064;
+  --shadow: #ad6440;
+  --water: #e5ba73;
+  --leaf: #d8873d;
+  --lawn: #99ae65;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #d7e3d1;
+  animation: veil 0.65s ease-out;
+}
+.erp .campus.dusk {
+  --sky: #101e42;
+  --haze: #b57683;
+  --cloud: #bb9bb9;
+  --hill: #665882;
+  --ridge: #43496a;
+  --mid: #2b4759;
+  --pine: #173749;
+  --deep: #0b2031;
+  --wall: #b7725f;
+  --trim: #f5b57e;
+  --roof: #182b43;
+  --tile: #68435c;
+  --pane: #ffda82;
+  --shadow: #74404d;
+  --water: #c58473;
+  --leaf: #66405a;
+  --lawn: #588978;
+}
+.erp .campus svg.campusArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke-width: 1;
+  display: block;
+  max-width: none;
+}
+.erp .campusArt :is(stop, path, use, g, rect) {
+  transition:
+    stop-color 0.85s,
+    fill 0.85s,
+    stroke 0.85s;
+}
+.erp .orbit {
+  transition: transform 1s var(--ease) !important;
+  transform-origin: 288px 288px;
+}
+.erp .dusk .orbit {
+  transform: translate(310px, -156px) scale(0.43);
+}
+.erp .campus .stars {
+  opacity: 0;
+  transition: opacity 1s;
+}
+.erp .dusk .stars {
+  opacity: 0.9;
+}
+.erp .cloudDrift {
+  animation: drift 14s ease-in-out infinite alternate;
+}
+.erp .flock {
+  animation: sail 8s ease-in-out infinite alternate;
+}
+.erp .ripples {
+  animation: water 3.6s ease-in-out infinite alternate;
+}
+.erp .skySwitch {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  border: 1px solid #ffffff66;
+  background: #122f38bb;
+  color: white;
+  border-radius: 50%;
+  width: 43px;
+  height: 43px;
+  backdrop-filter: blur(8px);
+}
+.erp .skySwitch:hover {
+  background: #fff;
+  color: var(--dark);
+}
+@media (max-width: 800px) {
+  .erp .welcome {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+  }
+  .erp .campus {
+    order: -1;
+    min-height: 145px;
+    height: 25svh;
+    max-height: 255px;
+    border-radius: 16px;
+  }
+  .erp .campus svg.campusArt {
+    height: 150%;
+    top: -7%;
+  }
+  .erp .skySwitch {
+    right: 12px;
+    bottom: 12px;
+    height: 36px;
+    width: 36px;
+  }
+  .erp .access {
+    margin: auto;
+    width: min(100%, 504px);
+    flex: 1;
+    padding: 20px 15px 8px;
+  }
+  .erp .access form {
+    padding: 30px 0;
+  }
+  .erp .access h1 + p {
+    margin: 8px 0 22px;
+  }
+  .erp .access .primary {
+    margin-top: 22px;
+  }
+  .erp .accessFoot {
+    display: none;
+  }
+  .erp .fieldIcon input:not([type="checkbox"]) {
+    font-size: 16px;
+  }
+  .erp .skeleton {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* Workspace frame */
+@media screen {
+  .erp .appbar {
+    height: 54px;
+    min-height: 54px;
+    background: #102e33;
+    color: #f8fff9;
+    padding: 0 var(--gutter);
+    gap: 9px;
+  }
+  .erp .appbar .brand {
+    gap: 10px;
+    font-size: 17px;
+    letter-spacing: -0.035em;
+  }
+  .erp .appbar .brand img {
+    width: 31px;
+    height: 31px;
+  }
+  .erp .appbar .user {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 12px;
+    color: #d2e9e3;
+    margin-right: 14px;
+  }
+  .erp .user i {
+    width: 7px;
+    height: 7px;
+    background: #7ce7b7;
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px #89ebbd15;
+  }
+  .erp .appbar button {
+    min-width: 33px;
+    color: #cbdfdc;
+    padding: 6px;
+  }
+  .erp .appbar button[aria-pressed="true"] {
+    background: #ffffff24;
+    color: white;
+  }
+  .erp .appbar button[aria-label="Explore pages"] {
+    margin-left: -7px;
+  }
+  .erp .appbar .badgeUser {
+    border: none;
+    display: grid;
+    background: #ffdbad;
+    color: #553714;
+    font-weight: 650;
+    margin-inline: 6px;
+  }
+  .erp nav {
+    background: white;
+    min-height: 54px;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 1px 3px #0f3c2d03;
+  }
+  .erp nav .schoolName {
+    font-size: 17px;
+    letter-spacing: -0.03em;
+    max-width: 18vw;
+    border-color: var(--rule);
+  }
+  .erp nav summary,
+  .erp nav > button {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #42595d;
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  .erp nav summary svg:first-child {
+    color: #5c7979;
+    width: 16px !important;
+  }
+  .erp nav summary svg:last-child {
+    width: 13px !important;
+    transition: transform 0.18s;
+  }
+  .erp nav details[open] summary svg:last-child {
+    transform: rotate(180deg);
+  }
+  .erp nav .active,
+  .erp nav details[open] summary,
+  .erp nav > button:hover,
+  .erp nav summary:hover {
+    background: #e5f4ed;
+    color: var(--dark);
+  }
+  .erp nav .active svg:first-child {
+    color: var(--teal);
+  }
+  .erp nav .tell {
+    font-size: 13px;
+    gap: 8px;
+    background: #f3f6f5;
+    min-width: 140px;
+    border: 1px solid #dfe7e5;
+    color: #385654;
+  }
+  .erp .tell kbd {
+    margin-left: auto;
+  }
+  .erp nav details[open] > div.moduleMenu {
+    border-radius: 12px;
+    border: 1px solid var(--rule);
+    box-shadow:
+      0 18px 58px #112f3724,
+      0 2px 7px #112f370b;
+    animation: appear 0.18s var(--ease);
+    padding: 12px;
+    top: calc(100% + 5px);
+  }
+  .erp nav .moduleMenu section > strong,
+  .erp .navResults h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+    color: #69807e;
+    border: 0;
+    margin-bottom: 3px;
+  }
+  .erp nav details .moduleMenu button {
+    font-size: 13.5px;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+  .erp nav details .moduleMenu button:hover {
+    color: var(--teal);
+  }
+  .erp .work {
+    padding-bottom: 36px;
+  }
+  .erp
+    .work
+    > :is(
+      .financeHome,
+      .financeBook,
+      .reportPage,
+      .heading,
+      .worksheet,
+      .gridbox,
+      .register,
+      .accountReview,
+      .financeSettings,
+      .packageForm
+    ) {
+    animation: appear 0.25s var(--ease);
+  }
+  .erp .work > .heading {
+    gap: 12px;
+    padding-block: 20px 13px;
+    flex-wrap: wrap;
+  }
+  .erp .work > .heading h1 {
+    font-weight: 620;
+    font-size: clamp(22px, 2vw, 29px);
+    letter-spacing: -0.04em;
+  }
+  .erp .heading > button:first-child {
+    border: 1px solid var(--rule);
+    background: white;
+  }
+  .erp .work > .heading span {
+    font-size: 12px;
+  }
+  .erp .first {
+    border: 1px solid var(--rule);
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: var(--lift);
+    animation: appear 0.3s var(--ease);
+  }
+  .erp .first h1 {
+    font-weight: 600;
+    margin-top: 8px;
+  }
+  .erp .work > [role="status"] {
+    background: #dff4e9;
+    margin: 10px 0;
+    color: #064b3d;
+  }
+  .erp .work > [role="status"] button {
+    min-height: 24px;
+    padding: 2px;
+  }
+  .erp .financeHome {
+    max-width: 1620px;
+    margin-inline: auto;
+  }
+  .erp .financeHome .bcShortcuts {
+    gap: 16px;
+    flex-wrap: nowrap;
+    min-height: 43px;
+    padding: 4px 0;
+    scrollbar-width: thin;
+    border-bottom: 1px solid var(--rule);
+    color: var(--teal);
+  }
+  .erp .bcShortcuts > svg {
+    width: 14px;
+    height: 14px;
+    transform: rotate(35deg);
+  }
+  .erp .financeHome .bcShortcuts button {
+    background: none;
+    color: #3d5d5c;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .erp .financeHome .bcShortcuts button:last-child {
+    font-weight: 600;
+    color: var(--teal);
+    gap: 7px;
+  }
+  .erp .financeHome .bcShortcuts button:last-child svg {
+    height: 15px;
+  }
+  .erp .financeHeading {
+    margin: 22px 0 21px;
+    gap: 12px;
+  }
+  .erp .titleBlock {
+    margin-right: auto;
+    min-width: 0;
+  }
+  .erp .financeHeading h1 {
+    font-size: clamp(25px, 2.3vw, 36px);
+    font-weight: 620;
+    letter-spacing: -0.05em;
+    color: #15353a;
+  }
+  .erp .titleBlock p {
+    margin: 3px 0 0;
+    color: #647979;
+    font-size: 13px;
+  }
+  .erp .overviewScope {
+    position: relative;
+  }
+  .erp .overviewScope svg {
+    left: 12px;
+    position: absolute;
+    pointer-events: none;
+    color: var(--teal);
+  }
+  .erp .financeHeading .overviewScope select {
+    padding-left: 37px;
+    border-radius: 10px;
+    width: auto;
+    border-color: #d2ddda;
+    font-size: 14px;
+  }
+  .erp .financeHeading .primary,
+  .erp .financeHeading select {
+    height: 40px;
+    border-radius: 10px;
+  }
+  .erp .financeMetrics {
+    gap: clamp(12px, 1.25vw, 22px);
+  }
+  .erp .financeHome .moneyTile {
+    --accent: var(--teal);
+    --tint: #e4f5ee;
+    background: white;
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    box-shadow: var(--lift);
+    padding: 17px clamp(16px, 1.45vw, 26px) 15px;
+    gap: 10px;
+    overflow: hidden;
+    position: relative;
+    min-height: 146px;
+    animation: appear 0.42s var(--ease) backwards;
+  }
+  .erp .financeHome .moneyTile:nth-child(3) {
+    --accent: #af532c;
+    --tint: #ffefe2;
+    animation-delay: 0.09s;
+  }
+  .erp .financeHome .moneyTile:nth-child(4) {
+    --accent: #6651ac;
+    --tint: #efecfc;
+    animation-delay: 0.13s;
+  }
+  .erp .financeHome .moneyTile:nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .erp .financeHome .moneyTile:first-child {
+    --accent: #aff3d5;
+    --tint: #ffffff21;
+    background: linear-gradient(122deg, #075647, #0b7465);
+    border-color: #086456;
+    color: white;
+  }
+  .erp .moneyTile:first-child:before {
+    position: absolute;
+    content: "";
+    inset: -100% -30% -90% 35%;
+    background: repeating-radial-gradient(
+      ellipse at 100% 48%,
+      transparent 0 9px,
+      #b9ffe620 10px,
+      transparent 11px 14px
+    );
+    transform: rotate(-30deg);
+    mask-image: linear-gradient(90deg, transparent, #000);
+    pointer-events: none;
+  }
+  .erp .financeHome .moneyTile:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 9px 22px #224c4012;
+    border-color: #a0c5b8;
+  }
+  .erp .moneyTile > span,
+  .erp .moneyTile small {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    justify-content: flex-start;
+  }
+  .erp .moneyTile span {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .erp .moneyTile span i,
+  .erp .financeRow i {
+    background: var(--tint);
+    color: var(--accent);
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .erp .moneyTile span > svg {
+    margin-left: auto;
+    opacity: 0.52;
+    transition: transform 0.22s;
+  }
+  .erp .moneyTile:hover span > svg {
+    transform: translate(2px, -2px);
+    opacity: 1;
+  }
+  .erp .moneyTile strong {
+    letter-spacing: -0.045em;
+    font-size: clamp(23px, 2.05vw, 34px);
+    font-weight: 630;
+    position: relative;
+    line-height: 1.18;
+  }
+  .erp .moneyTile small {
+    border: none;
+    color: #607477;
+    font-size: 12px;
+    padding: 0;
+    min-height: 28px;
+    font-weight: 400;
+  }
+  .erp .moneyTile:first-child small {
+    color: #cef3e6;
+  }
+  .erp .moneyTile svg.movement {
+    width: 28%;
+    height: 29px;
+    color: var(--accent);
+    margin-left: auto;
+  }
+  .erp .moneyTile svg.movement polyline {
+    stroke-dasharray: 1;
+    animation: draw 0.75s 0.2s ease-out backwards;
+  }
+  .erp .financeHome .financeActions {
+    gap: 5px 10px;
+    border: none;
+    margin: 14px 0;
+    padding: 0;
+  }
+  .erp .financeActions strong {
+    font-size: 13px;
+    font-weight: 600;
+    margin-right: 5px;
+  }
+  .erp .financeActions .link {
+    background: white;
+    min-height: 34px;
+    color: #284e4b;
+    gap: 7px;
+    font-size: 13px;
+    padding: 6px 11px;
+    border: 1px solid var(--rule);
+  }
+  .erp .financeActions .link svg {
+    color: var(--teal);
+    width: 16px;
+    height: 16px;
+  }
+  .erp .financeActions .link:hover {
+    background: var(--pale);
+    text-decoration: none;
+    border-color: #b9d9cb;
+  }
+  .erp .financeActions i {
+    border-color: #c9d7d3;
+    margin-inline: 4px;
+  }
+  .erp .financeColumns {
+    gap: clamp(12px, 1.25vw, 22px);
+    margin: 18px 0;
+  }
+  .erp .financeColumns section,
+  .erp .recentPanel,
+  .erp .trend,
+  .erp .insights > div {
+    background: white;
+    border: 1px solid var(--rule);
+    border-radius: 15px;
+    box-shadow: var(--lift);
+    padding: 14px clamp(14px, 1.4vw, 23px);
+    min-width: 0;
+  }
+  .erp .financeColumns section {
+    animation: appear 0.38s 0.1s var(--ease) backwards;
+  }
+  .erp .financeHome .activityTitle {
+    display: flex;
+    gap: 5px 10px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    border-bottom: none;
+    padding-bottom: 8px;
+    margin: 0 0 6px;
+  }
+  .erp .financeHome .activityTitle h2 {
+    font-size: 16px;
+    font-weight: 640;
+    letter-spacing: -0.025em;
+    margin-right: auto;
+  }
+  .erp .financeHome .activityTitle .link {
+    font-size: 12px;
+    gap: 2px;
+    font-weight: 560;
+  }
+  .erp .financeHome .activityTitle .link svg {
+    width: 14px;
+  }
+  .erp .financeHome .financeRow,
+  .erp .financeHome .activityTile.financeTask,
+  .erp .financeHome .barMetric {
+    border-color: #e9eeed;
+    padding: 10px 4px;
+    border-radius: 0;
+    color: #2a4145;
+    font-size: 13.5px;
+  }
+  .erp .financeHome .financeRow {
+    gap: 11px;
+    justify-content: flex-start;
+  }
+  .erp .financeHome .financeRow i {
+    color: var(--teal);
+    background: #ebf5f1;
+  }
+  .erp .financeHome .financeRow > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .erp .financeColumns small {
+    font-size: 12px;
+    color: #657778;
+  }
+  .erp .financeHome .financeTask b {
+    font-size: 12px;
+    color: #354e50;
+    min-width: 27px;
+    border-radius: 6px;
+    background: #eef4f3;
+    text-align: center;
+    padding: 4px 6px;
+    font-weight: 600;
+  }
+  .erp .financeHome .activityTile.financeTask {
+    padding-block: 9px;
+    gap: 6px;
+  }
+  .erp .financeHome .financeTask.needsReview b {
+    background: #fff0e7;
+    color: #a5411c;
+  }
+  .erp .financeHome .financeRow:hover,
+  .erp .financeHome .barMetric:hover,
+  .erp .financeHome .activityTile.financeTask:hover {
+    background: #f3f9f6;
+  }
+  .erp .financeHome .barMetric {
+    padding-block: 15px;
+  }
+  .erp .moneyTrack,
+  .erp .moneyTrack i {
+    border-radius: 9px;
+    height: 9px;
+  }
+  .erp .moneyTrack {
+    margin-top: 11px;
+  }
+  .erp .moneyTrack i {
+    background: #16846f;
+    transform-origin: left;
+    animation: grow 0.62s 0.14s var(--ease) backwards;
+  }
+  .erp .barMetric + .barMetric .moneyTrack i {
+    background: #e99b68;
+  }
+  .erp .financeColumns section > small {
+    margin: 13px 4px 3px;
+  }
+  .erp .recentPanel {
+    padding-bottom: 8px;
+    animation: appear 0.4s 0.16s var(--ease) backwards;
+  }
+  .erp .recentPanel .scroll {
+    overflow: auto;
+  }
+  .erp .trend {
+    padding-top: 8px;
+  }
+  .erp .trend summary {
+    border: 0;
+    font-size: 16px;
+    font-weight: 600;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  .erp .trend summary:before {
+    content: "+";
+    color: var(--teal);
+    font-size: 19px;
+  }
+  .erp .trend[open] summary:before {
+    content: "−";
+  }
+  .erp .trend .insights {
+    margin: 12px 0;
+    gap: 12px;
+  }
+  .erp .insights .key span:first-child:before,
+  .erp .insights .key span + span:before {
+    border-radius: 50%;
+    background: #16846f;
+  }
+  .erp .insights .key span + span:before {
+    background: #e99b68;
+  }
+  .erp .monthly rect:not(:first-child) {
+    rx: 3px;
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: expandBar 0.4s var(--ease);
+  }
+  .erp .monthly rect:nth-child(2) {
+    fill: #16846f;
+  }
+  .erp .monthly rect:nth-child(3) {
+    fill: #e99b68;
+  }
+  .erp .docType {
+    font-size: 12px;
+    border-radius: 6px;
+    padding: 3px 8px;
+    color: #3c5f75;
+    background: #eaf2f7;
+  }
+  .erp .docType[data-kind="Receipt"],
+  .erp .docType[data-kind="Invoice"] {
+    color: #0f6751;
+    background: #e5f5ec;
+  }
+  .erp .docType[data-kind="Payment"],
+  .erp .docType[data-kind="Purchase"] {
+    color: #965226;
+    background: #fcf1e6;
+  }
+  .erp .docType[data-kind="Reversal"] {
+    color: #6c4686;
+    background: #f4ebfb;
+  }
+}
+
+/* List pages, journals and reports */
+@media screen {
+  .erp aside.campus {
+    border: 0;
+    padding: 0;
+  }
+  .erp .periodSelect {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .erp .financeBook .periodSelect svg {
+    color: var(--teal);
+  }
+  .erp
+    :is(
+      .scroll,
+      .ledgerScroll,
+      .ribbon,
+      .bcShortcuts,
+      .command,
+      .views,
+      .navResults,
+      .sheet
+    ) {
+    scrollbar-color: #a8bdb8 transparent;
+    scrollbar-width: thin;
+  }
+  .erp
+    :is(
+      .command,
+      .ribbon,
+      .gridbox,
+      .views,
+      .ledgerMain,
+      .reportBody > .scroll,
+      .worksheetBody aside,
+      .reportBody aside,
+      .settingsLayout section,
+      .accountReview .scroll,
+      .financeBook > .scroll,
+      .journalGrid,
+      .reportTotals,
+      .bookTotals,
+      .recordStats
+    ) {
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    box-shadow: var(--lift);
+    background: white;
+    min-width: 0;
+  }
+  .erp .work .command,
+  .erp .ribbon {
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  .erp .work .ribbon {
+    margin-top: 12px;
+  }
+  .erp .ribbon strong {
+    color: var(--ink);
+    font-weight: 650;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+    padding-inline: 6px;
+  }
+  .erp .ribbon button:first-of-type {
+    border: 0;
+    background: var(--pale);
+    padding-inline: 9px;
+  }
+  .erp .ribbon button,
+  .erp .command button,
+  .erp .tools button {
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .erp .ribbon button:not(.primary):hover,
+  .erp .command button:not(.primary):hover,
+  .erp .views button:hover,
+  .erp .views summary:hover {
+    color: var(--dark);
+    background: #ebf5f1;
+  }
+  .erp .register:not(.wide) {
+    height: calc(100dvh - 108px);
+  }
+  .erp .register.wide {
+    background: var(--paper);
+  }
+  .erp .work:has(> .register) {
+    padding-bottom: 0;
+  }
+  .erp .ledgerBody {
+    gap: 14px;
+    padding-block: 12px;
+  }
+  .erp .ledgerMain {
+    overflow: hidden;
+  }
+  .erp .views,
+  .erp .settingsLayout section,
+  .erp .worksheetBody aside,
+  .erp .reportBody aside {
+    padding: 14px;
+  }
+  .erp .views > div {
+    margin-bottom: 8px;
+  }
+  .erp .views button,
+  .erp .views summary {
+    font-size: 13px;
+    color: #385858;
+    padding: 4px 7px;
+    line-height: 1.35;
+  }
+  .erp .register .views button.picked,
+  .erp .views .filterTag {
+    background: #e4f4ed;
+    color: var(--dark);
+    text-decoration: none;
+  }
+  .erp .views details,
+  .erp .views details:last-of-type {
+    border-color: var(--rule);
+  }
+  .erp .views label,
+  .erp .fields label {
+    color: #415c60;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+  .erp .ledgerBody .views input,
+  .erp .ledgerBody .views select {
+    height: 33px;
+  }
+  .erp .find {
+    border: 1px solid #cad8d4;
+    background: white;
+    border-radius: 9px;
+    color: var(--teal);
+    max-width: 100%;
+  }
+  .erp .find:focus-within {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 3px #13907715;
+  }
+  .erp .find input:not([type="checkbox"]):focus {
+    box-shadow: none;
+  }
+  .erp .gridbox {
+    overflow: hidden;
+  }
+  .erp .gridbox > .tools,
+  .erp .gridbox > .actions {
+    padding: 10px;
+    margin: 0;
+  }
+  .erp table {
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .erp table th,
+  .erp .ledgerScroll table th,
+  .erp .sheetGrid thead th {
+    background: #eff4f2;
+    color: #435e5d;
+    font-weight: 600;
+    border-color: #d9e4e0;
+  }
+  .erp table th button,
+  .erp .ledgerScroll th button {
+    font-weight: 600;
+    color: inherit;
+  }
+  .erp .ledgerScroll table th {
+    height: 44px;
+    vertical-align: middle;
+  }
+  .erp table td,
+  .erp .ledgerScroll table td {
+    border-color: #e7eeeb;
+  }
+  .erp .ledgerScroll td {
+    height: 38px;
+  }
+  .erp table tbody tr {
+    transition: background-color 0.12s;
+  }
+  .erp table tbody tr:hover,
+  .erp .ledgerScroll tbody tr:hover,
+  .erp .sheet .line:focus-within,
+  .erp .sheetGrid tbody tr:focus-within {
+    background: #f2faf6;
+  }
+  .erp :is(.gridbox, .reportBody) tbody tr[aria-selected="true"],
+  .erp .ledgerScroll tbody tr[aria-selected="true"],
+  .erp .sheetGrid tbody tr[aria-selected="true"] {
+    background: #d8f2e7;
+  }
+  .erp .ledgerScroll tr[aria-selected="true"] td:first-child,
+  .erp .sheetGrid tr:focus-within td:first-child {
+    box-shadow: inset 3px 0 var(--teal);
+  }
+  .erp .register .sums,
+  .erp .journalFooter,
+  .erp .register .reviewbar {
+    background: #eef6f2;
+    color: #234943;
+    border-color: #dbe8e2;
+    padding: 9px 12px;
+  }
+  .erp.dense
+    :is(.scroll, .ledgerScroll)
+    table:not(.sheetGrid)
+    tbody
+    tr:not(:has(input, select, textarea))
+    td {
+    height: 27px;
+    font-size: 12px;
+    line-height: 1.28;
+    padding-block: 1px;
+  }
+  .erp.dense
+    :is(.scroll, .ledgerScroll)
+    table:not(.sheetGrid)
+    tbody
+    tr:not(:has(input, select, textarea))
+    td
+    button {
+    min-height: 24px;
+    padding-block: 1px;
+    font-size: 12px;
+  }
+  .erp .reportTotals,
+  .erp .bookTotals,
+  .erp .recordStats {
+    padding: 14px;
+    gap: 12px 22px;
+  }
+  .erp .entryTabs {
+    gap: 5px;
+  }
+  .erp .entryTabs button[aria-pressed="true"],
+  .erp .financeSettings .command button[aria-pressed="true"] {
+    background: #dff3e9;
+    box-shadow: none;
+    color: var(--dark);
+    font-weight: 600;
+  }
+  .erp .reviewBanner,
+  .erp .traceHeader {
+    border-radius: 12px;
+  }
+  .erp .sheet[open] {
+    border: 1px solid var(--rule);
+    border-radius: 18px;
+    box-shadow:
+      0 22px 90px #001f2240,
+      0 4px 14px #0027250a;
+    animation: appear 0.22s var(--ease);
+  }
+  .erp .sheet[open]::backdrop {
+    background: #0e282f62;
+    backdrop-filter: blur(4px);
+    animation: veil 0.18s ease-in;
+  }
+  .erp .sheet[aria-label="Page Inspection"] {
+    animation-name: slideIn;
+    border-radius: 15px 0 0 15px;
+  }
+  .erp .sheet header,
+  .erp .sheet footer {
+    border-color: var(--rule);
+    gap: 10px;
+  }
+  .erp .sheet header h2 {
+    font-size: 21px;
+    font-weight: 620;
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+  }
+  .erp .sheet footer {
+    flex-wrap: wrap;
+  }
+  .erp .sheet footer .primary {
+    border-radius: 9px;
+  }
+  .erp .sheet[aria-label="Tell Me"] {
+    width: min(630px, 96vw);
+    padding: 14px 22px 24px;
+  }
+  .erp .sheet[aria-label="Tell Me"] header {
+    border: 0;
+    margin: 0 0 5px;
+  }
+  .erp .commandSearch {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border: 1px solid #b5cec5;
+    border-radius: 10px;
+    padding: 5px 12px;
+    color: var(--teal);
+    margin: 4px 2px 15px;
+  }
+  .erp .commandSearch:focus-within {
+    box-shadow: 0 0 0 3px #13907720;
+    border-color: var(--teal);
+  }
+  .erp .commandSearch input:not([type="checkbox"]),
+  .erp .commandSearch input:not([type="checkbox"]):focus {
+    box-shadow: none;
+    border: none;
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+  }
+  .erp .navResults button {
+    gap: 10px;
+    justify-content: flex-start;
+    padding: 9px 10px;
+    color: var(--ink);
+    font-size: 14px;
+    text-align: left;
+    white-space: normal;
+  }
+  .erp .navResults button svg {
+    color: var(--teal);
+    width: 16px;
+    height: 16px;
+  }
+  .erp .navResults button small {
+    margin-left: auto;
+    font-size: 12px;
+  }
+  .erp .navResults button:is(:focus, :hover) {
+    background: var(--pale);
+    outline-offset: -2px;
+  }
+  .erp .navResults button svg:last-child {
+    opacity: 0;
+  }
+  .erp .navResults button:is(:focus, :hover) svg:last-child {
+    opacity: 1;
+  }
+}
+
+@media screen and (max-width: 1300px) {
+  .erp nav summary,
+  .erp nav > button {
+    padding-inline: 6px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .erp nav .schoolName {
+    padding-right: 12px;
+    margin-right: 4px;
+  }
+  .erp nav .tell {
+    min-width: 120px;
+  }
+  .erp .financeHome .moneyTile {
+    padding-inline: 14px;
+  }
+}
+@media screen and (max-width: 1170px) {
+  .erp nav summary svg:first-child {
+    display: none;
+  }
+  .erp nav .schoolName {
+    max-width: 16vw;
+  }
+  .erp .financeHome .moneyTile strong {
+    font-size: 21px;
+  }
+  .erp .moneyTile svg.movement {
+    width: 24%;
+  }
+  .erp .financeActions strong {
+    display: none;
+  }
+}
+@media screen and (max-width: 1010px) {
+  .erp nav {
+    gap: 2px;
+    padding-block: 6px;
+  }
+  .erp nav .schoolName,
+  .erp nav .tell,
+  .erp nav > button[aria-label]:not(.roleHome) {
+    order: -2;
+  }
+  .erp nav .schoolName {
+    border: none;
+    flex: 1;
+    max-width: none;
+    min-width: 0;
+  }
+  .erp nav:before {
+    content: "";
+    order: -1;
+    flex-basis: 100%;
+  }
+  .erp nav details {
+    position: static;
+  }
+  .erp nav details[open] > div.moduleMenu {
+    width: auto;
+    left: var(--gutter);
+    right: var(--gutter);
+    max-height: 60dvh;
+    top: 100%;
+  }
+  .erp .register:not(.wide) {
+    height: calc(100dvh - 140px);
+  }
+  .erp .financeHome .financeActions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+  .erp .financeActions .link {
+    flex: none;
+  }
+  .erp .financeMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .erp .financeHome .moneyTile {
+    min-height: 124px;
+    gap: 6px;
+    padding: 12px 15px;
+  }
+  .erp .financeHome .moneyTile strong {
+    font-size: 26px;
+  }
+  .erp .financeHome .financeColumns {
+    grid-template-columns: 1fr 1fr;
+  }
+  .erp .financeColumns section:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+}
+@media screen and (max-width: 760px) {
+  .erp {
+    --gutter: 14px;
+  }
+  .erp .financeHeading .titleBlock {
+    width: 100%;
+  }
+  .erp .financeHeading .overviewScope {
+    width: auto;
+    order: 0;
+  }
+  .erp .financeHeading {
+    margin: 15px 0;
+  }
+  .erp .appbar .brand {
+    margin-right: auto;
+  }
+  .erp .appbar .user {
+    display: none;
+  }
+  .erp .appbar {
+    gap: 4px;
+  }
+  .erp .ledgerBody .views {
+    flex-basis: auto;
+    max-height: 144px;
+    padding: 8px 12px;
+  }
+  .erp .ledgerBody {
+    gap: 8px;
+  }
+  .erp .register:not(.wide) {
+    height: calc(100dvh - 148px);
+    min-height: 520px;
+  }
+  .erp .sheet[open] {
+    padding-inline: 14px !important;
+    max-width: 98vw;
+    border-radius: 13px;
+  }
+  .erp .sheet header h2 {
+    font-size: 18px;
+  }
+  .erp .sheet:has(.line) .fields,
+  .erp .sheet .fields {
+    grid-template-columns: 1fr;
+  }
+  .erp .fields label {
+    min-width: 0;
+    grid-column: 1/-1;
+  }
+  .erp .register.wide {
+    padding-inline: 8px;
+  }
+  .erp .financeHome .financeColumns {
+    grid-template-columns: 1fr;
+  }
+  .erp .financeHome .financeRow {
+    gap: 7px;
+  }
+}
+@media screen and (max-width: 600px) {
+  .erp nav .roleHome span {
+    display: none;
+  }
+  .erp nav .roleHome {
+    width: 32px;
+    min-height: 32px;
+  }
+  .erp nav {
+    justify-content: space-between;
+  }
+  .erp nav .schoolName {
+    font-size: 15px;
+    padding-right: 0;
+  }
+
+  .erp nav .tell {
+    min-width: 0;
+  }
+  .erp nav .tell kbd,
+  .erp nav summary svg:last-child,
+  .erp nav > button:not([aria-label], .tell) svg {
+    display: none;
+  }
+  .erp nav summary,
+  .erp nav > button {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .erp nav summary:after {
+    content: none;
+  }
+  .erp .appbar .brand {
+    font-size: 15px;
+    gap: 6px;
+  }
+  .erp .appbar .brand img {
+    width: 26px;
+    height: 26px;
+  }
+  .erp .appbar .badgeUser {
+    margin: 0 2px;
+  }
+  .erp .appbar button {
+    min-width: 30px;
+  }
+  .erp .financeMetrics {
+    gap: 9px;
+  }
+  .erp .financeHome .moneyTile {
+    border-radius: 12px;
+    padding: 12px;
+    min-height: 111px;
+    gap: 7px;
+  }
+  .erp .financeHome .moneyTile strong {
+    font-size: clamp(16px, 4.35vw, 23px);
+  }
+  .erp .moneyTile span {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .erp .moneyTile span i {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+  }
+  .erp .moneyTile span i svg {
+    width: 14px;
+    height: 14px;
+  }
+  .erp .moneyTile small {
+    font-size: 11px;
+    min-height: 17px;
+  }
+  .erp .moneyTile span > svg,
+  .erp .moneyTile svg.movement {
+    display: none;
+  }
+  .erp .financeHeading .primary,
+  .erp .financeHeading .overviewScope select {
+    font-size: 13px;
+    height: 38px;
+  }
+  .erp .financeHeading .overviewScope select {
+    padding-left: 30px;
+  }
+  .erp .overviewScope svg {
+    left: 7px;
+  }
+  .erp .financeHeading .primary {
+    padding-inline: 10px;
+    margin-left: auto;
+  }
+  .erp .financeHome .financeActions {
+    gap: 6px;
+  }
+  .erp .financeColumns section,
+  .erp .recentPanel {
+    padding: 12px;
+  }
+  .erp .navResults button {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .erp .navResults button svg:last-child {
+    display: none;
+  }
+  .erp .commandSearch kbd {
+    display: none;
+  }
+}
+@media screen and (max-width: 410px) {
+  .erp nav summary {
+    font-size: clamp(11px, 3.1vw, 12px);
+    padding-inline: 2px;
+  }
+
+  .erp {
+    --gutter: 10px;
+  }
+  .erp .appbar .badgeUser {
+    display: none;
+  }
+  .erp .financeHome .moneyTile {
+    padding: 9px;
+    min-height: 100px;
+  }
+  .erp .financeHome .moneyTile span i {
+    display: none;
+  }
+  .erp .financeHeading .primary {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .erp .financeHeading .overviewScope select {
+    font-size: 12px;
+    max-width: 42vw;
+  }
+  .erp nav summary,
+  .erp nav > button {
+    padding-inline: 4px;
+  }
+}
+.erp.still,
+.erp.still *,
+.erp.still *::before,
+.erp.still *::after,
+.erp.still dialog::backdrop {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .erp,
+  .erp *,
+  .erp *::before,
+  .erp *::after,
+  .erp dialog::backdrop,
+  .erp .orbit {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  .erp {
+    background: white;
+  }
+  .erp .refreshLine {
+    display: none;
+  }
+}

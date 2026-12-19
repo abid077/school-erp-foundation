@@ -30,6 +30,7 @@ export function Dialog({
   return (
     <dialog
       className="sheet"
+      aria-busy={locked}
       aria-label={title}
       ref={ref}
       onCancel={(e) => {
@@ -39,6 +40,7 @@ export function Dialog({
     >
       <header>
         <h2>{title}</h2>
+        {locked && <span className="busyDot" aria-label="Working" role="img" />}
         <button
           type="button"
           aria-label="Close"
