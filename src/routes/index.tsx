@@ -1,3 +1,4 @@
+import deskCss from "../erp/desk.css?url";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/")({
     links: [
       { rel: "stylesheet", href: erpCss },
       { rel: "stylesheet", href: design },
+      { rel: "stylesheet", href: deskCss },
     ],
   }),
   component: Index,

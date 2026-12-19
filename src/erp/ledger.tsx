@@ -178,12 +178,11 @@ export function Ledger({
   );
   const rows: Row[] = useMemo(() => {
     const accounts = new Map(data.accounts.map((a) => [a.code, a.name]));
-    const names = new Map(
-      [...(data.customers ?? data.students), ...data.vendors].map((s) => [
-        s.number,
-        s.name,
-      ]),
+    // A customer and vendor can share the same display number.
+    const customerNames = new Map(
+      (data.customers ?? data.students).map((p) => [p.number, p.name]),
     );
+    const vendorNames = new Map(data.vendors.map((p) => [p.number, p.name]));
     return effective.flatMap((d) => {
       if (!gl && !(vendor ? d.vendor : d.student)) return [];
       const lines = gl
@@ -202,7 +201,10 @@ export function Ledger({
         line: String(i + 1),
         account: l.account,
         amount: l.paise,
-        name: names.get(d.vendor || d.student || "") ?? "",
+        name:
+          (d.vendor
+            ? vendorNames.get(d.vendor)
+            : customerNames.get(d.student ?? "")) ?? "",
         accountName: accounts.get(l.account) ?? "",
       }));
     });

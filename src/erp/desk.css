@@ -1,0 +1,474 @@
+/* Accounting shortcuts and work surfaces */
+@media screen {
+  .erp .deskShortcuts,
+  .erp .deskTop,
+  .erp .deskTitle,
+  .erp .deskTitle label,
+  .erp .lookupField,
+  .erp .deskTabs,
+  .erp .lookupLegend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .erp .deskShortcuts button,
+  .erp .deskTop button {
+    border: 1px solid var(--rule);
+    background: white;
+    height: 40px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--dark);
+  }
+  .erp .deskShortcuts button:hover,
+  .erp .deskTop button:hover,
+  .erp .deskTop button[aria-pressed="true"] {
+    background: var(--pale);
+    border-color: #9dd2bf;
+  }
+  .erp nav .accountingMenu section:first-child button:nth-of-type(-n + 2) {
+    color: var(--dark);
+    font-weight: 650;
+    background: #edf8f2;
+    margin-bottom: 4px;
+  }
+  .erp nav .moduleMenu button kbd {
+    margin-left: auto;
+  }
+  .erp .desk {
+    animation: appear 0.2s var(--ease);
+  }
+  .erp .deskTop {
+    margin-bottom: 14px;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .erp .deskTop button {
+    height: 34px;
+    font-size: 12px;
+  }
+  .erp .deskLayout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(360px, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+  .erp .deskLeft {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+  .erp .desk section {
+    background: white;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    padding: clamp(14px, 1.4vw, 24px);
+    min-width: 0;
+    box-shadow: var(--lift);
+  }
+  .erp .deskTitle {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .erp .deskTitle h2 {
+    font-size: 17px;
+    letter-spacing: -0.03em;
+    margin: 0;
+  }
+  .erp .deskTitle .link {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .erp .deskTitle label {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .erp .deskTitle label :is(input, select) {
+    width: auto;
+    height: 32px;
+    padding: 4px 7px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .erp .deskTitle + p {
+    margin: 3px 0 16px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .erp .voucherGrid,
+  .erp .deskLinks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .erp .voucherGrid button,
+  .erp .directEntry {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    white-space: normal;
+    justify-content: flex-start;
+    text-align: left;
+    border-radius: 10px;
+    background: #f6f9f8;
+    border: 1px solid #e1eae7;
+    position: relative;
+  }
+  .erp .voucherGrid button {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 13px;
+    gap: 8px;
+    animation: appear 0.25s var(--ease);
+  }
+  .erp .voucherGrid i,
+  .erp .deskList button i,
+  .erp .directEntry > svg:first-child {
+    background: #e1f3ea;
+    color: var(--teal);
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    width: 32px;
+    height: 32px;
+    flex: none;
+  }
+  .erp .voucherGrid button:nth-child(2) i,
+  .erp .voucherGrid button:nth-child(6) i {
+    color: #a44920;
+    background: #ffeada;
+  }
+  .erp .voucherGrid button:nth-child(4) i {
+    color: #6958a4;
+    background: #eeeafc;
+  }
+  .erp .voucherGrid button:nth-child(1) i {
+    color: #346e97;
+    background: #e3eff9;
+  }
+  .erp .voucherGrid kbd {
+    position: absolute;
+    top: 14px;
+    right: 12px;
+  }
+  .erp .voucherGrid span,
+  .erp .directEntry span {
+    font-weight: 640;
+    font-size: 15px;
+  }
+  .erp :is(.voucherGrid, .directEntry, .deskList, .comboList) span small {
+    display: block;
+    font-weight: 400;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+    margin-top: 2px;
+  }
+  .erp .voucherGrid button:hover,
+  .erp .directEntry:hover {
+    background: #eef8f3;
+    border-color: #94cbb7;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px #1641360b;
+  }
+  .erp .deskLinks {
+    gap: 0;
+    margin: 11px -6px -5px;
+  }
+  .erp .deskLinks button {
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
+    font-size: 13px;
+    text-align: left;
+    justify-content: space-between;
+    white-space: normal;
+    color: var(--teal);
+    padding: 8px;
+    line-height: 1.4;
+    min-height: 44px;
+  }
+  .erp .deskLinks button svg,
+  .erp .deskList button > svg {
+    height: 14px;
+    width: 14px;
+    color: #72948b;
+  }
+  .erp .deskLayout > .lookupPanel {
+    position: sticky;
+    top: 12px;
+  }
+  .erp .lookupField {
+    margin: 14px 0 10px;
+    border: 1px solid #bfceca;
+    border-radius: 10px;
+    padding: 4px 12px;
+    color: var(--teal);
+    background: white;
+  }
+  .erp .lookupField:focus-within {
+    box-shadow: 0 0 0 3px #1390771b;
+    border-color: var(--teal);
+  }
+  .erp .lookupField input[type="search"],
+  .erp .lookupField input[type="search"]:focus {
+    flex: 1;
+    font-size: 14px;
+    min-width: 0;
+    padding: 3px;
+    border: none;
+    box-shadow: none;
+  }
+  .erp .deskTabs {
+    gap: 3px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .erp .deskTabs button {
+    font-size: 12px;
+    min-height: 30px;
+    padding: 5px 9px;
+  }
+  .erp .deskTabs button[aria-pressed="true"] {
+    color: white;
+    background: var(--teal);
+  }
+  .erp .lookupLegend {
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    padding: 5px 6px 8px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .erp .deskList,
+  .erp .comboList {
+    max-height: min(48dvh, 640px);
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #a8bdb8 transparent;
+    overscroll-behavior: contain;
+  }
+  .erp .deskList button,
+  .erp .comboList button {
+    width: 100%;
+    font-size: 14px;
+    gap: 10px;
+    text-align: left;
+    justify-content: flex-start;
+    padding: 10px 6px;
+    border-bottom: 1px solid #eaf0ee;
+    border-radius: 0;
+    outline-offset: -2px;
+  }
+  .erp .deskList button span,
+  .erp .comboList span {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+    margin-right: auto;
+  }
+  .erp .deskList button b {
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .erp .deskList button:focus,
+  .erp .deskList button:hover,
+  .erp .comboList [aria-selected="true"] {
+    background: var(--pale);
+  }
+  .erp .sheet[aria-label="Ledger search"] {
+    width: min(96vw, 640px);
+  }
+  .erp .sheet[aria-label="Ledger search"] .deskTitle h2 {
+    font-size: 14px;
+  }
+  .erp .directEntry {
+    width: 100%;
+    padding: 14px;
+  }
+  .erp .directEntry > svg:first-child {
+    padding: 6px;
+  }
+  .erp .directEntry svg:last-child {
+    margin-left: auto;
+  }
+  .erp .settlePicker .deskList {
+    max-height: 34dvh;
+  }
+  .erp .settlePicker h3 {
+    border: 0;
+    padding: 0;
+    margin: 22px 0 6px;
+  }
+  .erp .voucherFields {
+    row-gap: 16px;
+    align-items: start;
+  }
+  .erp .voucherFields > label:last-child {
+    grid-column: 1/-1;
+  }
+  .erp .voucherFields input {
+    height: 40px;
+    font-size: 14px;
+  }
+  .erp .voucherFields input[inputmode="decimal"] {
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .erp .ledgerPicker {
+    min-width: 0;
+  }
+  .erp .ledgerPicker label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 5px;
+  }
+  .erp .ledgerPicker label small {
+    color: var(--teal);
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .erp .ledgerPicker > small {
+    display: block;
+    margin-top: 5px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .erp .ledgerPicker > small[role="alert"] {
+    color: #8e3415;
+  }
+  .erp .comboWrap {
+    position: relative;
+  }
+  .erp .comboWrap input {
+    padding-right: 29px;
+    text-overflow: ellipsis;
+  }
+  .erp .comboWrap > svg {
+    position: absolute;
+    right: 9px;
+    top: 12px;
+    pointer-events: none;
+  }
+  .erp .comboList {
+    position: absolute;
+    top: calc(100% + 3px);
+    left: 0;
+    right: 0;
+    max-height: min(205px, 35dvh);
+    background: white;
+    border-radius: 9px;
+    box-shadow: 0 12px 32px #12372929;
+    border: 1px solid #cbdad5;
+    padding: 3px;
+    z-index: 4;
+  }
+  .erp .comboList button {
+    font-size: 13px;
+    padding: 7px;
+  }
+  .erp .comboList button > small {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .erp .comboList button:hover {
+    background: #f1f6f4;
+  }
+  .erp .comboList p {
+    margin: 8px;
+    font-size: 13px;
+  }
+}
+@media screen and (max-width: 1120px) {
+  .erp .voucherGrid,
+  .erp .deskLinks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .erp .deskShortcuts kbd {
+    display: none;
+  }
+  .erp .deskLayout {
+    grid-template-columns: minmax(0, 1.3fr) minmax(340px, 1fr);
+  }
+}
+@media screen and (max-width: 810px) {
+  .erp .deskLayout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .erp .deskLeft {
+    display: contents;
+  }
+  .erp .deskLayout > .lookupPanel {
+    order: 2;
+    position: static;
+  }
+  .erp .deskLeft section:not(:first-child) {
+    order: 3;
+  }
+  .erp .deskShortcuts {
+    width: 100%;
+    order: 3;
+  }
+  .erp .deskShortcuts button {
+    flex: 1;
+    height: 36px;
+  }
+  .erp .deskTop span {
+    display: none;
+  }
+  .erp .deskList button {
+    gap: 7px;
+  }
+  .erp .deskList button i {
+    display: none;
+  }
+  .erp .lookupField input[type="search"],
+  .erp .voucherFields input {
+    font-size: 16px;
+  }
+  .erp .ledgerPicker {
+    grid-column: 1/-1;
+  }
+  .erp .lookupField kbd,
+  .erp .quickForm footer kbd {
+    display: none;
+  }
+}
+@media screen and (max-width: 470px) {
+  .erp .deskTabs button {
+    padding-inline: 6px;
+  }
+  .erp .deskShortcuts button {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .erp .voucherGrid button {
+    padding: 10px;
+  }
+  .erp .deskTitle h2 {
+    font-size: 16px;
+  }
+  .erp .deskList button {
+    font-size: 13px;
+  }
+  .erp .deskList button b {
+    font-size: 12px;
+  }
+  .erp .deskLayout .deskList button > svg {
+    display: none;
+  }
+  .erp .deskLinks button {
+    font-size: 12px;
+  }
+  .erp .deskList button > span small {
+    font-size: 11px;
+  }
+}

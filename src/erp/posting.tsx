@@ -1,3 +1,4 @@
+import { voucherAmount } from "./account-picker";
 import {
   ApplicationsPreview,
   availableAmounts,
@@ -128,12 +129,12 @@ export function Posting({
           ...(kind === "Invoice" && !customerBill
             ? { fee: get("code" + id) }
             : { account: get("code" + id), side: get("side" + id) }),
-          amount: paise(get("amount" + id)),
+          amount: paise(voucherAmount(get("amount" + id))),
         }));
       } else {
         body["reference"] = reference;
         if (kind === "Receipt" || paying) {
-          body["amount"] = paise(get("amount"));
+          body["amount"] = paise(voucherAmount(get("amount")));
           body["account"] = get("account");
           if (!invoice || Number(body["amount"]) > limit)
             throw Error(
@@ -184,6 +185,7 @@ export function Posting({
                 required
                 maxLength={180}
                 name="memo"
+                data-entry-focus={settling}
                 placeholder={
                   isInvoice && !customerBill
                     ? "April fees"

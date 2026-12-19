@@ -1,3 +1,5 @@
+import { desk } from "./desk";
+import { LayoutGrid, BookSearch } from "lucide-react";
 import { documentNo, reversedText } from "./model";
 import { useState, useMemo } from "react";
 import {
@@ -287,6 +289,19 @@ export function FinanceHome(props: HomeProps) {
             })}
           </p>
         </div>
+        <div className="deskShortcuts">
+          <button title="Accounting Desk (Alt+A)" onClick={() => go(desk)}>
+            <LayoutGrid />
+            Accounting Desk <kbd>Alt A</kbd>
+          </button>
+          <button
+            title="Find a ledger (Alt+L)"
+            onClick={() => go("Find a ledger")}
+          >
+            <BookSearch />
+            Find a ledger
+          </button>
+        </div>
         <div className="overviewScope">
           <CalendarDays />
           <select
@@ -374,11 +389,11 @@ export function FinanceHome(props: HomeProps) {
             </button>
           ))}
           <i />
-          <button className="link" onClick={() => go("Cash Receipt Journals")}>
+          <button className="link" onClick={() => go("Receipt voucher")}>
             <ReceiptText />
             Apply receipt
           </button>
-          <button className="link" onClick={() => go("Payment Journals")}>
+          <button className="link" onClick={() => go("Payment voucher")}>
             <Banknote />
             Pay bills
           </button>

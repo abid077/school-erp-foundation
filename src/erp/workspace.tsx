@@ -1,3 +1,11 @@
+import {
+  AccountingDesk,
+  desk,
+  LedgerLookup,
+  SettlementPicker,
+  vouchers,
+  type Voucher,
+} from "./desk";
 import { Loading } from "./experience";
 import {
   LayoutDashboard,
@@ -146,6 +154,8 @@ const students = "Students",
   payments = "Payments Today";
 const registers: string[] = [gl, ledger, apPage];
 type Panel =
+  | { type: "lookup" }
+  | { type: "settle"; kind: "Payment" | "Receipt" }
   | { type: "quick"; format: Format; copy?: Posted }
   | { type: "customer"; customer: Customer }
   | { type: "newCustomer" }
@@ -176,8 +186,24 @@ export function RoleCenter({
   const [revision, refresh] = useState(0);
   const [error, setError] = useState(""),
     [loading, setLoading] = useState(true);
+  const startKey = "school:desk:" + company.id + ":" + userId;
+  const [pinned, setPinned] = useState(() => {
+    try {
+      return localStorage.getItem(startKey) === "1";
+    } catch {
+      return false;
+    }
+  });
+  function pin() {
+    try {
+      localStorage.setItem(startKey, pinned ? "0" : "1");
+      setPinned(!pinned);
+    } catch {
+      setNotice("This browser cannot save a start page.");
+    }
+  }
   const [notice, setNotice] = useState(""),
-    [page, setPage] = useState(home);
+    [page, setPage] = useState(pinned ? desk : home);
   const [panel, show] = useState<Panel | null>(null);
   const [inspection, inspect] = useState<Target | null>(null);
   function toggleInspection() {
@@ -287,9 +313,83 @@ export function RoleCenter({
     setNotice(note);
     refresh((v) => v + 1);
   };
+  function launch(action: Voucher) {
+    if (!data || data.role === "Viewer" || loading) return;
+    if (needsApproval(data)) {
+      go(
+        action === "Payment"
+          ? "Payment Journals"
+          : action === "Receipt"
+            ? "Cash Receipt Journals"
+            : "General Journals",
+      );
+      return;
+    }
+    if (action === "Payment" || action === "Receipt")
+      show({ type: "settle", kind: action });
+    else if (action === "Journal" || action === "Transfer")
+      show({ type: "quick", format: action });
+    else go(action);
+  }
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        !data ||
+        loading ||
+        panel ||
+        inspection ||
+        e.defaultPrevented ||
+        e.repeat ||
+        e.isComposing ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k !== "a" && k !== "l") return;
+        e.preventDefault();
+        go(k === "a" ? desk : "Find a ledger");
+        return;
+      }
+      if (
+        page !== desk ||
+        data.role === "Viewer" ||
+        (e.target instanceof HTMLElement &&
+          e.target.closest("input,select,textarea,[contenteditable]"))
+      )
+        return;
+      const voucher = vouchers.find((v) => v.key === e.key);
+      if (voucher) {
+        e.preventDefault();
+        launch(voucher.action);
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  });
   function go(target: string) {
+    if (target === "Find a ledger") {
+      show({ type: "lookup" });
+      return;
+    }
+
     if (commands.includes(target)) {
       if (!data || data.role === "Viewer") return;
+      if (target === "Record expense" || target === "Record income") {
+        show({
+          type: "quick",
+          format: target === "Record expense" ? "Expense" : "Income",
+        });
+        return;
+      }
+      const voucher = vouchers.find((v) => v.label + " voucher" === target);
+      if (voucher) {
+        launch(voucher.action);
+        return;
+      }
       if (target === "New G/L Account" && data.role === "Owner")
         show({ type: "newAccount" });
       if (target === "New Customer") show({ type: "newCustomer" });
@@ -422,6 +522,11 @@ export function RoleCenter({
                       }}
                     >
                       {titleFor(p, data)}
+                      {p === desk ? (
+                        <kbd>Alt A</kbd>
+                      ) : p === "Find a ledger" ? (
+                        <kbd>Alt L</kbd>
+                      ) : null}
                     </button>
                   ))}
                 </section>
@@ -484,6 +589,9 @@ export function RoleCenter({
           userName={userName}
           userId={userId}
           pages={pages}
+          launch={launch}
+          pinned={pinned}
+          pin={pin}
         />
       </main>
       {inspection && (
@@ -498,6 +606,9 @@ export function RoleCenter({
 }
 
 function Books({
+  launch,
+  pin,
+  pinned,
   userName,
   userId,
   company,
@@ -520,6 +631,9 @@ function Books({
   show: (p: Panel | null) => void;
   done: (note: string) => void;
   pages: string[];
+  launch: (v: Voucher) => void;
+  pinned: boolean;
+  pin: () => void;
   loading: boolean;
 }) {
   const prefs = data.personal ?? personalDefaults;
@@ -543,8 +657,10 @@ function Books({
     through?: string;
   }>({});
   const [target, setTarget] = useState("");
+  const [drillId, reopen] = useState(0);
   function drill(page: string, filters: typeof scope) {
     setScope(filters);
+    reopen((n) => n + 1);
     setTarget(page);
     go(page);
   }
@@ -775,6 +891,7 @@ function Books({
     : undefined;
   const applied = selected ? appliedDocuments(data.documents, selected) : [];
   const isBook = [
+    desk,
     ...reports,
     ...journals,
     queue,
@@ -903,6 +1020,7 @@ function Books({
   return (
     <>
       {isBook &&
+        page !== desk &&
         page !== home &&
         ![
           ...registers,
@@ -975,6 +1093,24 @@ function Books({
             )}
           </div>
         )}
+      {page === desk && (
+        <AccountingDesk {...{ data, go, drill, launch, pin, pinned }} />
+      )}
+      {panel?.type === "lookup" && (
+        <Dialog title="Ledger search" close={close}>
+          <LedgerLookup data={data} drill={drill} auto />
+        </Dialog>
+      )}
+      {panel?.type === "settle" && canPost && !needsApproval(data) && (
+        <SettlementPicker
+          data={data}
+          kind={panel.kind}
+          close={close}
+          go={go}
+          enter={enter}
+          choose={(d) => draft({ kind: panel.kind, reference: d.number })}
+        />
+      )}
       {page === home && (
         <FinanceHome
           userName={userName}
@@ -985,7 +1121,7 @@ function Books({
       )}
       {page === reviewPage && (
         <AccountingReview
-          key={page + JSON.stringify(scope)}
+          key={page + "/" + drillId + JSON.stringify(scope)}
           {...common}
           done={done}
           company={company.id}
@@ -1000,7 +1136,7 @@ function Books({
       )}
       {[bankAccountsPage, bankLedgerPage, bankCheckPage].includes(page) && (
         <Banking
-          key={page + JSON.stringify(scope)}
+          key={page + "/" + drillId + JSON.stringify(scope)}
           {...common}
           company={company.id}
           done={done}
@@ -1099,7 +1235,7 @@ function Books({
       )}
       {registers.includes(page) && (
         <Ledger
-          key={page + JSON.stringify(scope)}
+          key={page + "/" + drillId + JSON.stringify(scope)}
           page={page}
           data={data}
           scope={company.id + ":" + userId}
@@ -2184,7 +2320,7 @@ function Books({
           <div className="commandSearch">
             <Search />
             <input
-              autoFocus
+              data-entry-focus="true"
               type="search"
               aria-label="Tell Me"
               placeholder="Search lists, reports and actions"

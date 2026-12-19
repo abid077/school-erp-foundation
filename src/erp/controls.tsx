@@ -25,6 +25,8 @@ export function Dialog({
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
+    // Native dialog focus runs after React autoFocus and normally selects Close.
+    el.querySelector<HTMLElement>('[data-entry-focus="true"]')?.focus();
     return () => el.close();
   }, []);
   return (

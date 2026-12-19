@@ -1,3 +1,9 @@
+import {
+  AccountPicker,
+  accountBalances,
+  voucherAmount,
+} from "./account-picker";
+import { useMemo } from "react";
 import { dateIssue, DuplicateCheck, reviewedBody } from "./settlement";
 import { postingAccounts } from "./accounting";
 import { useState, useRef, type FormEvent } from "react";
@@ -16,7 +22,6 @@ import {
   today,
   dateLabel,
   call,
-  named,
   type Posted,
   type Workspace,
   type Preview,
@@ -52,7 +57,7 @@ const prompts = {
     "Credit account",
     "For a split or a party entry, use General Journals.",
   ],
-};
+} as const;
 export function QuickEntry({
   data,
   company,
@@ -125,7 +130,7 @@ export function QuickEntry({
       } else {
         if (dateError || !memo.trim())
           throw Error(dateError || "Enter a description.");
-        const lines = quickLines(data, format, dr, cr, amount);
+        const lines = quickLines(data, format, dr, cr, voucherAmount(amount));
         const body = {
           kind: "Journal",
           date,
@@ -144,28 +149,70 @@ export function QuickEntry({
       lock.current = false;
     }
   };
-  const select = (side: "Dr" | "Cr") => {
-    const isDebit = side === "Dr",
-      label = isDebit ? drName : crName,
-      items = isDebit ? left : right;
+  const balances = useMemo(() => accountBalances(data, date), [data, date]);
+  const select = (side: "Dr" | "Cr") => (
+    <AccountPicker
+      key={format + side}
+      side={side}
+      label={side === "Dr" ? drName : crName}
+      items={side === "Dr" ? left : right}
+      set={side === "Dr" ? debit : credit}
+      value={side === "Dr" ? dr : cr}
+      amount={amount}
+      balances={balances}
+    />
+  );
+  const [leaving, leave] = useState<"close" | "journal">();
+  function abandon(where: "close" | "journal" = "close") {
+    if (leaving) {
+      leave(undefined);
+      return;
+    }
+    if (
+      amount ||
+      memo ||
+      dr !== start.dr ||
+      cr !== start.cr ||
+      date !== today()
+    ) {
+      leave(where);
+      return;
+    }
+    if (where === "journal") go("General Journals");
+    else close();
+  }
+  if (leaving)
     return (
-      <label>
-        {label}
-        <select
-          required
-          value={isDebit ? dr : cr}
-          onChange={(e) => (isDebit ? debit : credit)(e.target.value)}
-        >
-          <option value="">Choose account…</option>
-          {items.map((a) => (
-            <option key={a.code} value={a.code}>
-              {named(a)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Dialog
+        key="discard"
+        title="Discard this voucher?"
+        close={() => leave(undefined)}
+      >
+        <p>
+          Your entry has not been posted. Discarding it will clear the amount,
+          accounts and description.
+        </p>
+        <footer>
+          <button
+            className="primary"
+            data-entry-focus="true"
+            onClick={() => leave(undefined)}
+          >
+            Keep editing
+          </button>
+          <button
+            onClick={() =>
+              leaving === "journal" ? go("General Journals") : close()
+            }
+          >
+            {leaving === "journal"
+              ? "Discard and open journals"
+              : "Discard voucher"}
+          </button>
+        </footer>
+      </Dialog>
     );
-  };
+
   return (
     <Dialog
       title={
@@ -175,10 +222,28 @@ export function QuickEntry({
             ? "Copy as new journal"
             : "New Transaction"
       }
-      close={close}
+      close={() => abandon()}
       locked={busy}
     >
-      <form className="quickForm" onSubmit={submit}>
+      <form
+        className="quickForm"
+        onSubmit={submit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && e.repeat) e.preventDefault();
+          if (
+            e.key === "Enter" &&
+            e.ctrlKey &&
+            !e.defaultPrevented &&
+            !review &&
+            !busy &&
+            !e.repeat &&
+            !e.nativeEvent.isComposing
+          ) {
+            e.preventDefault();
+            e.currentTarget.requestSubmit();
+          }
+        }}
+      >
         {review ? (
           <>
             <h3>
@@ -258,7 +323,7 @@ export function QuickEntry({
               </label>
             )}
             <p>{hint}</p>
-            <div className="fields">
+            <div className="fields voucherFields">
               <label>
                 Posting date
                 <input
@@ -268,18 +333,19 @@ export function QuickEntry({
                   onChange={(e) => postDate(e.target.value)}
                 />
               </label>
-              {select(format === "Transfer" ? "Cr" : "Dr")}
-              {select(format === "Transfer" ? "Dr" : "Cr")}
               <label>
                 Amount (₹)
                 <input
                   inputMode="decimal"
                   placeholder="0.00"
+                  data-entry-focus="true"
                   required
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                 />
               </label>
+              {select(format === "Transfer" ? "Cr" : "Dr")}
+              {select(format === "Transfer" ? "Dr" : "Cr")}
               <label>
                 Description
                 <input
@@ -298,13 +364,7 @@ export function QuickEntry({
             <button
               type="button"
               className="link"
-              onClick={() => {
-                if (
-                  (!amount && !memo) ||
-                  window.confirm("Leave this transaction without saving?")
-                )
-                  go("General Journals");
-              }}
+              onClick={() => abandon("journal")}
             >
               Open General Journals <ArrowRight />
             </button>
@@ -319,7 +379,7 @@ export function QuickEntry({
               if (review) {
                 preview(undefined);
                 warn("");
-              } else close();
+              } else abandon();
             }}
           >
             {review ? "Edit" : "Cancel"}
@@ -329,6 +389,9 @@ export function QuickEntry({
             type="submit"
             disabled={
               busy ||
+              (!review &&
+                (!left.some((a) => a.code === dr) ||
+                  !right.some((a) => a.code === cr))) ||
               (!!review?.result.duplicate && !confirmed) ||
               !!dateError ||
               (!!dr && dr === cr)
@@ -343,7 +406,9 @@ export function QuickEntry({
                 Post transaction
               </>
             ) : (
-              "Preview posting"
+              <>
+                Preview posting <kbd>Ctrl ↵</kbd>
+              </>
             )}
           </button>
         </footer>

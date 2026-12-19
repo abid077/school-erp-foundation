@@ -1,3 +1,4 @@
+import { desk } from "./desk";
 import { tablesPage, packagePage } from "./inspection";
 import type { Workspace } from "./model";
 import {
@@ -23,6 +24,13 @@ import {
 
 export const home = "Role Center";
 export const commands = [
+  "Find a ledger",
+  "Payment voucher",
+  "Receipt voucher",
+  "Contra voucher",
+  "Journal voucher",
+  "Record expense",
+  "Record income",
   quick,
   "New G/L Account",
   "New Purchase Invoice",
@@ -68,6 +76,8 @@ const departments = [
     sections: [
       list(
         "General ledger",
+        desk,
+        "Find a ledger",
         "Chart of Accounts",
         glPage,
         "General Journals",
@@ -103,7 +113,16 @@ const departments = [
         "User Setup",
       ),
       list("Administration", tablesPage, packagePage),
-      actions(quick, "New G/L Account"),
+      actions(
+        quick,
+        "Payment voucher",
+        "Receipt voucher",
+        "Contra voucher",
+        "Journal voucher",
+        "Record expense",
+        "Record income",
+        "New G/L Account",
+      ),
     ],
   },
   {
@@ -150,6 +169,13 @@ const departments = [
   },
 ];
 const aliases: Record<string, string> = {
+  [desk]: "gateway vouchers accounting home alt a",
+  "Find a ledger": "lookup account party balance alt l",
+  "Payment voucher": "f5 pay vendor bill",
+  "Receipt voucher": "f6 receive money collect",
+  "Journal voucher": "f7 debit credit",
+  "Contra voucher": "f4 bank transfer cash deposit withdrawal",
+  "New Customer Invoice": "sales voucher f8",
   [reviewPage]: "period closing ledger checks reconciliation integrity",
   [glPage]: "gl gle g/l ledger entries",
   "Chart of Accounts": "coa accounts",
@@ -168,7 +194,7 @@ const aliases: Record<string, string> = {
   [rulesPage]: "approval security posting dates terms",
   [bankPage]: "brs reconcile bank",
   [settingsPage]: "customise customize preferences templates",
-  "New Purchase Invoice": "purchase bill",
+  "New Purchase Invoice": "purchase bill voucher f9",
   Vendors: "suppliers",
 };
 export function navigation(role: Workspace["role"]) {
