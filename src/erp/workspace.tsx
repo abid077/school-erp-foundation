@@ -1327,7 +1327,7 @@ Invoice:"General Journals",
                 d.memo,
                 d.lines.reduce(
                   (n, l) => n + (l.account === x.a.code ? l.paise : 0),
-                  0,
+                  d.control === x.a.code ? -(d.movement ?? 0) : 0,
                 ),
               ]),
             )}

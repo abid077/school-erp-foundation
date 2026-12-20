@@ -193,6 +193,8 @@ export function balances(docs: Posted[], control: string) {
       row.debit += Math.max(0, line.paise);
       row.credit += Math.max(0, -line.paise);
       accounts.set(line.account, row);
+      // A separate G/L adjustment can use the same code as the party line.
+      if (line.direct_control) continue;
       if (doc.customer && line.account === (doc.control ?? control))
         customers.set(
           doc.customer,

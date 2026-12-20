@@ -22,7 +22,8 @@ import {
 import type { Batch, Row, Sheet } from "./batches";
 import {
   journalAccounts,
-  postingAccounts,
+  directEnabled,
+  isControlAccount,
   settingsPage,
   type Template,
 } from "./accounting";
@@ -32,6 +33,7 @@ import {
   money,
   named,
   paise,
+  type Account,
   type Named,
   type Workspace,
 } from "./model";
@@ -58,12 +60,41 @@ const kindOf = (r: Row) =>
       : "Journal";
 const accountType = (a: { purpose: string }) =>
   a.purpose === "Bank" ? bank : gl;
+// The chart is a lookup. Posting eligibility is checked separately on the
+// selected side, including when a customer or vendor supplies the other side.
+function restriction(a: Account, data: Workspace, side?: string) {
+  if (a.blocked) return "Blocked";
+  if (!directEnabled(a)) return "Direct posting off";
+  if (!isControlAccount(a)) return "";
+  if (a.direct_owner !== false && data.role !== "Owner") return "Owner only";
+  if (side && a.direct_side && a.direct_side !== "Both" && a.direct_side !== side)
+    return "allows " + a.direct_side.toLowerCase() + " entries only.";
+  return "";
+}
+
+function journalLookup(data: Workspace) {
+  const eligible = journalAccounts(data);
+  const chart = data.accounts.filter(a => data.banks || a.purpose !== "Bank").map(a => {
+    const reason = restriction(a, data);
+    const trade = a.purpose === "Payable" ? "Trade payables" :
+      a.purpose === "Receivable" ? "Trade receivables" : "";
+    const label = trade && !a.name.toLowerCase().includes(trade.toLowerCase()) ? " · " + trade : "";
+    const policy = reason || (isControlAccount(a)
+      ? "G/L only" + (a.direct_side && a.direct_side !== "Both" ? " · " + a.direct_side + " only" : "")
+      : "");
+    return { ...a, purpose: "G/L", name: a.name + label + (policy ? " · " + policy : "") };
+  });
+  chart.sort((a,b) => a.code.localeCompare(b.code, "en", {numeric:true}));
+  return { eligible, all: [...chart, ...eligible.filter(a => a.purpose === "Bank")] };
+}
+
 function onLine(
   r: Row,
   paired: boolean,
-  direct: ReturnType<typeof postingAccounts>,
+  lookup: ReturnType<typeof journalLookup>,
   data: Workspace,
 ) {
+  const direct = lookup.eligible;
   const type = paired
     ? (r.type ?? gl)
     : direct.find((a) => a.code === r.account)?.purpose === "Bank"
@@ -95,7 +126,7 @@ function onLine(
   const names = party
     ? parties.map((p) => ({ code: p.number, name: p.name }))
     : [];
-  const options = party
+  const options = kind !== "Journal"
     ? direct.filter((a) => {
         if (a.purpose === "Direct control") return false;
         if (applying) return a.purpose === "Bank" || a.purpose === "Cash";
@@ -106,7 +137,16 @@ function onLine(
           );
         return true;
       })
-    : direct;
+    : lookup.all;
+  const selected = kind === "Journal" ? [
+    { code: type === gl ? r.account : undefined, side: r.side ?? "Debit" },
+    { code: paired && balType === gl ? r.bal : undefined, side: r.side === "Credit" ? "Debit" : "Credit" },
+  ].flatMap(({code,side}) => {
+    const a = code && data.accounts.find(item => item.code === code);
+    if (!a || (a.purpose === "Bank" && !data.banks)) return [];
+    const reason = restriction(a, data, side);
+    return reason || isControlAccount(a) ? [{ a, reason, side }] : [];
+  }) : [];
   const accounts =
     party && !balParty ? names : options.filter((a) => accountType(a) === type);
   const balance = balParty
@@ -133,15 +173,16 @@ function onLine(
     balType,
     balance,
     control,
+    selected,
   };
 }
 export function journalIssue(form: Sheet, data: Workspace) {
   const paired = form.style === "Vouchers";
-  const direct = journalAccounts(data);
+  const lookup = journalLookup(data);
   if (!form.rows.length) return "Add a journal line.";
   const applied = new Set<string>();
   for (const [i, r] of form.rows.entries()) {
-    const line = onLine(r, paired, direct, data);
+    const line = onLine(r, paired, lookup, data);
     const date = paired ? (r.date ?? form.date) : form.date;
     const problem = dateIssue(data, date, [r.account ?? "", r.bal ?? ""]);
     const prefix = "Line " + (i + 1) + " · ";
@@ -151,25 +192,8 @@ export function journalIssue(form: Sheet, data: Workspace) {
     if (!(paired ? r.memo?.trim() || form.memo.trim() : form.memo.trim()))
       return prefix + "Enter a description.";
     if (!r.amount) return prefix + "Enter an amount.";
-    if (!line.party) {
-      const checkSide = (code: string | undefined, side: string) => {
-        const a = direct.find((item) => item.code === code);
-        return a?.purpose === "Direct control" &&
-          a.direct_side &&
-          a.direct_side !== "Both" &&
-          a.direct_side !== side
-          ? prefix +
-              a.code +
-              " allows " +
-              a.direct_side.toLowerCase() +
-              " entries only."
-          : "";
-      };
-      const issue =
-        checkSide(r.account, r.side ?? "Debit") ||
-        (paired && checkSide(r.bal, r.side === "Credit" ? "Debit" : "Credit"));
-      if (issue) return issue;
-    }
+    const denied = line.selected.find(item => item.reason);
+    if (denied) return prefix + denied.a.code + " " + denied.reason;
     if (!paired) continue;
     if (!line.balance.some((a) => a.code === r.bal))
       return prefix + "Choose a valid balancing account.";
@@ -300,6 +324,7 @@ type Props = {
   go: (page: string) => void;
   error: string;
   canPost: boolean;
+  editAccount: (a: Account) => void;
   parse: (text: string, data: Workspace) => Row[];
   switchBatch: (next?: Batch) => void;
 };
@@ -317,6 +342,7 @@ export function JournalSheet({
   error,
   canPost,
   parse,
+  editAccount,
   switchBatch,
 }: Props) {
   const [tab, setTab] = useState("Home"),
@@ -331,9 +357,10 @@ export function JournalSheet({
     viewer = data.role === "Viewer",
     pending = batch?.state === "Pending Approval",
     disabled = busy || locked;
-  const direct = useMemo(() => journalAccounts(data), [data]);
+  const lookup = useMemo(() => journalLookup(data), [data]);
+  const direct = lookup.eligible;
   const templates = data.finance?.templates ?? [];
-  const info = rows.map((r) => onLine(r, paired, direct, data));
+  const info = rows.map((r) => onLine(r, paired, lookup, data));
   const current = info[focus];
   const count = new Map<string, number>(),
     capacities = new Map<string, Map<string, number>>();
@@ -697,6 +724,22 @@ export function JournalSheet({
         )}
       </div>
       {error && <p role="alert">{error}</p>}
+      {current?.selected.map(({a, reason, side}) => (
+        <div key={a.code} className="journalPolicy" role="status">
+          <strong>{a.code} · {side}</strong>
+          <span>
+            {reason ? reason + (reason.endsWith(".") ? "" : ".") :
+              a.code === control
+                ? "Both sides use this G/L account. Its net change is zero, but the party balance changes."
+                : "Direct G/L entry. This side has no linked subledger movement."}
+          </span>
+          {data.role === "Owner" && !disabled && (
+            <button className="link" onClick={() => editAccount(a)}>
+              <Settings2 /> Edit G/L Account
+            </button>
+          )}
+        </div>
+      ))}
       {!paired && (
         <div className="jShared">
           <label>
@@ -821,6 +864,10 @@ export function JournalSheet({
                         due: "",
                         partyJournal: true,
                       });
+                      return;
+                    }
+                    if (l.kind === "Journal" && !l.balParty) {
+                      set({ type, account: "", partyJournal: type === "Customer" || type === "Vendor" });
                       return;
                     }
                     set({

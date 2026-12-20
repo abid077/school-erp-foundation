@@ -33,3 +33,26 @@ describe("Trade subledgers",()=>{
   expect(reconcile([control],[legacy,negative])[0]?.exceptions).toHaveLength(2);
  });
 });
+
+it("keeps a direct credit separate from a vendor debit on the same account until reversal", () => {
+  const entry: Posted = {
+    ...bill, kind: "Journal", number: "J1", remaining: null, movement: 10000,
+    lines: [
+      { account: "210100", paise: -10000, direct_control: true },
+      { account: "210100", paise: 10000 },
+    ],
+  };
+  expect(balances([entry], "110300").vendors.get("VEN-1")).toBe(-10000);
+  expect(reconcile([control], [entry])[0]).toMatchObject({
+    gl: 0, subledger: -10000, adjustments: -10000, exceptions: [entry],
+  });
+  const reverse: Posted = {
+    ...entry, kind: "Reversal", number: "R1", reverses: "J1", movement: -10000,
+    lines: entry.lines.map(l => ({ ...l, paise: -l.paise })),
+  };
+  const pair = [{ ...entry, reversed_by: reverse.number }, reverse];
+  expect(reconcile([control], pair)[0]).toMatchObject({
+    gl: 0, subledger: 0, adjustments: 0, exceptions: [], cancelled: pair,
+  });
+  expect(reconcile([control], [entry, { ...reverse, vendor: "VEN-2" }])[0]?.exceptions).toHaveLength(2);
+});

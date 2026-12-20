@@ -588,7 +588,9 @@ it("enforces a debit-only control on the opposite side and keeps bank numbers se
       )!;
       expect(list.textContent?.includes("G/L only")).toBe(role === "Owner");
       expect(list.textContent).not.toContain("Savings");
-      expect(list.textContent).not.toContain("Receivables");
+      expect(list.textContent).toContain("Receivables");
+      expect(list.textContent).toContain("Direct posting off");
+      if (role === "Accountant") expect(list.textContent).toContain("Owner only");
       if (role === "Accountant") return;
       await choose(h, "Account 1", "EXP");
       await choose(h, "Balancing account 1", "B");
@@ -675,4 +677,58 @@ it("loads student data on demand and creates a school record without any account
     await pressLabel(h, "Customers");
     expect(h.querySelector("main")?.textContent).not.toContain("Test pupil");
     expect(h.querySelector("main")?.textContent).toContain("Sun");
+  }));
+
+it("shows every G/L on customer journals, opens the card in place and previews with the saved permission", async () => {
+  const data = {
+    ...books,
+    groups: [{code: "AR", party: "Customer" as const, name: "Customers", account: "AR"}],
+    accounts: books.accounts.map(a => ({ ...a, revision: 1, review_mode: "Allow" })),
+  };
+  await run(data, async h => {
+    await key("a", window, true);
+    await key("F7");
+    await choose(h, "Account type 1", "Customer");
+    await choose(h, "Account 1", "V01");
+    const options = (name: string) => Array.from(h.querySelector<HTMLSelectElement>(
+      '[aria-label="' + name + ' 1"]')!.options).map(o => o.value).filter(Boolean).sort();
+    expect(options("Balancing account")).toEqual(data.accounts.map(a => a.code).sort());
+    expect(h.querySelector<HTMLSelectElement>('[aria-label="Document type 1"]')!.value).toBe("Journal");
+    await choose(h, "Balancing account 1", "AR");
+    await type(h, '[aria-label="Description 1"]', "Allocate");
+    await type(h, '[aria-label="Amount 1"]', "25");
+    expect(h.querySelector(".journalPolicy")?.textContent).toContain("Direct posting off");
+    await pressLabel(h, "Preview Posting");
+    expect(call).toHaveBeenCalledTimes(1);
+    vi.mocked(call).mockImplementation(async op =>
+      op === "workspace" ? {...data, accounts: data.accounts.map(a => a.code === "AR" ? {...a, direct:true} : a)}
+      : op === "batch_save" ? {id:"test", revision:1, batch_no:1, state:"Open"}
+      : op === "batch_preview" ? {items:[], amount:2500} : {});
+    await pressLabel(h, "Edit G/L Account");
+    await click(h, 'dialog input[name="direct"]');
+    await pressLabel(h.querySelector("dialog")!, "Save");
+    expect(h.querySelector(".journalPolicy")?.textContent).toContain("net change is zero");
+    await pressLabel(h, "Preview Posting");
+    expect(call).toHaveBeenCalledWith("batch_save", "test", expect.objectContaining({
+      payload: expect.objectContaining({rows:[expect.objectContaining({
+        account:"V01", bal:"AR", partyJournal:true, side:"Debit", amount:2500, memo:"Allocate",
+      })]})
+    }));
+  });
+});
+it("shows the complete chart opposite a balancing vendor and checks the selected G/L side", async () =>
+  run({...books, accounts:books.accounts.map(a => a.code === "AP" ?
+    {...a, direct:true, direct_side:"Credit" as const} : a)}, async h => {
+    await key("a", window, true);
+    await key("F7");
+    await choose(h, "Balancing account type 1", "Vendor");
+    await choose(h, "Balancing account 1", "V01");
+    const list = h.querySelector<HTMLSelectElement>('[aria-label="Account 1"]')!;
+    expect(list.options).toHaveLength(books.accounts.length + 1);
+    await choose(h, "Account 1", "AP");
+    expect(h.querySelector(".journalPolicy")?.textContent).toContain("allows credit entries only");
+    await type(h, '[aria-label="Amount 1"]', "-1");
+    expect(h.querySelector(".journalPolicy")?.textContent).not.toContain("allows credit entries only");
+    await choose(h, "Account 1", "E3");
+    expect(h.querySelector(".journalPolicy")?.textContent).toContain("Blocked");
   }));

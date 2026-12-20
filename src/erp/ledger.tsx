@@ -189,7 +189,7 @@ export function Ledger({
         ? d.lines
         : [
             {
-              ...d.lines.find((l) => l.account === d.control),
+              ...d.lines.find((l) => !l.direct_control && l.account === d.control && l.paise === d.movement),
               account: d.control!,
               paise: d.movement!,
             },
@@ -257,12 +257,12 @@ export function Ledger({
   cols.push(
     {
       title: gl ? "Source No." : vendor ? "Vendor No." : "Customer No.",
-      get: (r) => r.d.vendor || r.d.customer || "",
+      get: (r) => r.info.direct_control ? "" : r.d.vendor || r.d.customer || "",
       click: showParty,
     },
     {
       title: gl ? "Source Name" : vendor ? "Vendor Name" : "Customer Name",
-      get: (r) => r.name,
+      get: (r) => r.info.direct_control ? "" : r.name,
       click: showParty,
     },
     { title: "Description", get: (r) => r.d.memo },

@@ -26,7 +26,7 @@ import {
   type Preview,
 } from "./model";
 import { Grid, PostingGrid, Dialog, type PostingRow } from "./controls";
-import { canDirect } from "./chart";
+import { AccountSettings, canDirect } from "./chart";
 
 export const journals = [
   "General Journals",
@@ -345,6 +345,7 @@ export function Worksheet({
   go,
   start,
 }: Props) {
+  const [accountCard, editAccount] = useState<Workspace["accounts"][number]>();
   const kind = modeOf(page),
     journal = kind === "Journal",
     vendor = kind === "Payment",
@@ -540,6 +541,14 @@ const amount=Math.min(left,item.amount);
     !unsaved || window.confirm("Leave this worksheet without saving changes?");
   return (
     <section className="worksheet" data-unsaved={unsaved}>
+      {accountCard && data.role === "Owner" && (
+        <AccountSettings
+          edit={accountCard}
+          company={company}
+          close={() => editAccount(undefined)}
+          done={(note) => { warn(""); check(undefined); done(note); }}
+        />
+      )}
       {journal ? (
         <JournalSheet
           {...{
@@ -556,6 +565,7 @@ const amount=Math.min(left,item.amount);
             error,
             canPost,
           }}
+          editAccount={editAccount}
           parse={parseJournal}
           switchBatch={(next) => {
             if (!confirmLeave()) return;
@@ -917,7 +927,7 @@ The batch settles invoices for one party only.
                   ),
                 ),
               ].join(", ")}
-              . No matching subledger entry will be created for these lines.
+              . Only the direct lines bypass their subledger. Linked party entries still post.
               Unresolved differences block period close.
             </p>
           )}
@@ -928,6 +938,9 @@ The batch settles invoices for one party only.
               Party journals change the ledger balance without applying an
               invoice.
             </p>
+          )}
+          {preview.items.some(d => d.control && d.lines.some(l => l.direct_control && l.account === d.control)) && (
+            <p role="alert">The same control account is debited and credited. Its G/L balance will stay unchanged while the customer or vendor balance changes.</p>
           )}
           <ApplicationsPreview items={preview.items} />
           <Grid

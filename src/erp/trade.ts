@@ -23,28 +23,24 @@ export function historicalOffsets(docs: Posted[]) {
   const byNo = new Map(docs.map((d) => [d.number, d]));
   const resolved = new Set<string>();
   for (const rev of docs) {
-    if (
-      rev.kind !== "Reversal" ||
-      !rev.reverses ||
-      rev.control ||
-      rev.vendor ||
-      rev.customer ||
-      rev.movement
-    )
-      continue;
+    if (rev.kind !== "Reversal" || !rev.reverses) continue;
     const src = byNo.get(rev.reverses);
     if (
       !src ||
       src.kind !== "Journal" ||
-      src.control ||
-      src.vendor ||
-      src.customer ||
-      src.movement ||
       src.posting_date > rev.posting_date ||
       src.amount !== rev.amount ||
       src.lines.length !== rev.lines.length
     )
       continue;
+    if (src.control || src.vendor || src.customer || src.movement ||
+        rev.control || rev.vendor || rev.customer || rev.movement) {
+      if (!src.lines.some(l => l.direct_control) || !src.control ||
+          !src.movement || !(src.customer || src.vendor) ||
+          src.control !== rev.control || src.customer !== rev.customer ||
+          src.vendor !== rev.vendor || src.posting_group !== rev.posting_group ||
+          -src.movement !== rev.movement) continue;
+    }
     if (
       src.lines.every((l, i) => {
         const other = rev.lines[i]!;

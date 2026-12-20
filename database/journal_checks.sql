@@ -1,4 +1,4 @@
--- Synthetic company, always rolled back. Run with migrations through 013.
+-- Synthetic company, always rolled back. Run with migrations through 015.
 begin;
 set local lock_timeout='2s';
 set local statement_timeout='15s';
@@ -99,6 +99,61 @@ begin
   if p?'control_impact' then j:=j||jsonb_build_object('expectedImpact',p->'control_impact'); end if;
   perform public.school_erp('post',c,j);
   r:=school.book_review(c,'2026-04-09');
+  assert (r->>'can_close')::boolean,r::text;
+ end loop;
+ -- Party as main or balancing account. The opposite line may be a direct
+ -- control, including the same G/L code as the party's automatic posting.
+ foreach acct in array array['110300','210100','110200'] loop
+  select to_jsonb(a) into strict cfg from school.accounts a where company=c and code=acct;
+  perform public.school_erp('account_settings',c,cfg||'{"direct":true,"direct_side":"Debit","direct_owner":true}');
+  payload:='{"title":"Party controls","kind":"Journal","style":"Vouchers","date":"2026-04-10","memo":"Adjustment","rows":[
+   {"type":"Customer","balType":"G/L Account","side":"Debit","amount":3300,"partyJournal":true},
+   {"type":"G/L Account","balType":"Vendor","side":"Credit","amount":4400,"partyJournal":true}
+  ]}';
+  payload:=jsonb_set(jsonb_set(payload,'{rows,0,account}',to_jsonb(customer)),'{rows,0,bal}',to_jsonb(acct));
+  payload:=jsonb_set(jsonb_set(payload,'{rows,1,account}',to_jsonb(acct)),'{rows,1,bal}',to_jsonb(vendor));
+  b:=jsonb_build_object('id',gen_random_uuid(),'revision',0,'payload',payload);
+  perform public.school_erp('batch_save',c,b);
+  b:=b||'{"revision":1}';
+  begin
+   perform public.school_erp('batch_preview',c,b);
+   raise exception 'Wrong control side accepted';
+  exception when raise_exception then if sqlerrm not like 'Direct Credit posting is disabled%' then raise; end if; end;
+  select to_jsonb(a) into strict cfg from school.accounts a where company=c and code=acct;
+  perform public.school_erp('account_settings',c,cfg||'{"direct_side":"Credit"}');
+  perform set_config('request.jwt.claim.sub',staff::text,true);
+  begin
+   perform public.school_erp('batch_preview',c,b);
+   raise exception 'Owner-only mixed control accepted';
+  exception when raise_exception then if sqlerrm not like 'Only an owner may post directly%' then raise; end if; end;
+  perform set_config('request.jwt.claim.sub',u::text,true);
+  p:=public.school_erp('batch_preview',c,b);
+  assert p#>'{items,0,lines}' @> jsonb_build_array(jsonb_build_object('account',acct,'paise',-3300,'direct_control',true));
+  assert p#>>'{items,0,lines,1,account}'='110300' and p#>>'{items,0,lines,1,paise}'='3300';
+  assert p#>>'{items,1,lines,1,account}'='210100' and p#>>'{items,1,lines,1,paise}'='4400';
+  select to_jsonb(a) into strict cfg from school.accounts a where company=c and code=acct;
+  perform public.school_erp('account_settings',c,cfg||'{"direct":false}');
+  begin
+   perform public.school_erp('batch_post',c,b||jsonb_build_object('preview',p->'items'));
+   raise exception 'Posted with stale permission';
+  exception when raise_exception then if sqlerrm not like 'Select a direct posting account%' then raise; end if; end;
+  select to_jsonb(a) into strict cfg from school.accounts a where company=c and code=acct;
+  perform public.school_erp('account_settings',c,cfg||'{"direct":true}');
+  r:=public.school_erp('batch_post',c,b||jsonb_build_object('preview',p->'items'));
+  assert (select count(*) from school.party_entries q join school.batch_documents bd using(company,document)
+    where q.company=c and bd.batch=(b->>'id')::uuid
+     and ((q.customer_no=customer and q.paise=3300) or (q.vendor_no=vendor and q.paise=4400)))=2;
+  assert not exists(select from school.bank_entries q join school.batch_documents bd using(company,document)
+    where q.company=c and bd.batch=(b->>'id')::uuid);
+  r:=school.book_review(c,'2026-04-10');
+  assert not (r->>'can_close')::boolean and r->>'differences'='1', r::text;
+  select to_jsonb(a) into strict cfg from school.accounts a where company=c and code=acct;
+  perform public.school_erp('account_settings',c,cfg||'{"direct":false}');
+  for doc in select document from school.batch_documents where company=c and batch=(b->>'id')::uuid loop
+   perform public.school_erp('post',c,jsonb_build_object('kind','Reversal','date','2026-04-10','request',gen_random_uuid(),
+    'memo','Cancel adjustment','reference',doc));
+  end loop;
+  r:=school.book_review(c,'2026-04-10');
   assert (r->>'can_close')::boolean,r::text;
  end loop;
 end $journal$;

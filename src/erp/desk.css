@@ -574,6 +574,23 @@
     margin: 3px 0 0 34px;
     color: var(--jt);
   }
+  .erp .generalJournal .journalPolicy {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding: 8px 12px;
+    background: #fff7e7;
+    color: #674313;
+    border-inline-start: 3px solid #b36b12;
+  }
+  .erp .generalJournal .journalPolicy button {
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .erp .generalJournal .journalPolicy svg { width: 15px; height: 15px; }
   .erp .jHint {
     justify-content: space-between;
     color: #53676b;

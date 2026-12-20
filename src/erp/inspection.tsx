@@ -76,7 +76,7 @@ export function tableCatalog(d: Workspace) {
       "accounts",
       "G/L Accounts",
       "code",
-      "code name category purpose subgroup direct blocked review_mode revision",
+      "code name category purpose subgroup direct direct_owner direct_side blocked review_mode revision",
       d.accounts,
       [
         "Chart of Accounts",
@@ -91,7 +91,7 @@ export function tableCatalog(d: Workspace) {
       "entries",
       "General Ledger Entries",
       "entry",
-      "entry document reversed posting_id line_no posting_date account paise source_ref bank_no review reviewed_at",
+      "entry document reversed posting_id line_no posting_date account paise direct_control source_ref bank_no review reviewed_at",
       entries,
       [
         glPage,
