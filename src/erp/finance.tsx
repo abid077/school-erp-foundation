@@ -191,7 +191,7 @@ export function FinanceHome(props: HomeProps) {
   const checks = reconcile(data.accounts, snapshot);
   const entries = checks.reduce((s, x) => s + x.exceptions.length, 0);
   const issues =
-    checks.filter((x) => x.subledger !== x.gl || x.outstanding !== x.gl)
+    checks.filter((x) => x.subledger !== x.gl || x.outstanding + x.adjustments !== x.gl)
       .length +
     bankControls(data, through || "9999-12-31").filter(
       (b) => b.exceptions || b.gl !== b.bank,

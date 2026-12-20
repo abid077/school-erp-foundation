@@ -256,14 +256,14 @@ export const sharedDefaults: FinanceSettings = {
   bank: "",
   expense: "",
   income: "",
-  statement: "Income & Expenditure",
-  result: "Surplus / (deficit)",
+  statement: "Profit & Loss",
+  result: "Net profit / (loss)",
   incomeLabel: "Income",
   expenseLabel: "Expenses",
   templates: [],
 };
 export const titleFor = (page: string, data: Workspace) =>
-  page === "Income & Expenditure" ? data.finance?.statement || page : page;
+  page === "Income & Expenditure" ? data.finance?.statement || sharedDefaults.statement : page;
 export const settingsPage = "Accounting Settings";
 // Keep older saved layouts usable after the retirement of the quick-entry forms.
 export function workspacePreferences(data: Workspace): Preferences {

@@ -651,3 +651,28 @@ it("opens a control card from the chart and saves the owner's posting limits wit
       );
     },
   ));
+
+it("loads student data on demand and creates a school record without any accounting call", async () =>
+  run(books, async (h) => {
+    const rpc = vi.mocked(call);
+    expect(rpc.mock.calls.map(c => c[0])).toEqual(["workspace"]);
+    rpc.mockImplementation(async op => {
+      if (op === "school_read") return { students: [], heads: [], charges: [] };
+      if (op === "school_student") return { number: "STU-000001" };
+      return books;
+    });
+    await pressLabel(h, "Students");
+    await pressLabel(h, "New Student");
+    expect(h.querySelector('dialog [name="group"]')).toBeNull();
+    await type(h, 'dialog [name="name"]', "Test pupil");
+    await type(h, 'dialog [name="grade"]', "IX");
+    await type(h, 'dialog [name="session"]', "2026");
+    await click(h, "dialog form .primary");
+    expect(rpc.mock.calls.map(c => c[0])).toEqual([
+      "workspace", "school_read", "school_student", "school_read",
+    ]);
+    expect(h.textContent).toContain("Student STU-000001 created.");
+    await pressLabel(h, "Customers");
+    expect(h.querySelector("main")?.textContent).not.toContain("Test pupil");
+    expect(h.querySelector("main")?.textContent).toContain("Sun");
+  }));

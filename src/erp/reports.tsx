@@ -35,7 +35,7 @@ const categories = ["Asset", "Liability", "Fund", "Income", "Expense"];
 const headings = [
   "Assets",
   "Liabilities",
-  "Capital & Funds",
+  "Capital & reserves",
   "Income",
   "Expenditure",
 ];
@@ -154,7 +154,7 @@ export function Report({
     page === bs
       ? [
           ["Assets", r.assets],
-          ["Liabilities and funds", r.funding],
+          ["Liabilities and equity", r.funding],
           ["Difference", r.assets - r.funding],
         ]
       : page === pl
@@ -193,7 +193,7 @@ export function Report({
     if (page === bs)
       rows.push([
         "",
-        "Cumulative surplus / (deficit)",
+        "Retained earnings / (losses)",
         "Fund",
         r.retained / 100,
       ]);
@@ -405,7 +405,7 @@ export function Report({
                   <tbody>
                     <tr>
                       <td />
-                      <td>Cumulative surplus / (deficit)</td>
+                      <td>Retained earnings / (losses)</td>
                       <td className="num">{money(r.retained)}</td>
                     </tr>
                   </tbody>

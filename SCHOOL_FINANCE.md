@@ -1,4 +1,4 @@
-# School finance foundation
+# Accounting and School modules
 
 The app uses the existing TanStack Start client and Supabase Auth. There is no inventory module.
 
@@ -6,7 +6,7 @@ The app uses the existing TanStack Start client and Supabase Auth. There is no i
 
 Use Node 24 and the existing Bun lockfile with `bun install --frozen-lockfile`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in an ignored .env.local for local development. Use the public browser key only. Run `npm run dev`. For checks use `npx tsc --noEmit`, `npm test` and `npm run build`.
 
-Migration 20261214162206 (school_finance_foundation) is already applied to the School ERP project. For a **fresh** Supabase instance, apply database/001_school_finance.sql, database/002_trade_subledgers.sql, database/003_accounting_worksheets.sql, database/004_ledger_workbench.sql, database/005_bank_statements.sql, database/006_single_school.sql, database/007_finance_controls.sql, database/008_limit_ddl_trigger.sql, database/009_historical_journal_reversals.sql, database/010_accounting_review.sql, database/011_reversal_document_numbers.sql, database/012_posting_integrity.sql and database/013_journal_controls.sql once each in order. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
+Migration 20261214162206 (school_finance_foundation) is already applied to the School ERP project. For a **fresh** Supabase instance, apply database/001_school_finance.sql, database/002_trade_subledgers.sql, database/003_accounting_worksheets.sql, database/004_ledger_workbench.sql, database/005_bank_statements.sql, database/006_single_school.sql, database/007_finance_controls.sql, database/008_limit_ddl_trigger.sql, database/009_historical_journal_reversals.sql, database/010_accounting_review.sql, database/011_reversal_document_numbers.sql, database/012_posting_integrity.sql, database/013_journal_controls.sql and database/014_separate_school.sql once each in order. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
 
 Run database/checks.sql as database owner in a test project in a single SQL session. The transaction rolls back the temporary users, company and posting tests. It exercises isolation, preview, partial payment, duplicate requests, closed periods, unbalanced journals, direct control account posting and reversals.
 
@@ -22,39 +22,39 @@ Run database/integrity_checks.sql as the database owner in a separate test sessi
 
 ## First posting
 
-1. Register, verify your email and sign in. Set up your school and choose its financial year start. This sets up one twelve-month posting period and INR accounts. New registrants have no visibility into existing companies.
-2. Review Accounting → Number Series before issuing any documents. Review School → Fee Posting Setup. Add income accounts from Chart of Accounts if needed.
-3. Choose New Student. Enter class and academic session. Select Fee Invoice and enter the student's fee lines in rupees. Check Preview posting and select Post.
+1. Register, verify your email and set up the company and its financial year. This creates a twelve-month period and an INR chart. Company access requires membership.
+2. Review Accounting → Number Series and Posting Groups. The standard chart works without school setup.
+3. Use Receivable → New Customer, then New Customer Invoice. Choose an income account, enter the amount and review the posting before confirming.
 4. Select Receive Payment on the posted invoice. Choose a bank or cash account and enter the actual amount received. Review and post, then print the receipt. This records money already received and does not charge a payer.
-5. Reconcile Open Invoices with the student receivables control balance. Use Accounting → Trial Balance to review balances. For corrections reverse receipts before reversing the associated invoice.
-6. The owner can assign an existing verified user the Accountant or Viewer role under Accounting → User Setup. An accountant can create students and post or reverse documents. Setup is owner-only.
+5. Reconcile Open Invoices with trade receivables and unapplied customer journals. Use Accounting → Trial Balance to review balances. For corrections reverse receipts before reversing the associated invoice.
+6. Owners manage company membership and permissions under Accounting → User Setup.
 
 ## Accounts payable and receivable
 
-1. Review Accounting → Posting Groups. TRADE-AR maps customer invoices to 110300. TRADE-AP maps vendor invoices to 210100. Owners can designate additional unused asset or liability accounts. Direct posting is blocked for all designated accounts.
+1. Review Accounting → Posting Groups. TRADE-AR maps customer invoices to 110300. TRADE-AP maps vendor invoices to 210100. Owners can designate additional unused asset or liability accounts. New control accounts start with direct posting off.
 2. Create a vendor with payment terms. Select Purchase Invoice and enter a unique supplier invoice number and one or more expense or asset lines. The posting preview debits the selected accounts and credits payables. Use Pay Vendor on a posted purchase for partial or full settlement. The Payment Journal records a payment already made.
-3. Student fees debit receivables and credit fee income. Applying a receipt debits cash or bank and credits receivables. Payments and receipts always settle the original control account, even if the master’s group has changed. Reverse applied settlements before reversing their invoice.
+3. Customer invoices debit receivables and credit the selected income accounts. Applying a receipt debits cash or bank and credits receivables. Payments and receipts always settle the original control account, even if the master’s group has changed. Reverse applied settlements before reversing their invoice.
 4. Customer and vendor ledger amounts follow the G/L debit-positive convention. A payable invoice is negative on the ledger. Vendor balances and aging present the amount owed as positive.
 5. Use Accounting → Control Account Reconciliation to compare open invoices, signed ledger movements and control totals. Earlier manual journals stay visible as unlinked entries. Review these individually even if their net is zero. The aging report reconstructs open amounts through the cutoff, excluding reversals effective by that date. Pre-upgrade student fees use their posting date as the due date.
-6. In the ledger, select a source number to open its card or a document number to see applications and accounting lines. The bookmark action stores personal filter preferences in this browser. Use Alt+Q to find pages, students, vendors, accounts and documents.
+6. In the ledger, select a source number to open its card or a document number to see applications and accounting lines. The bookmark action stores personal filter preferences in this browser. Use Alt+Q to find lists, reports and actions.
 
 ## Journals and approvals
 
 1. Use Accounting → General Journals for a balanced, multi-line G/L voucher. Enter a posting date and description. The worksheet shows the number of lines, the current balance and the total balance. Save an incomplete batch and resume from Journal Batches. The revision check protects another user's changes.
-2. Use Fee Generation Worksheet to bill a class or a manual selection. Filter by academic session and class. Set one fee head, amount and due date. Suggest Students replaces the selection. Adjust individual amounts before posting. Each selected student gets a separate invoice. An empty due date defaults to the posting date. Check earlier runs before creating a new batch for the same month.
+2. Choose Customer or Vendor to use the appropriate posting group. For a cash or bank settlement, choose the applicable receipt or payment document type and an open item.
 3. For a single customer or vendor, enter the bank or cash account and payment total. Apply Oldest First allocates in due-date order. Adjust individual lines to match remittance advice. The full payment must be allocated. Each applied amount creates a separate receipt or payment number within one register. No money is transferred by the application.
 4. Save, then Preview Posting. Review all entries. Post Batch commits the entire batch together. Each batch accepts up to 100 lines. An accountant can optionally choose Send for Approval. While pending, an owner other than the submitter must approve and post. The submitter or an owner can reopen it. This does not enforce review on all postings.
 5. Use G/L Registers to drill into a posted batch or find individual documents. Corrections use the existing document reversal workflow.
 
 ## Financial reports and lists
 
-Trial Balance shows signed opening balances, movement and separate closing debits and credits. Income & Expenditure uses period activity. Balance Sheet carries cumulative surplus or deficit into funds. Use Cash & Bank Book for liquid account movements. Dates are inclusive. Select an amount for the account ledger and relevant date range. The ledger shows both sides of the account. Report CSV values are rupees.
+Trial Balance shows signed opening balances, movement and separate closing debits and credits. Profit & Loss uses period activity. Balance Sheet carries the cumulative result into equity. Use Cash & Bank Book for liquid account movements. Dates are inclusive. Select an amount for the account ledger and relevant date range. The ledger shows both sides of the account. Report CSV values are rupees.
 
 Choose Columns on a ledger to tailor its display and CSV export. Pin the first column for horizontal scrolling. Use field filters such as INV*|REC*, =MAIN, <>0 or 100..500. Monetary filters use rupees. Save views per browser, company, user and ledger.
 
 ## Navigation
 
-The app opens the school's books directly. Use **Purchase** for new and posted supplier invoices and vendor cards. **Accounting** contains the chart of accounts, G/L, journals, cash, bank, financial reports and configuration. **Receivable** contains customer accounts, invoices, customer ledger entries and receipts. **Payable** contains vendor ledger entries, open bills and payments. **School** contains student records, fee setup and billing.
+The app opens the company’s books directly. Use **Purchase** for new and posted supplier invoices and vendor cards. **Accounting** contains the chart of accounts, G/L, journals, cash, bank, financial reports and configuration. **Receivable** contains customer accounts, invoices, customer ledger entries and receipts. **Payable** contains vendor ledger entries, open bills and payments. **School** contains student records, fee heads and operational charges.
 
 Tell Me (Alt+Q) searches a fixed catalogue of lists, reports and actions. GL opens General Ledger Entries and COA opens Chart of Accounts. Search individual documents and party numbers using the search or filters on the relevant list.
 
@@ -87,7 +87,14 @@ The workspace loads company history as one snapshot. Before large deployments, a
 
 ## Accounting and school records
 
-**Receivable → New Customer** creates a financial account with payment terms and a posting group. New Customer Invoice credits one or more income accounts. **School → New Student** links an academic profile to a new customer. School fee invoices use fee head mappings. Both routes debit receivables and feed the same customer ledger. The workspace retains the legacy student field on document responses as the customer number for existing clients. The database stores customer numbers and keeps classes and sessions in student_profiles.
+Migration 014 moves existing student profiles into the private campus schema. Student numbers, names, classes, academic sessions and fee head names are retained. New companies start with empty school records. Only the company and its membership are shared. The School pages request their own data on demand.
+
+- **School → Students** creates an independent student record. The School counter issues the student number.
+- **School → Fee Heads** lets an owner maintain the list of charges without assigning G/L accounts.
+- **School → Fee Generation Worksheet** lets owners and accountants select students, filter by session and class, and assign an amount, period and due date. A run accepts up to 500 students. A duplicate active fee for the same student, fee head and period rejects the entire run.
+- **School → Student Charges** shows active and cancelled charges. Owners can cancel a charge with a reason. These records do not affect revenue, receivables, cash or aging.
+- **Receivable → New Customer** creates a financial account with payment terms and a posting group. Posted Customer Invoices includes historical fee invoices. Their accounting entries, customers, applications, original codes and audit trail remain available. No historical charges are reissued in School. The previous fee mappings are retained for audit and reversal only.
+- Run database/separation_checks.sql after 014 alongside the other rollback checks.
 
 **Accounting → Bank Accounts** shows the bank register. Existing banks receive a B- prefix on their G/L code. Enter the bank number on journals, receipts, payments and transfers. Select an existing bank control or an unused asset when creating a bank. A shared control may serve several bank accounts. The control mapping stays fixed. Block obsolete bank cards to stop new transactions. Each bank movement references the exact G/L line and signed amount. **Bank Ledger Entries** shows running balances by bank and clearing dates. **Bank Control Reconciliation** checks the line links as well as aggregate differences. Bank Reconciliation compares each separate account with its statement. Reopen the most recent statement before correcting dates it covers.
 
@@ -99,7 +106,7 @@ Run database/checks.sql after upgrading. It rolls back all test records. Keep a 
 
 Press **Ctrl+Alt+F1** or use Page Inspection beside Tell Me. The selected G/L line, party entry, account or card opens with the relevant record. Use **View table** for the grid, or **Accounting → Administration → Table View** for the full-page browser. The viewer projects allowed fields from the current workspace. Monetary values are in integer paise. It cannot edit records, run SQL or browse other companies.
 
-Owners can prepare **Configuration Packages** in Accounting → Administration. Enter a code and name, select each table and add rows or import the CSV template. Use JSON for all tables in a package. Save a draft, validate and review the proposed numbers, then apply and confirm. Applying checks every row again in dependency order and commits everything together. Edits invalidate previews. A package can create up to 500 G/L accounts, posting groups, bank accounts, customers and vendors in total. Existing masters are never overwritten. Duplicate party names require manual review. The setup CSV projects creation fields, excludes school profiles from customer exports, omits blocked bank cards and represents G/L controls as general accounts until their groups or bank cards are linked. Package exports do not include transactions, permissions or approval policies.
+Owners can prepare **Configuration Packages** in Accounting → Administration. Enter a code and name, select each table and add rows or import the CSV template. Use JSON for all tables in a package. Save a draft, validate and review the proposed numbers, then apply and confirm. Applying checks every row again in dependency order and commits everything together. Edits invalidate previews. A package can create up to 500 G/L accounts, posting groups, bank accounts, customers and vendors in total. Existing masters are never overwritten. Duplicate party names require manual review. The setup CSV projects creation fields, omits blocked bank cards and represents G/L controls as general accounts until their groups or bank cards are linked. Package exports do not include transactions, permissions or approval policies.
 
 ## Accounting Review and closing
 
