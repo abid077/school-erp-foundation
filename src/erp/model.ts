@@ -4,6 +4,8 @@ export type Account = Named & {
   category: string;
   purpose: string;
   direct?: boolean;
+  direct_side?: "Debit" | "Credit" | "Both";
+  direct_owner?: boolean;
   blocked?: boolean;
   subgroup?: string;
   review_mode?: string;
@@ -57,6 +59,7 @@ export type FinanceEvent = {
   reference?: string | null;
 };
 export type Line = {
+  direct_control?: boolean;
   bank_no?: string | null;
   bank_group?: string | null;
   bank_amount?: number | null;

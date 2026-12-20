@@ -5,7 +5,37 @@ import {
   type Posted,
   type Workspace,
 } from "./model";
-import { isControl } from "./trade";
+import { historicalOffsets, isControl } from "./trade";
+export const isControlAccount = (a: Account) =>
+  isControl(a) || a.purpose === "Bank";
+export const directEnabled = (a: Account) =>
+  isControlAccount(a) ? a.direct === true : a.direct !== false;
+
+// Keep G/L-only controls out of invoices, cash settlement and ordinary template defaults.
+export function journalAccounts(data: Workspace): Account[] {
+  const standard = postingAccounts(data).filter(canDirect);
+  const controls = data.accounts.filter(
+    (a) =>
+      isControlAccount(a) &&
+      directEnabled(a) &&
+      (data.role === "Owner" || a.direct_owner === false) &&
+      !a.blocked &&
+      (a.purpose !== "Bank" || !!data.banks),
+  );
+  return [
+    ...standard,
+    ...controls.map((a) => ({
+      ...a,
+      purpose: "Direct control",
+      name:
+        a.name +
+        " · G/L only" +
+        (a.direct_side && a.direct_side !== "Both"
+          ? " · " + a.direct_side + " only"
+          : ""),
+    })),
+  ];
+}
 export const canDirect = (a: Account) =>
   !a.blocked && !isControl(a) && a.direct !== false;
 
@@ -263,6 +293,9 @@ export function bankControls(data: Workspace, through: string) {
       .map((a) => [a.code, { a, gl: 0, bank: 0, exceptions: 0, count: 0 }]),
   );
   const banks = new Map(data.banks?.map((b) => [b.number, b]));
+  const cancelled = historicalOffsets(
+    data.documents.filter((d) => d.posting_date <= through),
+  );
   for (const b of banks.values()) {
     const row = controls.get(b.account);
     if (row) row.count++;
@@ -277,6 +310,7 @@ export function bankControls(data: Workspace, through: string) {
       if (linked) linked.bank += l.bank_amount ?? 0;
       if (
         gl &&
+        !(l.direct_control && cancelled.has(d.number)) &&
         (!linked ||
           gl !== linked ||
           bank?.posting_group !== l.bank_group ||

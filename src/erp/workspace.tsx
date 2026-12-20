@@ -37,7 +37,8 @@ import {
   rulesPage,
   auditPage,
   needsApproval,
-  postingAccounts,
+  journalAccounts,
+  directEnabled,
 } from "./accounting";
 import type { Customer } from "./model";
 const financePages = [
@@ -60,10 +61,9 @@ import {
   personalDefaults,
   settingsPage,
   titleFor,
-  canDirect,
 } from "./accounting";
 import { atDate } from "./history";
-import { Chart } from "./chart";
+import { Chart, AccountSettings } from "./chart";
 import { Report, reports, pl, bs, cash } from "./reports";
 import {
   Worksheet,
@@ -157,7 +157,7 @@ type Panel =
   | { type: "newVendor" | "customerGroup" | "vendorGroup" }
   | { type: "draft"; draft: Draft }
   | { type: "student"; student: Student }
-  | { type: "account"; account: Account }
+  | { type: "account" | "editAccount"; account: Account }
   | { type: "document"; number: string }
   | { type: "newStudent" | "newAccount" | "search" };
 
@@ -229,7 +229,7 @@ export function RoleCenter({
         record: panel.vendor.number,
         page: "Vendor Card",
       });
-    if (panel?.type === "account")
+    if (panel?.type === "account" || panel?.type === "editAccount")
       Object.assign(focus, {
         table: "accounts",
         record: panel.account.code,
@@ -754,6 +754,20 @@ function Books({
           {vendor ? "Paid" : "Received"}
           <strong>₹{money(settled)}</strong>
         </button>
+        {posted.some((d) => d.kind === "Journal") && (
+          <button
+            onClick={() => drill(vendor ? apPage : ledger, { source: number })}
+          >
+            Net balance
+            <strong>
+              ₹
+              {money(
+                history.reduce((s, d) => s + (d.movement ?? 0), 0) *
+                  (vendor ? -1 : 1),
+              )}
+            </strong>
+          </button>
+        )}
         <button onClick={() => openView("Open entries")}>
           Open invoices ({unpaid.length})<strong>₹{amount(unpaid)}</strong>
         </button>
@@ -1312,7 +1326,9 @@ function Books({
               g.name,
               g.party,
               data.accounts.find((a) => a.code === g.account)!.name,
-              "No",
+              directEnabled(data.accounts.find((a) => a.code === g.account)!)
+                ? "Yes"
+                : "No",
             ])}
             open={(r) =>
               accountCard(data.accounts.find((a) => a.code === r[0])!)
@@ -1334,6 +1350,7 @@ function Books({
               "G/L (₹)",
               "Subledger (₹)",
               "Open Invoices (₹)",
+              "Party Journals (₹)",
               "G/L Difference (₹)",
               "Open Difference (₹)",
               "Unlinked",
@@ -1344,8 +1361,9 @@ function Books({
               x.gl,
               x.subledger,
               x.outstanding,
+              x.adjustments,
               x.gl - x.subledger,
-              x.subledger - x.outstanding,
+              x.subledger - x.outstanding - x.adjustments,
               String(x.exceptions.length),
             ])}
             open={(r) => drill(gl, { account: String(r[0]), through: asOf })}
@@ -1377,7 +1395,7 @@ function Books({
           />
           {checks.some((x) => x.cancelled.length > 0) && (
             <details className="cardTab">
-              <summary>Reversed historical journals</summary>
+              <summary>Reversed control journals</summary>
               <p>
                 Each reversal exactly offsets its linked journal. Both remain in
                 the G/L and are excluded from the unlinked count from the
@@ -1385,7 +1403,7 @@ function Books({
               </p>
               <Grid
                 compact
-                title="Reversed historical journals"
+                title="Reversed control journals"
                 columns={[
                   "Document No.",
                   "Posting date",
@@ -1681,7 +1699,7 @@ function Books({
         <FormCard
           title={"New " + groupParty + " Posting Group"}
           close={close}
-          description="Choose a matching control account or an unused general account. Creating this group prevents direct journal postings to the selected account."
+          description="Choose a matching control account or an unused general account. New control accounts start with direct posting disabled. The owner can change this on the G/L account card."
           fields={[
             { name: "code", label: "Code", pattern: "[a-zA-Z0-9_]{1,20}" },
             { name: "name", label: "Description" },
@@ -1920,6 +1938,14 @@ function Books({
           {studentEntries(panel.student.number)}
         </Dialog>
       )}
+      {panel?.type === "editAccount" && data.role === "Owner" && (
+        <AccountSettings
+          edit={panel.account}
+          done={done}
+          close={close}
+          company={company.id}
+        />
+      )}
       {panel?.type === "account" && (
         <Dialog
           title={"G/L Account Card · " + panel.account.code}
@@ -1939,8 +1965,27 @@ function Books({
               </div>
               <div>
                 <dt>Direct Posting</dt>
-                <dd>{canDirect(panel.account) ? "Yes" : "No"}</dd>
+                <dd>{directEnabled(panel.account) ? "Yes" : "No"}</dd>
               </div>
+              <div>
+                <dt>Blocked</dt>
+                <dd>{panel.account.blocked ? "Yes" : "No"}</dd>
+              </div>
+              {(isControl(panel.account) || panel.account.purpose === "Bank") &&
+                directEnabled(panel.account) && (
+                  <div>
+                    <dt>Direct journal rules</dt>
+                    <dd>
+                      {panel.account.direct_side === "Both"
+                        ? "Debit and credit"
+                        : panel.account.direct_side}{" "}
+                      ·{" "}
+                      {panel.account.direct_owner === false
+                        ? "Owners and accountants"
+                        : "Owners only"}
+                    </dd>
+                  </div>
+                )}
             </dl>
           </details>
           <div className="recordStats">
@@ -1985,6 +2030,15 @@ function Books({
             })}
           </div>
           <div className="actions">
+            {data.role === "Owner" && (
+              <button
+                onClick={() =>
+                  show({ type: "editAccount", account: panel.account })
+                }
+              >
+                Edit Account
+              </button>
+            )}
             <button onClick={() => drill(gl, { account: panel.account.code })}>
               General Ledger Entries
             </button>
@@ -2158,10 +2212,11 @@ function Books({
           )}
           {canPost &&
             selected.kind === "Journal" &&
+            !selected.control &&
             selected.lines.length >= 2 &&
             selected.lines.every((l) =>
-              postingAccounts(data).some(
-                (a) => a.code === (l.bank_no ?? l.account) && canDirect(a),
+              journalAccounts(data).some(
+                (a) => a.code === (l.bank_no ?? l.account),
               ),
             ) && (
               <button

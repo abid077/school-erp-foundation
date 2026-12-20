@@ -44,6 +44,7 @@ export type ReviewResult = {
     gl: number;
     ledger: number;
     outstanding: number | null;
+    adjustments?: number | null;
   }[];
   differences: number;
   can_close: boolean;
@@ -78,6 +79,7 @@ const columns = [
   "G/L balance (₹)",
   "Ledger (₹)",
   "Open invoices (₹)",
+  "Party journals (₹)",
   "G/L difference (₹)",
   "Open difference (₹)",
 ];
@@ -166,8 +168,11 @@ export function AccountingReview({
         x.gl / 100,
         x.ledger / 100,
         x.outstanding === null ? "" : x.outstanding / 100,
+        x.adjustments == null ? "" : x.adjustments / 100,
         (x.gl - x.ledger) / 100,
-        x.outstanding === null ? "" : (x.ledger - x.outstanding) / 100,
+        x.outstanding === null
+          ? ""
+          : (x.ledger - x.outstanding - (x.adjustments ?? 0)) / 100,
       ]),
       [],
       ["Area", "Document No.", "Reversed", "Account", "Reason"],
@@ -362,6 +367,15 @@ export function AccountingReview({
                         )}
                       </td>
                       <td className="num">
+                        {x.adjustments == null ? (
+                          "—"
+                        ) : (
+                          <button className="link" onClick={() => link(false)}>
+                            {money(x.adjustments)}
+                          </button>
+                        )}
+                      </td>
+                      <td className="num">
                         <button
                           className={x.gl !== x.ledger ? "reviewBad" : "link"}
                           onClick={check}
@@ -373,11 +387,15 @@ export function AccountingReview({
                         {x.outstanding !== null ? (
                           <button
                             className={
-                              x.ledger !== x.outstanding ? "reviewBad" : "link"
+                              x.ledger !== x.outstanding + (x.adjustments ?? 0)
+                                ? "reviewBad"
+                                : "link"
                             }
                             onClick={check}
                           >
-                            {money(x.ledger - x.outstanding)}
+                            {money(
+                              x.ledger - x.outstanding - (x.adjustments ?? 0),
+                            )}
                           </button>
                         ) : (
                           "—"

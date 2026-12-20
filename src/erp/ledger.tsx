@@ -246,9 +246,11 @@ export function Ledger({
       {
         title: "Source Type",
         get: (r) =>
-          r.info.bank_no && !r.d.student && !r.d.vendor
-            ? "Bank Account"
-            : partyOf(r.d),
+          r.info.direct_control
+            ? "Direct G/L"
+            : r.info.bank_no && !r.d.student && !r.d.vendor
+              ? "Bank Account"
+              : partyOf(r.d),
       },
       { title: "Bank No.", get: (r) => r.info.bank_no ?? "" },
     );

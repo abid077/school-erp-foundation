@@ -487,3 +487,169 @@ it("converts a negative amount to credit and balances a split document", async (
       "0.00",
     );
   }));
+
+it("credits a balancing customer without applying an invoice and preserves the main debit", async () =>
+  run(books, async (h) => {
+    await key("a", window, true);
+    await key("F7");
+    await choose(h, "Account 1", "EXP");
+    await choose(h, "Balancing account type 1", "Customer");
+    const list = h.querySelector<HTMLSelectElement>(
+      '[aria-label="Balancing account 1"]',
+    )!;
+    expect(list.textContent).toContain("Sun");
+    expect(list.textContent).not.toContain("Paper House");
+    await choose(h, "Balancing account 1", "V01");
+    await type(h, '[aria-label="Description 1"]', "Customer adjustment");
+    await type(h, '[aria-label="Amount 1"]', "50.25");
+    expect(h.querySelector('[aria-label="Apply to 1"]')).toBeNull();
+    expect(h.querySelector(".jFoot div:last-child strong")?.textContent).toBe(
+      "0.00",
+    );
+    vi.mocked(call).mockImplementation(async (op) =>
+      op === "batch_save"
+        ? {
+            id: "saved",
+            batch_no: 10,
+            revision: 1,
+            state: "Open",
+            title: "DEFAULT",
+          }
+        : op === "batch_preview"
+          ? { items: [], amount: 5025 }
+          : books,
+    );
+    await pressLabel(h, "Preview Posting");
+    expect(call).toHaveBeenCalledWith(
+      "batch_save",
+      "test",
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          rows: [
+            expect.objectContaining({
+              side: "Debit",
+              account: "EXP",
+              amount: 5025,
+              balType: "Customer",
+              bal: "V01",
+              partyJournal: true,
+            }),
+          ],
+        }),
+      }),
+    );
+    expect(call).toHaveBeenCalledWith(
+      "batch_preview",
+      "test",
+      expect.objectContaining({ revision: 1 }),
+    );
+  }));
+it("uses the balancing vendor to select a bill and the primary bank to pay it", async () =>
+  run(books, async (h) => {
+    await key("a", window, true);
+    await key("F7");
+    await choose(h, "Account type 1", "Bank Account");
+    await choose(h, "Account 1", "B1");
+    await choose(h, "Balancing account type 1", "Vendor");
+    await choose(h, "Balancing account 1", "V01");
+    await choose(h, "Document type 1", "Payment");
+    await choose(h, "Apply to 1", "PI-101");
+    expect(
+      h.querySelector<HTMLInputElement>('[aria-label="Amount 1"]')?.value,
+    ).toBe("-125.00");
+    expect(
+      h.querySelector<HTMLSelectElement>('[aria-label="Account 1"]')?.value,
+    ).toBe("B1");
+    await choose(h, "Document type 1", "Journal");
+    expect(h.querySelector('[aria-label="Apply to 1"]')).toBeNull();
+    expect(
+      h.querySelector<HTMLSelectElement>('[aria-label="Balancing account 1"]')
+        ?.value,
+    ).toBe("V01");
+  }));
+it("enforces a debit-only control on the opposite side and keeps bank numbers separate", async () => {
+  const enabled = {
+    ...books,
+    accounts: books.accounts.map((a) =>
+      a.code === "B"
+        ? {
+            ...a,
+            direct: true,
+            direct_owner: true,
+            direct_side: "Debit" as const,
+          }
+        : a,
+    ),
+  };
+  for (const role of ["Owner", "Accountant"] as const)
+    await run({ ...enabled, role }, async (h) => {
+      await key("a", window, true);
+      await key("F7");
+      const list = h.querySelector<HTMLSelectElement>(
+        '[aria-label="Balancing account 1"]',
+      )!;
+      expect(list.textContent?.includes("G/L only")).toBe(role === "Owner");
+      expect(list.textContent).not.toContain("Savings");
+      expect(list.textContent).not.toContain("Receivables");
+      if (role === "Accountant") return;
+      await choose(h, "Account 1", "EXP");
+      await choose(h, "Balancing account 1", "B");
+      await type(h, '[aria-label="Description 1"]', "Control adjustment");
+      await type(h, '[aria-label="Amount 1"]', "10");
+      await pressLabel(h, "Preview Posting");
+      expect(h.querySelector("[role=alert]")?.textContent).toContain(
+        "allows debit entries only",
+      );
+      expect(call).toHaveBeenCalledTimes(1);
+    });
+});
+
+it("opens a control card from the chart and saves the owner's posting limits with its revision", async () =>
+  run(
+    {
+      ...books,
+      accounts: books.accounts.map((a) => ({
+        ...a,
+        revision: 4,
+        review_mode: "Allow",
+      })),
+    },
+    async (h) => {
+      await pressLabel(h, "Chart of Accounts");
+      const row = h.querySelector('[data-record="AR"]')!;
+      await act(async () => {
+        row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      });
+      expect(h.querySelector("dialog")?.textContent).toContain(
+        "G/L Account Card",
+      );
+      await pressLabel(h.querySelector("dialog")!, "Edit Account");
+      const direct = h.querySelector<HTMLInputElement>('input[name="direct"]')!;
+      expect(direct.disabled).toBe(false);
+      expect(direct.checked).toBe(false);
+      await click(h, 'input[name="direct"]');
+      expect(h.querySelector("dialog")?.textContent).toContain(
+        "bypass the subledger",
+      );
+      const policy = h.querySelector<HTMLSelectElement>(
+        'select[name="direct_side"]',
+      )!;
+      await act(async () => {
+        policy.value = "Credit";
+        policy.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await pressLabel(h.querySelector("dialog")!, "Save");
+      expect(call).toHaveBeenCalledWith(
+        "account_settings",
+        "test",
+        expect.objectContaining({
+          code: "AR",
+          direct: true,
+          direct_side: "Credit",
+          direct_owner: true,
+          revision: 4,
+          blocked: false,
+        }),
+      );
+    },
+  ));

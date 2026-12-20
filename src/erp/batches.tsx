@@ -1,6 +1,6 @@
 import { JournalSheet, journalIssue, freshJournalRow } from "./journal";
 import { ApplicationsPreview, availableAmounts, dateIssue } from "./settlement";
-import { postingAccounts, needsApproval } from "./accounting";
+import { postingAccounts, journalAccounts, needsApproval } from "./accounting";
 import { useEffect, useState } from "react";
 import {
   Plus,
@@ -40,6 +40,7 @@ const modes = ["Journal", "Receipt", "Payment", "Invoice"] as const;
 type Mode = (typeof modes)[number];
 export type Row = {
   balType?: string;
+  partyJournal?: boolean;
   type?: string;
   date?: string;
   memo?: string;
@@ -173,7 +174,7 @@ export function parseJournal(text: string, data: Workspace): Row[] {
       if (
         !account ||
         extra.some(Boolean) ||
-        !postingAccounts(data).some((a) => a.code === account && canDirect(a))
+        !journalAccounts(data).some((a) => a.code === account)
       )
         throw Error(
           "Row " +
@@ -1005,6 +1006,30 @@ export function Worksheet({
                 </label>
               )}
             </div>
+          )}
+          {preview.items.some((d) => d.lines.some((l) => l.direct_control)) && (
+            <p role="alert">
+              Direct G/L posting to{" "}
+              {[
+                ...new Set(
+                  preview.items.flatMap((d) =>
+                    d.lines
+                      .filter((l) => l.direct_control)
+                      .map((l) => l.account),
+                  ),
+                ),
+              ].join(", ")}
+              . No matching subledger entry will be created for these lines.
+              Unresolved differences block period close.
+            </p>
+          )}
+          {preview.items.some(
+            (d) => d.kind === "Journal" && (d.student || d.vendor),
+          ) && (
+            <p>
+              Party journals change the ledger balance without applying an
+              invoice.
+            </p>
           )}
           <ApplicationsPreview items={preview.items} />
           <Grid

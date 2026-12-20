@@ -28,7 +28,7 @@ import {
   type Posted,
 } from "./model";
 import { calculate, tb, bs, pl } from "./reports";
-import { isControl } from "./trade";
+
 import { Dialog, exportRows } from "./controls";
 
 type Totals = ReturnType<typeof calculate>["all"][number];
@@ -62,7 +62,12 @@ const flags = [
   "Trade Payables",
   "Blocked",
 ];
-import { canDirect, titleFor } from "./accounting";
+import {
+  canDirect,
+  directEnabled,
+  isControlAccount,
+  titleFor,
+} from "./accounting";
 export { canDirect };
 export function rangeFilter(
   rows: Totals[],
@@ -122,9 +127,7 @@ export function Chart({
     ),
     [full, expand] = useState(false);
   const [pick, select] = useState(""),
-    [edit, settings] = useState<Account>(),
-    [busy, wait] = useState(false),
-    [error, warn] = useState("");
+    [edit, settings] = useState<Account>();
   const [fold, setFold] = useState<string[]>([]),
     [flat, layout] = useState(false);
   const docs = data.documents;
@@ -178,7 +181,7 @@ export function Chart({
   };
   const extra = (a: Account) => [
     a.purpose,
-    canDirect(a) ? "Yes" : "No",
+    directEnabled(a) ? "Yes" : "No",
     a.blocked ? "Yes" : "No",
     a.review_mode ?? "Allow",
   ];
@@ -272,7 +275,6 @@ export function Chart({
             <button
               disabled={!selected}
               onClick={() => {
-                warn("");
                 settings(selected?.a);
               }}
             >
@@ -496,7 +498,7 @@ export function Chart({
             <p>
               {selected.a.blocked
                 ? "Blocked"
-                : canDirect(selected.a)
+                : directEnabled(selected.a)
                   ? "Direct posting allowed"
                   : "Indirect posting only"}
             </p>
@@ -539,105 +541,157 @@ export function Chart({
         )}
       </div>
       {edit && (
-        <Dialog
-          title={"Edit G/L Account · " + edit.code}
+        <AccountSettings
+          edit={edit}
+          company={company}
+          done={done}
           close={() => settings(undefined)}
-          locked={busy}
-        >
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              wait(true);
-              warn("");
-              try {
-                await call("account_settings", company, {
-                  code: edit.code,
-                  revision: edit.revision,
-                  name: f.get("name"),
-                  subgroup: f.get("subgroup"),
-                  blocked: f.has("blocked"),
-                  direct: f.has("direct"),
-                  review_mode: f.get("review_mode"),
-                });
-                settings(undefined);
-                done("G/L account updated.");
-              } catch (e) {
-                warn(message(e));
-              } finally {
-                wait(false);
-              }
-            }}
-          >
-            <fieldset className="fields" disabled={busy}>
+        />
+      )}
+    </section>
+  );
+}
+
+export function AccountSettings({
+  edit,
+  company,
+  done,
+  close,
+}: {
+  edit: Account;
+  company: string;
+  done: (s: string) => void;
+  close: () => void;
+}) {
+  const [busy, wait] = useState(false),
+    [error, warn] = useState(""),
+    [direct, toggle] = useState(directEnabled(edit));
+  return (
+    <Dialog
+      title={"Edit G/L Account · " + edit.code}
+      close={() => close()}
+      locked={busy}
+    >
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          wait(true);
+          warn("");
+          try {
+            await call("account_settings", company, {
+              code: edit.code,
+              revision: edit.revision,
+              name: f.get("name"),
+              subgroup: f.get("subgroup"),
+              blocked: f.has("blocked"),
+              direct: f.has("direct"),
+              ...(isControlAccount(edit)
+                ? {
+                    direct_owner: f.has("direct_owner"),
+                    direct_side: f.get("direct_side"),
+                  }
+                : {}),
+              review_mode: f.get("review_mode"),
+            });
+            close();
+            done("G/L account updated.");
+          } catch (e) {
+            warn(message(e));
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <fieldset className="fields" disabled={busy}>
+          <label>
+            Name
+            <input
+              name="name"
+              required
+              maxLength={100}
+              defaultValue={edit.name}
+            />
+          </label>
+          <label>
+            Subcategory
+            <input
+              name="subgroup"
+              defaultValue={edit.subgroup}
+              maxLength={60}
+              placeholder={"Group under " + edit.category}
+            />
+          </label>
+          <label>
+            Review policy
+            <select name="review_mode" defaultValue={edit.review_mode}>
+              <option value="Allow">Allow review</option>
+              <option value="Match">Require balanced review</option>
+              <option value="Off">Disabled</option>
+            </select>
+          </label>
+          <label className="inlineCheck">
+            <input
+              type="checkbox"
+              name="direct"
+              checked={direct}
+              onChange={(e) => toggle(e.target.checked)}
+            />
+            Direct posting
+          </label>
+          {isControlAccount(edit) && (
+            <>
               <label>
-                Name
-                <input
-                  name="name"
-                  required
-                  maxLength={100}
-                  defaultValue={edit.name}
-                />
-              </label>
-              <label>
-                Subcategory
-                <input
-                  name="subgroup"
-                  defaultValue={edit.subgroup}
-                  maxLength={60}
-                  placeholder={"Group under " + edit.category}
-                />
-              </label>
-              <label>
-                Review policy
-                <select name="review_mode" defaultValue={edit.review_mode}>
-                  <option value="Allow">Allow review</option>
-                  <option value="Match">Require balanced review</option>
-                  <option value="Off">Disabled</option>
+                Allowed G/L side
+                <select
+                  name="direct_side"
+                  defaultValue={edit.direct_side ?? "Both"}
+                >
+                  <option value="Both">Debit and credit</option>
+                  <option value="Debit">Debit only</option>
+                  <option value="Credit">Credit only</option>
                 </select>
               </label>
               <label className="inlineCheck">
                 <input
                   type="checkbox"
-                  name="direct"
-                  disabled={isControl(edit) || edit.purpose === "Bank"}
-                  defaultChecked={
-                    !isControl(edit) &&
-                    edit.purpose !== "Bank" &&
-                    edit.direct !== false
-                  }
+                  name="direct_owner"
+                  defaultChecked={edit.direct_owner !== false}
                 />
-                Direct posting
+                Only owners may post directly
               </label>
-              <label className="inlineCheck">
-                <input
-                  type="checkbox"
-                  name="blocked"
-                  defaultChecked={edit.blocked}
-                />
-                Block new postings
-              </label>
-            </fieldset>
-            <p>
-              Blocking also prevents automatic postings to this account.
-              Existing entries and permitted reversals remain available.
-            </p>
-            {error && <p role="alert">{error}</p>}
-            <footer>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => settings(undefined)}
-              >
-                Cancel
-              </button>
-              <button disabled={busy} className="primary">
-                Save
-              </button>
-            </footer>
-          </form>
-        </Dialog>
-      )}
-    </section>
+            </>
+          )}
+          <label className="inlineCheck">
+            <input
+              type="checkbox"
+              name="blocked"
+              defaultChecked={edit.blocked}
+            />
+            Block new postings
+          </label>
+        </fieldset>
+        {isControlAccount(edit) && (
+          <p role="status" className={direct ? "notice" : ""}>
+            {direct
+              ? "G/L-only journals are enabled. Direct entries bypass the subledger and appear in reconciliation. Unresolved entries block period close."
+              : "Only linked subledger postings are allowed. Enable direct posting for G/L-only adjustments."}
+          </p>
+        )}
+        <p>
+          Blocking also prevents automatic postings to this account. Existing
+          entries and permitted reversals remain available.
+        </p>
+        {error && <p role="alert">{error}</p>}
+        <footer>
+          <button type="button" disabled={busy} onClick={() => close()}>
+            Cancel
+          </button>
+          <button disabled={busy} className="primary">
+            Save
+          </button>
+        </footer>
+      </form>
+    </Dialog>
   );
 }

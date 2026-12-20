@@ -19,7 +19,7 @@ export const overdue = (d: Posted, day: string) =>
 
 // Only a complete, explicitly linked cancellation can resolve a journal.
 // Offsetting amounts on two unrelated documents are still exceptions.
-function historicalOffsets(docs: Posted[]) {
+export function historicalOffsets(docs: Posted[]) {
   const byNo = new Map(docs.map((d) => [d.number, d]));
   const resolved = new Set<string>();
   for (const rev of docs) {
@@ -50,6 +50,7 @@ function historicalOffsets(docs: Posted[]) {
         const other = rev.lines[i]!;
         return (
           l.account === other.account &&
+          !!l.direct_control === !!other.direct_control &&
           l.paise === -other.paise &&
           (l.fee ?? null) === (other.fee ?? null) &&
           (l.bank_no ?? null) === (other.bank_no ?? null) &&
@@ -72,7 +73,8 @@ export function reconcile(accounts: Account[], docs: Posted[]) {
     const factor = a.purpose === "Receivable" ? 1 : -1;
     let gl = 0,
       subledger = 0,
-      outstanding = 0;
+      outstanding = 0,
+      adjustments = 0;
     const exceptions: Posted[] = [],
       cancelled: Posted[] = [];
     for (const d of docs) {
@@ -81,11 +83,23 @@ export function reconcile(accounts: Account[], docs: Posted[]) {
       const movement = d.control === a.code ? (d.movement ?? 0) : 0;
       gl += booked * factor;
       subledger += movement * factor;
-      if (d.control === a.code) outstanding += d.remaining ?? 0;
+      if (d.control === a.code) {
+        if (d.kind === "Journal" && !d.reversed_by)
+          adjustments += movement * factor;
+        else outstanding += d.remaining ?? 0;
+      }
       if (booked !== movement || (matches.length > 0 && !movement))
         (resolved.has(d.number) ? cancelled : exceptions).push(d);
     }
-    return { a, gl, subledger, outstanding, exceptions, cancelled };
+    return {
+      a,
+      gl,
+      subledger,
+      outstanding,
+      adjustments,
+      exceptions,
+      cancelled,
+    };
   });
 }
 

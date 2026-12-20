@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import type { Batch, Row, Sheet } from "./batches";
 import {
-  canDirect,
+  journalAccounts,
   postingAccounts,
   settingsPage,
   type Template,
@@ -64,50 +64,72 @@ function onLine(
   direct: ReturnType<typeof postingAccounts>,
   data: Workspace,
 ) {
-  const customer = paired && r.type === "Customer",
-    vendor = paired && r.type === "Vendor";
-  const party = customer || vendor,
-    kind = paired ? kindOf(r) : "Journal";
-  const applying = kind === "Receipt" || kind === "Payment";
   const type = paired
     ? (r.type ?? gl)
     : direct.find((a) => a.code === r.account)?.purpose === "Bank"
       ? bank
       : (r.type ?? gl);
-  const parties = customer ? (data.customers ?? data.students) : data.vendors;
-  const accounts = party
-    ? parties.map((p) => ({ code: p.number, name: p.name }))
-    : direct.filter((a) => accountType(a) === type);
-  const options = direct.filter((a) =>
-    applying
-      ? ["Cash", "Bank"].includes(a.purpose)
-      : customer
-        ? a.category === "Income"
-        : vendor
-          ? a.purpose === "General" && ["Asset", "Expense"].includes(a.category)
-          : a.code !== r.account,
-  );
   const balType =
     r.balType ??
-    (options.find((a) => a.code === r.bal)?.purpose === "Bank" ? bank : gl);
-  const balance = options.filter((a) => accountType(a) === balType);
-  const master = party
-    ? parties.find((p) => p.number === r.account)
-    : undefined;
+    (direct.find((a) => a.code === r.bal)?.purpose === "Bank" ? bank : gl);
+  const balParty = paired && (balType === "Customer" || balType === "Vendor");
+  const partyType = balParty ? balType : type;
+  const customer = paired && partyType === "Customer",
+    vendor = paired && partyType === "Vendor",
+    party = customer || vendor;
+  const partyNo = balParty ? r.bal : r.account;
+  const kind =
+    party && !r.partyJournal
+      ? kindOf(
+          balParty
+            ? {
+                ...r,
+                type: balType,
+                side: r.side === "Credit" ? "Debit" : "Credit",
+              }
+            : r,
+        )
+      : "Journal";
+  const applying = kind === "Receipt" || kind === "Payment";
+  const parties = customer ? (data.customers ?? data.students) : data.vendors;
+  const names = party
+    ? parties.map((p) => ({ code: p.number, name: p.name }))
+    : [];
+  const options = party
+    ? direct.filter((a) => {
+        if (a.purpose === "Direct control") return false;
+        if (applying) return a.purpose === "Bank" || a.purpose === "Cash";
+        if (kind === "Invoice") return a.category === "Income";
+        if (kind === "Purchase")
+          return (
+            a.purpose === "General" && ["Asset", "Expense"].includes(a.category)
+          );
+        return true;
+      })
+    : direct;
+  const accounts =
+    party && !balParty ? names : options.filter((a) => accountType(a) === type);
+  const balance = balParty
+    ? names
+    : options.filter(
+        (a) => accountType(a) === balType && (party || a.code !== r.account),
+      );
+  const master = party ? parties.find((p) => p.number === partyNo) : undefined;
   const control = master
     ? data.groups.find(
-        (g) => g.party === type && g.code === master.posting_group,
+        (g) => g.party === partyType && g.code === master.posting_group,
       )?.account
     : undefined;
   return {
     customer,
     vendor,
     party,
+    partyNo,
+    balParty,
     applying,
     type,
     accounts,
     kind,
-    options,
     balType,
     balance,
     control,
@@ -115,7 +137,7 @@ function onLine(
 }
 export function journalIssue(form: Sheet, data: Workspace) {
   const paired = form.style === "Vouchers";
-  const direct = postingAccounts(data).filter(canDirect);
+  const direct = journalAccounts(data);
   if (!form.rows.length) return "Add a journal line.";
   const applied = new Set<string>();
   for (const [i, r] of form.rows.entries()) {
@@ -129,6 +151,25 @@ export function journalIssue(form: Sheet, data: Workspace) {
     if (!(paired ? r.memo?.trim() || form.memo.trim() : form.memo.trim()))
       return prefix + "Enter a description.";
     if (!r.amount) return prefix + "Enter an amount.";
+    if (!line.party) {
+      const checkSide = (code: string | undefined, side: string) => {
+        const a = direct.find((item) => item.code === code);
+        return a?.purpose === "Direct control" &&
+          a.direct_side &&
+          a.direct_side !== "Both" &&
+          a.direct_side !== side
+          ? prefix +
+              a.code +
+              " allows " +
+              a.direct_side.toLowerCase() +
+              " entries only."
+          : "";
+      };
+      const issue =
+        checkSide(r.account, r.side ?? "Debit") ||
+        (paired && checkSide(r.bal, r.side === "Credit" ? "Debit" : "Credit"));
+      if (issue) return issue;
+    }
     if (!paired) continue;
     if (!line.balance.some((a) => a.code === r.bal))
       return prefix + "Choose a valid balancing account.";
@@ -141,7 +182,7 @@ export function journalIssue(form: Sheet, data: Workspace) {
         (d) =>
           d.number === r.reference &&
           d.kind === (line.customer ? "Invoice" : "Purchase") &&
-          (line.customer ? d.student : d.vendor) === r.account,
+          (line.customer ? d.student : d.vendor) === line.partyNo,
       );
       if (
         !invoice ||
@@ -290,7 +331,7 @@ export function JournalSheet({
     viewer = data.role === "Viewer",
     pending = batch?.state === "Pending Approval",
     disabled = busy || locked;
-  const direct = useMemo(() => postingAccounts(data).filter(canDirect), [data]);
+  const direct = useMemo(() => journalAccounts(data), [data]);
   const templates = data.finance?.templates ?? [];
   const info = rows.map((r) => onLine(r, paired, direct, data));
   const current = info[focus];
@@ -688,6 +729,7 @@ export function JournalSheet({
               e.preventDefault();
               update(focus, {
                 ...freshJournalRow(),
+                partyJournal: false,
                 date: "",
                 bal: "",
                 balType: gl,
@@ -757,18 +799,30 @@ export function JournalSheet({
                     ? data.documents.filter(
                         (d) =>
                           limits?.has(d.number) &&
-                          (l.customer ? d.student : d.vendor) === r.account &&
+                          (l.customer ? d.student : d.vendor) === l.partyNo &&
                           d.kind === (l.customer ? "Invoice" : "Purchase"),
                       )
                     : [];
                   const reset = {
+                    partyJournal: false,
                     bal: "",
                     balType: gl,
                     reference: "",
                     external: "",
                     due: "",
                   };
-                  const changeType = (type: string) =>
+                  const changeType = (type: string) => {
+                    if (l.balParty && (type === gl || type === bank)) {
+                      set({
+                        type,
+                        account: "",
+                        reference: "",
+                        external: "",
+                        due: "",
+                        partyJournal: true,
+                      });
+                      return;
+                    }
                     set({
                       ...reset,
                       type,
@@ -780,6 +834,7 @@ export function JournalSheet({
                             ? "Debit"
                             : (r.side ?? "Debit"),
                     });
+                  };
                   return (
                     <tr
                       key={i}
@@ -804,12 +859,43 @@ export function JournalSheet({
                               value={l.kind}
                               onChange={(e) => {
                                 const kind = e.target.value;
+                                if (kind === "Journal" && l.party) {
+                                  set({
+                                    partyJournal: true,
+                                    reference: "",
+                                    external: "",
+                                    due: "",
+                                  });
+                                  return;
+                                }
                                 const type =
                                   kind === "Invoice" || kind === "Receipt"
                                     ? "Customer"
                                     : kind === "Purchase" || kind === "Payment"
                                       ? "Vendor"
                                       : gl;
+                                if (l.balParty) {
+                                  const otherType =
+                                    kind === "Invoice" || kind === "Purchase"
+                                      ? gl
+                                      : l.type;
+                                  set({
+                                    ...reset,
+                                    type: otherType,
+                                    account:
+                                      otherType === l.type
+                                        ? (r.account ?? "")
+                                        : "",
+                                    balType: type,
+                                    bal:
+                                      type === l.balType ? (r.bal ?? "") : "",
+                                    side:
+                                      kind === "Receipt" || kind === "Purchase"
+                                        ? "Debit"
+                                        : "Credit",
+                                  });
+                                  return;
+                                }
                                 set({
                                   ...reset,
                                   type,
@@ -861,7 +947,9 @@ export function JournalSheet({
                               account,
                               reference: "",
                               external: "",
-                              ...(account === r.bal ? { bal: "" } : {}),
+                              ...(!l.party && account === r.bal
+                                ? { bal: "" }
+                                : {}),
                             })
                           }
                         />
@@ -882,7 +970,7 @@ export function JournalSheet({
                           key={l.kind}
                           row={r}
                           index={n}
-                          party={l.party}
+                          party={l.party && l.kind !== "Journal"}
                           set={set}
                         />
                       </td>
@@ -892,12 +980,32 @@ export function JournalSheet({
                             <select
                               aria-label={"Balancing account type " + n}
                               value={l.balType}
-                              onChange={(e) =>
-                                set({ balType: e.target.value, bal: "" })
-                              }
+                              onChange={(e) => {
+                                const balType = e.target.value;
+                                if (l.party && !l.balParty) {
+                                  set({ balType, bal: "" });
+                                  return;
+                                }
+                                set({
+                                  ...reset,
+                                  balType,
+                                  partyJournal:
+                                    balType === "Customer" ||
+                                    balType === "Vendor",
+                                });
+                              }}
                             >
                               <option>{gl}</option>
-                              {(!l.party || l.applying) && (
+                              {(!l.party || l.balParty) && (
+                                <>
+                                  <option>Customer</option>
+                                  <option>Vendor</option>
+                                </>
+                              )}
+                              {(!l.party ||
+                                l.applying ||
+                                l.balParty ||
+                                l.kind === "Journal") && (
                                 <option>{bank}</option>
                               )}
                             </select>
@@ -907,7 +1015,18 @@ export function JournalSheet({
                               label={"Balancing account " + n}
                               value={r.bal ?? ""}
                               items={l.balance}
-                              set={(bal) => set({ bal })}
+                              set={(bal) =>
+                                set(
+                                  l.balParty
+                                    ? {
+                                        bal,
+                                        reference: "",
+                                        external: "",
+                                        due: "",
+                                      }
+                                    : { bal },
+                                )
+                              }
                             />
                           </td>
                           <td>
@@ -952,7 +1071,7 @@ export function JournalSheet({
                             )}
                           </td>
                           <td>
-                            {l.party && !l.applying && (
+                            {l.party && !l.applying && l.kind !== "Journal" && (
                               <input
                                 type="date"
                                 aria-label={"Due date " + n}
@@ -994,10 +1113,19 @@ export function JournalSheet({
             ? named(selectedAccount)
             : "Positive amounts debit · Negative amounts credit"}
           {control ? " · Control " + control : ""}
-          {paired && balAccount ? "   ↔   " + named(balAccount) : ""}
+          {paired && row?.amount
+            ? row.side === "Credit"
+              ? " · Cr ↔ Dr"
+              : " · Dr ↔ Cr"
+            : ""}
+          {paired && balAccount ? "   " + named(balAccount) : ""}
         </span>
         <span>
-          {current?.party ? "Document type sets the sign · " : ""}
+          {current?.party
+            ? current.kind === "Journal"
+              ? "Unapplied journal · "
+              : "Document type sets the sign · "
+            : ""}
           {paired ? "One document per line" : "One document for all lines"} ·
           Numbers assigned on posting
         </span>
