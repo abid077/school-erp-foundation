@@ -31,17 +31,9 @@ it("previews an invoice and posts the same request only on explicit confirmation
     members: [],
     documents: [],
     series: [],
-    students: [
-      {
-        number: "STU",
-        name: "Test",
-        grade: "X",
-        session: "2026",
-      },
-    ],
-    fees: [{ code: "T", name: "Tuition", income: "410" }],
+customers:[{number:"C01",name:"Test",posting_group:"AR",terms:0}],
     accounts: [
-      { code: "410", purpose: "General", category: "Income", name: "Tuition" },
+      { code: "410", purpose: "General", category: "Income", name: "Sales" },
     ],
   };
   vi.mocked(call)
@@ -59,7 +51,7 @@ it("previews an invoice and posts the same request only on explicit confirmation
         <Posting
           data={data}
           company="school"
-          draft={{ kind: "Invoice", student: "STU" }}
+          draft={{ kind: "Invoice", customer: "C01" }}
           close={() => {}}
           done={done}
         />,
@@ -70,7 +62,7 @@ it("previews an invoice and posts the same request only on explicit confirmation
       (form.elements.namedItem(key) as HTMLInputElement).value = v;
     }
     put("memo", "April");
-    put("code1", "T");
+    put("code1","410");
     put("amount1", "1.15");
     await act(async () =>
       form.querySelector<HTMLButtonElement>(".primary")!.click(),
@@ -79,8 +71,8 @@ it("previews an invoice and posts the same request only on explicit confirmation
       "preview",
       "school",
       expect.objectContaining({
-        student: "STU",
-        lines: [{ fee: "T", amount: 115 }],
+        customer: "C01",
+        lines: [{ account: "410", amount: 115 }],
       }),
     );
     await act(async () =>

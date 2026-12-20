@@ -4,7 +4,7 @@ import { isControl } from "./trade";
 export function unlinkedJournal(data: Workspace, source: Posted) {
   return (
     source.kind === "Journal" &&
-    !source.student &&
+    !source.customer &&
     !source.vendor &&
     !source.control &&
     source.lines.some((l) =>

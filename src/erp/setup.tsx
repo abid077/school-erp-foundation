@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { FormCard, Grid, field, choices, type Field } from "./controls";
-import { call, named, dateLabel, type Workspace, type Body } from "./model";
+import { call, dateLabel, type Workspace, type Body } from "./model";
 
 export function Setup({
   data,
@@ -25,23 +25,7 @@ export function Setup({
     description?: string;
   } | null>(null);
   const code = { name: "code", label: "Code", pattern: ".{1,20}" };
-  const name = { name: "name", label: "Name" };
   const buttons: Record<string, typeof edit> = {
-    "Fee Posting Setup": {
-      op: "fee",
-      title: "New Fee Head",
-      fields: [
-        code,
-        name,
-        field(
-          "income",
-          "Income account",
-          data.accounts
-            .filter((a) => a.category === "Income")
-            .map((a) => [a.code, named(a)]),
-        ),
-      ],
-    },
     "Accounting Periods": {
       op: "period",
       title: "New Accounting Period",
@@ -71,24 +55,6 @@ export function Setup({
             {add.title}
           </button>
         </div>
-      )}
-      {page === "Fee Posting Setup" && (
-        <>
-          <p>
-            Each student's customer posting group determines the receivables
-            account. Each fee head credits its mapped income account.
-          </p>
-          <Grid
-            title={page}
-            columns={["Code", "Fee head", "G/L account", "Income account"]}
-            rows={data.fees.map((f) => [
-              f.code,
-              f.name,
-              f.income,
-              data.accounts.find((a) => a.code === f.income)?.name ?? "",
-            ])}
-          />
-        </>
       )}
       {page === "Number Series" && (
         <>

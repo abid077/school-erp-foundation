@@ -144,8 +144,8 @@ function Login({ motion }: { motion: React.ReactNode }) {
           </h1>
           <p>
             {register
-              ? "Use your school email to get started."
-              : "Sign in to your school’s finance workspace."}
+              ? "Use your work email to get started."
+              : "Sign in to your workspace."}
           </p>
           <label>
             Email address
@@ -156,7 +156,7 @@ function Login({ motion }: { motion: React.ReactNode }) {
                 type="email"
                 autoComplete="email"
                 required
-                placeholder="name@school.edu"
+                placeholder="name@company.com"
               />
             </span>
           </label>
@@ -358,13 +358,13 @@ function Companies({
       ) : companies ? (
         <section className="first">
           <Building2 />
-          <h1>Set up your school</h1>
+          <h1>Set up your company</h1>
           <p>
-            Set up your books in Indian rupees. If you’re joining a school, ask
+            Set up your books in Indian rupees. If you’re joining a company, ask
             its owner to add your verified email under User Setup.
           </p>
           <button className="primary" onClick={() => setAdding(true)}>
-            Set up school
+            Set up company
           </button>
           <button onClick={() => setReload((r) => r + 1)}>
             Refresh access
@@ -375,10 +375,10 @@ function Companies({
       )}
       {adding && (
         <FormCard
-          title="School setup"
+          title="Company setup"
           description="Set up the financial year and opening chart of accounts."
           fields={[
-            { name: "name", label: "School name" },
+            { name: "name", label: "Company name" },
             {
               name: "starts",
               label: "Financial year starts",

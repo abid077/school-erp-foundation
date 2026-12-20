@@ -180,11 +180,11 @@ export function Ledger({
     const accounts = new Map(data.accounts.map((a) => [a.code, a.name]));
     // A customer and vendor can share the same display number.
     const customerNames = new Map(
-      (data.customers ?? data.students).map((p) => [p.number, p.name]),
+      (data.customers).map((p) => [p.number, p.name]),
     );
     const vendorNames = new Map(data.vendors.map((p) => [p.number, p.name]));
     return effective.flatMap((d) => {
-      if (!gl && !(vendor ? d.vendor : d.student)) return [];
+      if (!gl && !(vendor ? d.vendor : d.customer)) return [];
       const lines = gl
         ? d.lines
         : [
@@ -204,7 +204,7 @@ export function Ledger({
         name:
           (d.vendor
             ? vendorNames.get(d.vendor)
-            : customerNames.get(d.student ?? "")) ?? "",
+            : customerNames.get(d.customer ?? "")) ?? "",
         accountName: accounts.get(l.account) ?? "",
       }));
     });
@@ -248,7 +248,7 @@ export function Ledger({
         get: (r) =>
           r.info.direct_control
             ? "Direct G/L"
-            : r.info.bank_no && !r.d.student && !r.d.vendor
+            : r.info.bank_no && !r.d.customer && !r.d.vendor
               ? "Bank Account"
               : partyOf(r.d),
       },
@@ -257,7 +257,7 @@ export function Ledger({
   cols.push(
     {
       title: gl ? "Source No." : vendor ? "Vendor No." : "Customer No.",
-      get: (r) => r.d.vendor || r.d.student || "",
+      get: (r) => r.d.vendor || r.d.customer || "",
       click: showParty,
     },
     {
@@ -370,7 +370,7 @@ export function Ledger({
       ? {
           "Not reviewed": () => true,
           Reviewed: () => true,
-          "Customer entries": (d: Posted) => !!d.student,
+          "Customer entries": (d: Posted) => !!d.customer,
           "Vendor entries": (d: Posted) => !!d.vendor,
           "General journals": (d: Posted) => d.kind === "Journal",
         }
@@ -397,7 +397,7 @@ export function Ledger({
       (!f.from || r.d.posting_date >= f.from) &&
       (!f.through || r.d.posting_date <= f.through) &&
       (!f.account || r.account === f.account) &&
-      (!f.source || r.d.vendor === f.source || r.d.student === f.source) &&
+      (!f.source || r.d.vendor === f.source || r.d.customer === f.source) &&
       constraints.every(([name, filter]) => {
         const c = fieldNames.find((x) => x.title === name);
         return !c || matches(c.get(r), filter, c.cash);
@@ -434,9 +434,9 @@ export function Ledger({
           .map((l) => ({ d, amount: l.paise, account: l.account, info: l })),
       )
     : [];
-  const selectedParty = selected?.d.vendor || selected?.d.student;
+  const selectedParty = selected?.d.vendor || selected?.d.customer;
   const partyDocs = effective.filter(
-    (d) => selectedParty && (vendor ? d.vendor : d.student) === selectedParty,
+    (d) => selectedParty && (vendor ? d.vendor : d.customer) === selectedParty,
   );
   const statementDocs = partyDocs
     .filter((d) => !f.from || d.posting_date >= f.from)
@@ -477,7 +477,7 @@ export function Ledger({
     }
   }
   const sources = [
-    ...(page !== apPage ? (data.customers ?? data.students) : []),
+    ...(page !== apPage ? (data.customers) : []),
     ...(page !== arPage ? data.vendors : []),
   ];
   return (

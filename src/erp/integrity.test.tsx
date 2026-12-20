@@ -22,7 +22,7 @@ const bill: Posted = {
   number: "PI-1",
   kind: "Purchase",
   vendor: "V1",
-  student: null,
+  customer: null,
   amount: 10000,
   remaining: 8000,
   lines: [],
@@ -69,10 +69,10 @@ const data: Workspace = {
   periods: [{ starts: "2026-05-01", ends: "2026-05-31", closed: false }],
   series: [],
   accounts: [],
-  fees: [],
   groups: [],
   vendors: [],
-  students: [],
+
+  customers: [],
   members: [],
   statements: [
     {
@@ -341,7 +341,6 @@ it("requires the operator to review batch matches again after reopening preview"
         date: "2026-05-11",
         memo: "Bills",
         party: "",
-        fee: "",
         bank: "",
         total: 0,
         due: "",
@@ -355,7 +354,7 @@ it("requires the operator to review batch matches again after reopening preview"
       items: [
         {
           duplicate: "GJ-001",
-          student: null,
+          customer: null,
           amount: 1000,
           lines: [
             { account: "510300", paise: 1000 },
@@ -446,7 +445,7 @@ function pairedBooks(customer = false): Workspace {
       return {
         ...d,
         customer_no: customer ? "C" : null,
-        student: customer ? "C" : null,
+        customer: customer ? "C" : null,
         vendor: customer ? null : "V1",
         kind: customer && d.kind === "Payment" ? "Receipt" : d.kind,
         control,

@@ -22,13 +22,11 @@ vi.mock("./model", async (original) => ({
 const data: Workspace = {
   role: "Owner",
   series: [],
-  students: [],
   customers: [],
   groups: [],
   members: [],
   vendors: [],
   periods: [],
-  fees: [],
   accounts: [
     {
       code: "110",
@@ -71,7 +69,7 @@ const data: Workspace = {
       remaining: null,
       reverses: null,
       reversed_by: null,
-      student: null,
+      customer: null,
       lines: [
         {
           entry: 1,
@@ -115,7 +113,6 @@ it("separates two bank cards even for a transfer on the same control account", (
         memo: "Transfer",
         title: "Cash",
         bank: "",
-        fee: "",
         party: "",
         total: 0,
         due: "",

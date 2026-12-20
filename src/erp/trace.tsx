@@ -157,7 +157,7 @@ export function DocumentTrace({ data, selected, drill, open }: Props) {
                 className="link"
                 onClick={() =>
                   drill(invoice.vendor ? apPage : arPage, {
-                    source: (invoice.vendor ?? invoice.student)!,
+                    source: (invoice.vendor ?? invoice.customer)!,
                   })
                 }
               >

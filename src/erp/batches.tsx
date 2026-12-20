@@ -32,11 +32,10 @@ export const journals = [
   "General Journals",
   "Cash Receipt Journals",
   "Payment Journals",
-  "Fee Generation Worksheet",
 ];
 export const registersPage = "G/L Registers",
   queue = "Journal Batches";
-const modes = ["Journal", "Receipt", "Payment", "Invoice"] as const;
+const modes=["Journal","Receipt","Payment"] as const;
 type Mode = (typeof modes)[number];
 export type Row = {
   balType?: string;
@@ -50,21 +49,17 @@ export type Row = {
   account?: string;
   side?: "Debit" | "Credit";
   reference?: string;
-  student?: string;
   amount: number;
 };
 export type Sheet = {
   style?: "Split" | "Vouchers";
   defaultBal?: string;
-  grade?: string;
-  session?: string;
   kind: Mode;
   date: string;
   memo: string;
   rows: Row[];
   title: string;
   party: string;
-  fee: string;
   bank: string;
   total: number;
   due: string;
@@ -104,7 +99,7 @@ type Props = {
   start: (b: Batch) => void;
 };
 const numberText = (n: number) => (n ? (n / 100).toFixed(2) : "");
-export const pageOf = (b: Batch) => journals[modes.indexOf(b.payload.kind)]!;
+export const pageOf=(b:Batch)=>journals[modes.indexOf(b.payload.kind)]??"Customer invoices";
 const modeOf = (page: string) => modes[journals.indexOf(page)]!;
 const initialForm = (mode: Mode, data: Workspace): Sheet => ({
   kind: mode,
@@ -119,7 +114,6 @@ const initialForm = (mode: Mode, data: Workspace): Sheet => ({
     postingAccounts(data).find((a) => a.purpose === "Bank" && canDirect(a))
       ?.code ||
     "",
-  fee: data.fees[0]?.code ?? "",
   total: 0,
   rows: mode === "Journal" ? [freshJournalRow()] : [],
 });
@@ -353,9 +347,8 @@ export function Worksheet({
 }: Props) {
   const kind = modeOf(page),
     journal = kind === "Journal",
-    fee = kind === "Invoice",
     vendor = kind === "Payment",
-    apply = !journal && !fee;
+apply=!journal;
   const [form, change] = useState<Sheet>(
     initial?.payload ?? {
       ...initialForm(kind, data),
@@ -375,8 +368,6 @@ export function Worksheet({
   const [id] = useState(() => initial?.id ?? crypto.randomUUID());
   const [batch, setBatch] = useState<Batch | undefined>(initial);
   const [dirty, mark] = useState(!initial && (!journal || !!copyJournal));
-  const grade = form.grade ?? "",
-    session = form.session ?? "";
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
   const [preview, check] = useState<Result>();
@@ -392,31 +383,20 @@ export function Worksheet({
     !needsApproval(data) &&
     data.role !== "Viewer" &&
     (!pending || data.role === "Owner");
-  const pupils = data.students;
-  const customers = data.customers ?? data.students;
-  const cohort = pupils.filter((s) => !session || s.session === session);
+const customers=data.customers;
   const parties = vendor ? data.vendors : customers;
   const party = (id: string) =>
     parties.find((p) => p.number === id)?.name ?? id;
   const capacity = apply
     ? availableAmounts(data.documents, form.date)
     : new Map<string, number>();
-  const candidates = fee
-    ? cohort
-        .filter((s) => !grade || s.grade === grade)
-        .map((s) => ({
-          key: s.number,
-          label: s.name,
-          detail: s.grade + " · " + s.session,
-          amount: form.total,
-        }))
-    : journal
+const candidates=journal
       ? []
       : data.documents
           .filter(
             (d) =>
               d.kind === (vendor ? "Purchase" : "Invoice") &&
-              (vendor ? d.vendor : d.student) === form.party &&
+              (vendor ? d.vendor : d.customer) === form.party &&
               capacity.has(d.number),
           )
           .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))
@@ -441,10 +421,10 @@ export function Worksheet({
     let left = form.total;
     const rows: Row[] = [];
     for (const item of candidates) {
-      const amount = fee ? form.total : Math.min(left, item.amount);
+const amount=Math.min(left,item.amount);
       if (amount > 0)
         rows.push(
-          fee ? { student: item.key, amount } : { reference: item.key, amount },
+{reference:item.key,amount},
         );
       left -= amount;
     }
@@ -644,18 +624,10 @@ export function Worksheet({
           </div>
           {error && <p role="alert">{error}</p>}
           {blocking && <p role="alert">{blocking}</p>}
-          {fee && (!grade || !session) && (
-            <p role="status">
-              Suggest Students includes{" "}
-              {cohort.filter((s) => !grade || s.grade === grade).length}{" "}
-              students in {grade || "all classes"} across{" "}
-              {session || "all sessions"}.
-            </p>
-          )}
           {!journal &&
             form.rows.some(
               (r) =>
-                !candidates.some((c) => c.key === (r.student ?? r.reference)),
+                !candidates.some((c) => c.key === r.reference),
             ) && (
               <p role="alert">
                 Some saved entries are no longer available. Clear the selection
@@ -757,72 +729,9 @@ export function Worksheet({
                       </label>
                     </>
                   )}
-                  {fee && (
-                    <>
-                      <label>
-                        Academic Session
-                        <select
-                          value={session}
-                          onChange={(e) =>
-                            edit({
-                              session: e.target.value,
-                              grade: "",
-                              rows: [],
-                            })
-                          }
-                        >
-                          <option value="">All sessions</option>
-                          {Array.from(
-                            new Set(pupils.map((s) => s.session)),
-                          ).map((x) => (
-                            <option key={x}>{x}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        Class / Section
-                        <select
-                          value={grade}
-                          onChange={(e) =>
-                            edit({ grade: e.target.value, rows: [] })
-                          }
-                        >
-                          <option value="">All</option>
-                          {Array.from(new Set(cohort.map((s) => s.grade))).map(
-                            (g) => (
-                              <option key={g}>{g}</option>
-                            ),
-                          )}
-                        </select>
-                      </label>
-                      <label>
-                        Fee Head
-                        <select
-                          value={form.fee}
-                          onChange={(e) => edit({ fee: e.target.value })}
-                        >
-                          {data.fees.map((a) => (
-                            <option key={a.code} value={a.code}>
-                              {named(a)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        Due Date
-                        <input
-                          type="date"
-                          value={form.due}
-                          onChange={(e) => edit({ due: e.target.value })}
-                        />
-                      </label>
-                    </>
-                  )}
                   {!journal && (
                     <label>
-                      {fee
-                        ? "Default fee"
-                        : vendor
+{vendor
                           ? "Payment total"
                           : "Receipt total"}{" "}
                       (₹)
@@ -834,7 +743,7 @@ export function Worksheet({
                     </label>
                   )}
                 </div>
-                <h3>{fee ? "Fee Lines" : "Apply Entries"}</h3>
+<h3>Apply Entries</h3>
                 {!journal && (
                   <div className="command">
                     <button
@@ -842,7 +751,7 @@ export function Worksheet({
                       onClick={fill}
                     >
                       <ListChecks />
-                      {fee ? "Suggest Students" : "Apply Oldest First"}
+Apply Oldest First
                     </button>
                     <button
                       disabled={!form.rows.length}
@@ -851,9 +760,7 @@ export function Worksheet({
                       Clear selection
                     </button>
                     <small>
-                      {fee
-                        ? "Suggest replaces the selection for this batch."
-                        : "Each application posts a separate document in the same register."}
+Each application posts a separate document in the same register.
                     </small>
                   </div>
                 )}
@@ -864,11 +771,11 @@ export function Worksheet({
                         <tr>
                           {[
                             "Select",
-                            fee ? "Student No." : "Document No.",
-                            fee ? "Student Name" : "Description",
-                            fee ? "Class · Session" : "Due Date",
-                            fee ? "Standard (₹)" : "Available (₹)",
-                            fee ? "Bill (₹)" : "Amount to Apply (₹)",
+                            "Document No.",
+                            "Description",
+                            "Due Date",
+                            "Available (₹)",
+                            "Amount to Apply (₹)",
                           ].map((h) => (
                             <th key={h}>{h}</th>
                           ))}
@@ -877,7 +784,7 @@ export function Worksheet({
                       <tbody>
                         {candidates.map((item) => {
                           const i = form.rows.findIndex(
-                            (l) => (l.student ?? l.reference) === item.key,
+                            (l) => l.reference === item.key,
                           );
                           return (
                             <tr key={item.key} aria-selected={i >= 0}>
@@ -891,12 +798,7 @@ export function Worksheet({
                                       rows: e.target.checked
                                         ? [
                                             ...form.rows,
-                                            fee
-                                              ? {
-                                                  student: item.key,
-                                                  amount: item.amount,
-                                                }
-                                              : {
+{
                                                   reference: item.key,
                                                   amount: item.amount,
                                                 },
@@ -929,9 +831,7 @@ export function Worksheet({
                 }
                 {!journal && !candidates.length && (
                   <p>
-                    {fee
-                      ? "No students match this class."
-                      : "Choose a party with open invoices."}
+Choose a party with open invoices.
                   </p>
                 )}
               </fieldset>
@@ -942,7 +842,7 @@ export function Worksheet({
                 {[
                   ["Lines", form.rows.length],
                   ["Total", money(sum)],
-                  ...(!fee ? [["Unapplied", money(diff)]] : []),
+["Unapplied",money(diff)],
                 ].map(([k, v]) => (
                   <div key={k}>
                     <dt>{k}</dt>
@@ -962,9 +862,7 @@ export function Worksheet({
               )}
               <h3>Posting</h3>
               <p>
-                {fee
-                  ? "One invoice per selected student."
-                  : "The batch settles invoices for one party only."}
+The batch settles invoices for one party only.
               </p>
               {pending && <p>Awaiting owner approval.</p>}
               {!pending && needsApproval(data) && (
@@ -1024,7 +922,7 @@ export function Worksheet({
             </p>
           )}
           {preview.items.some(
-            (d) => d.kind === "Journal" && (d.student || d.vendor),
+            (d) => d.kind === "Journal" && (d.customer || d.vendor),
           ) && (
             <p>
               Party journals change the ledger balance without applying an
@@ -1054,8 +952,8 @@ export function Worksheet({
                 dateLabel(d.posting_date || form.date),
                 d.kind || kind,
                 d.source ?? "",
-                [...data.vendors, ...(data.customers ?? data.students)].find(
-                  (p) => p.number === (d.vendor ?? d.student),
+                [...data.vendors, ...(data.customers)].find(
+                  (p) => p.number === (d.vendor ?? d.customer),
                 )?.name ?? "",
                 d.memo || form.memo,
                 l.account,

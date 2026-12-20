@@ -25,7 +25,7 @@ begin
  perform public.school_erp('batch_save',c,b);
  b:=b||'{"revision":1}';
  p:=public.school_erp('batch_preview',c,b);
- assert p#>>'{items,0,student}'=customer and p#>>'{items,1,vendor}'=vendor and p#>>'{items,2,kind}'='Invoice',p::text;
+ assert p#>>'{items,0,customer}'=customer and p#>>'{items,1,vendor}'=vendor and p#>>'{items,2,kind}'='Invoice',p::text;
  r:=public.school_erp('batch_post',c,b||jsonb_build_object('preview',p->'items'));
  assert exists(select from school.party_entries where company=c and customer_no=customer and account='110300' and paise=-5000);
  assert exists(select from school.party_entries where company=c and vendor_no=vendor and account='210100' and paise=3000);

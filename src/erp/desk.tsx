@@ -53,7 +53,7 @@ export function ledgerIndex(data: Workspace, through: string) {
     index.set(kind + ":" + code, { kind, code, name, balance: 0, last: "" });
   }
   for (const x of data.accounts) add("G/L", x.code, x.name);
-  for (const x of data.customers ?? data.students)
+  for (const x of data.customers)
     add("Customer", x.number, x.name);
   for (const x of data.vendors) add("Vendor", x.number, x.name);
   for (const x of data.banks ?? []) add("Bank", x.number, x.name);
@@ -71,8 +71,8 @@ export function ledgerIndex(data: Workspace, through: string) {
       record("G/L", l.account, l.paise, day);
       if (l.bank_no) record("Bank", l.bank_no, l.bank_amount ?? l.paise, day);
     }
-    if (d.student && d.movement != null)
-      record("Customer", d.student, d.movement, day);
+    if (d.customer && d.movement != null)
+      record("Customer", d.customer, d.movement, day);
     if (d.vendor && d.movement != null)
       record("Vendor", d.vendor, d.movement, day);
   }

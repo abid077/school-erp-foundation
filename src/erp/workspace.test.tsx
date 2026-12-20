@@ -21,7 +21,7 @@ const bill: Posted = {
   reverses: null,
   reversed_by: null,
   vendor: "VEN-1",
-  student: null,
+  customer: null,
   posting_group: "TRADE-AP",
   control: "210100",
   movement: -10000,
@@ -35,11 +35,11 @@ const bill: Posted = {
 const books: Workspace = {
   role: "Owner",
   documents: [bill],
-  students: [],
+
+  customers: [],
   periods: [],
   series: [],
   members: [],
-  fees: [],
   accounts: [
     {
       code: "110300",

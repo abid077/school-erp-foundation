@@ -87,13 +87,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { title: "School ERP" },
         {
           name: "description",
-          content: "School accounting, banking and financial reporting.",
+          content: "Accounting, banking and financial reporting.",
         },
         { name: "author", content: "School ERP" },
         { property: "og:title", content: "School ERP" },
         {
           property: "og:description",
-          content: "School accounting, banking and financial reporting.",
+          content: "Accounting, banking and financial reporting.",
         },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },

@@ -63,7 +63,7 @@ export function tableCatalog(d: Workspace) {
       reversed: reversedText(x),
       posting_date: x.posting_date,
       party: x.vendor ? "Vendor" : "Customer",
-      customer_no: x.student,
+      customer_no: x.customer,
       vendor_no: x.vendor,
       posting_group: x.posting_group,
       account: x.control,
@@ -91,7 +91,7 @@ export function tableCatalog(d: Workspace) {
       "entries",
       "General Ledger Entries",
       "entry",
-      "entry document reversed posting_id line_no posting_date account paise fee bank_no review reviewed_at",
+      "entry document reversed posting_id line_no posting_date account paise source_ref bank_no review reviewed_at",
       entries,
       [
         glPage,
@@ -110,7 +110,7 @@ export function tableCatalog(d: Workspace) {
         document_no: documentNo(x),
         reversed: reversedText(x),
         posting_id: x.number,
-        customer_no: x.student,
+        customer_no: x.customer,
       })),
       [
         dayBook,
@@ -119,7 +119,6 @@ export function tableCatalog(d: Workspace) {
         "Posted Purchase Invoices",
         "Open Purchase Invoices",
         "Open Invoices",
-        "Posted Fee Invoices",
         "Posted Receipts",
         "Posted Payments",
         "Received Today",
@@ -132,7 +131,7 @@ export function tableCatalog(d: Workspace) {
       "Customers",
       "number",
       "number name posting_group terms",
-      d.customers ?? d.students,
+      d.customers,
       ["Customers", "New Customer"],
     ),
     table(
@@ -194,7 +193,6 @@ export function tableCatalog(d: Workspace) {
         "General Journals",
         "Cash Receipt Journals",
         "Payment Journals",
-        "Fee Generation Worksheet",
       ],
     ),
     table(
@@ -207,17 +205,6 @@ export function tableCatalog(d: Workspace) {
     ),
     table("series", "Number Series", "kind", "kind prefix next_no", d.series, [
       "Number Series",
-    ]),
-    table(
-      "student_profiles",
-      "Student Profiles",
-      "customer_no",
-      "customer_no grade session",
-      d.students.map((x) => ({ ...x, customer_no: x.number })),
-      ["Students", "New Student"],
-    ),
-    table("fees", "Fee Heads", "code", "code name income", d.fees, [
-      "Fee Posting Setup",
     ]),
     table(
       "finance_settings",

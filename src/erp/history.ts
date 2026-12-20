@@ -32,10 +32,10 @@ export function balancesByEntry(docs: Posted[], gl: boolean) {
       x.posted_at.localeCompare(y.posted_at) ||
       x.number.localeCompare(y.number),
   )) {
-    if (!gl && !d.vendor && !d.student) continue;
+    if (!gl && !d.vendor && !d.customer) continue;
     (gl ? d.lines : [{ account: d.control!, paise: d.movement! }]).forEach(
       (l, i) => {
-        const key = gl ? l.account : d.vendor || d.student!;
+        const key = gl ? l.account : d.vendor || d.customer!;
         const amount = (totals.get(key) ?? 0) + l.paise;
         totals.set(key, amount);
         entries.set(d.number + "-" + i, amount);

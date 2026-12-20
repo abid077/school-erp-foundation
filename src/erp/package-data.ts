@@ -54,7 +54,6 @@ export function copySetup(data: Workspace, table: Table) {
         .map((b) => item(table, b));
     case "customers":
       return (data.customers ?? [])
-        .filter((c) => !data.students.some((s) => s.number === c.number))
         .map((c) => item(table, { ...c, group: c.posting_group }));
     case "vendors":
       return data.vendors.map((v) =>

@@ -351,7 +351,7 @@ export function Lines({
         "G/L account",
         "Name",
         ...(lines.some((l) => l.bank_no) ? ["Bank No."] : []),
-        ...(lines.some((l) => l.fee) ? ["Fee"] : []),
+        ...(lines.some((l) => l.source_ref) ? ["Source reference"] : []),
         "Debit (₹)",
         "Credit (₹)",
       ]}
@@ -359,7 +359,7 @@ export function Lines({
         l.account,
         accounts.find((a) => a.code === l.account)?.name ?? "",
         ...(lines.some((x) => x.bank_no) ? [l.bank_no ?? ""] : []),
-        ...(lines.some((x) => x.fee) ? [l.fee ?? ""] : []),
+        ...(lines.some((x) => x.source_ref) ? [l.source_ref ?? ""] : []),
         Math.max(0, l.paise),
         Math.max(0, -l.paise),
       ])}

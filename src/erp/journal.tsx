@@ -91,7 +91,7 @@ function onLine(
         )
       : "Journal";
   const applying = kind === "Receipt" || kind === "Payment";
-  const parties = customer ? (data.customers ?? data.students) : data.vendors;
+  const parties = customer ? (data.customers) : data.vendors;
   const names = party
     ? parties.map((p) => ({ code: p.number, name: p.name }))
     : [];
@@ -182,7 +182,7 @@ export function journalIssue(form: Sheet, data: Workspace) {
         (d) =>
           d.number === r.reference &&
           d.kind === (line.customer ? "Invoice" : "Purchase") &&
-          (line.customer ? d.student : d.vendor) === line.partyNo,
+          (line.customer ? d.customer : d.vendor) === line.partyNo,
       );
       if (
         !invoice ||
@@ -799,7 +799,7 @@ export function JournalSheet({
                     ? data.documents.filter(
                         (d) =>
                           limits?.has(d.number) &&
-                          (l.customer ? d.student : d.vendor) === l.partyNo &&
+                          (l.customer ? d.customer : d.vendor) === l.partyNo &&
                           d.kind === (l.customer ? "Invoice" : "Purchase"),
                       )
                     : [];

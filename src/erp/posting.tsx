@@ -26,13 +26,12 @@ export type Draft = {
   kind: Exclude<Kind, "Journal">;
   reference?: string;
   vendor?: string;
-  student?: string;
   customer?: string;
 };
 export const labels = {
   Purchase: "Purchase Invoice",
   Payment: "Payment Journal",
-  Invoice: "Fee Invoice",
+Invoice:"Customer Invoice",
   Receipt: "Cash Receipt Journal",
   Journal: "General Journal",
   Reversal: "Reverse Transaction",
@@ -60,9 +59,8 @@ export function Posting({
   } | null>(null);
   const [confirmed, confirm] = useState(false);
   const purchase = kind === "Purchase";
-  const customerBill = kind === "Invoice" && draft.customer !== undefined;
   const direct = postingAccounts(data).filter(canDirect);
-  const [party, selectParty] = useState(draft.customer ?? draft.student ?? "");
+const [party,selectParty]=useState(draft.customer??"");
   const paying = kind === "Payment";
   const [vendor, setVendor] = useState(draft.vendor ?? "");
   const invoices = data.documents.filter(
@@ -123,11 +121,9 @@ export function Posting({
           body["external"] = get("external");
         }
         if (kind === "Invoice")
-          body[customerBill ? "customer" : "student"] = get("student");
+body["customer"]=get("customer");
         body["lines"] = ids.map((id) => ({
-          ...(kind === "Invoice" && !customerBill
-            ? { fee: get("code" + id) }
-            : { account: get("code" + id), side: "" }),
+account:get("code"+id),
           amount: paise(voucherAmount(get("amount" + id))),
         }));
       } else {
@@ -156,7 +152,7 @@ export function Posting({
   return (
     <Dialog
       title={
-        (customerBill ? "Customer Invoice" : labels[kind]) +
+labels[kind] +
         (kind === "Reversal" ? " · " + reference : "")
       }
       locked={busy}
@@ -186,9 +182,7 @@ export function Posting({
                 name="memo"
                 data-entry-focus={settling}
                 placeholder={
-                  isInvoice && !customerBill
-                    ? "April fees"
-                    : kind === "Receipt"
+kind==="Receipt"
                       ? "Payment reference"
                       : "Enter description"
                 }
@@ -196,17 +190,17 @@ export function Posting({
             </label>
             {isInvoice && (
               <label>
-                {customerBill ? "Customer" : "Student"}
+Customer
                 <select
-                  name="student"
+name="customer"
                   required
                   value={party}
                   onChange={(e) => selectParty(e.target.value)}
                 >
                   <option value="" disabled>
-                    Select {customerBill ? "customer" : "student"}…
-                  </option>
-                  {(customerBill ? (data.customers ?? []) : data.students).map(
+Select customer…
+</option>
+{data.customers.map(
                     (s) => (
                       <option key={s.number} value={s.number}>
                         {s.number + " · " + s.name}
@@ -275,8 +269,8 @@ export function Posting({
                         {paying
                           ? data.vendors.find((v) => v.number === d.vendor)
                               ?.name
-                          : (data.customers ?? data.students).find(
-                              (s) => s.number === d.student,
+                          : (data.customers).find(
+                              (s) => s.number === d.customer,
                             )?.name}{" "}
                         · ₹{money(d.remaining!)}
                       </option>
@@ -333,18 +327,13 @@ export function Posting({
                   <select
                     name={"code" + id}
                     required
-                    aria-label={"Account or fee " + (i + 1)}
+                    aria-label={"G/L account " + (i + 1)}
                     defaultValue=""
                   >
                     <option disabled value="">
-                      {isInvoice && !customerBill
-                        ? "Select fee head…"
-                        : "Select G/L account…"}
-                    </option>
-                    {(isInvoice && !customerBill
-                      ? data.fees
-                      : direct.filter((a) =>
-                          customerBill
+Select G/L account…
+</option>
+{(direct.filter((a)=>isInvoice
                             ? a.category === "Income"
                             : a.purpose === "General" &&
                               ["Asset", "Expense"].includes(a.category),
@@ -423,12 +412,8 @@ export function Posting({
             ))}
             {preview.result.control && (
               <p>
-                {preview.result.student
-                  ? isInvoice && !customerBill
-                    ? "Student"
-                    : "Customer"
-                  : "Vendor"}{" "}
-                {preview.result.student || preview.result.vendor} ·{" "}
+{preview.result.customer?"Customer":"Vendor"}{" "}
+                {preview.result.customer || preview.result.vendor} ·{" "}
                 {preview.result.posting_group} → G/L {preview.result.control}{" "}
                 {preview.result.due_date && " · Due " + preview.result.due_date}
               </p>

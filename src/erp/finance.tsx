@@ -602,7 +602,7 @@ export function Book(
       documentNo(d),
       d.number,
       reversedText(d),
-      d.student,
+      d.customer,
       d.vendor,
       d.external_no,
       ...d.lines.flatMap((l) => [l.account, names.get(l.account)]),

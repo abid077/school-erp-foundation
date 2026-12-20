@@ -14,7 +14,7 @@ describe("School finance", () => {
   });
   it("reconciles a split invoice, a partial receipt and a reversal", () => {
     const invoice = {
-      student: "A",
+      customer: "A",
       lines: [
         { account: "AR", paise: 400000 },
         { account: "Tuition", paise: -300000 },
@@ -22,14 +22,14 @@ describe("School finance", () => {
       ],
     } as Posted;
     const receipt = {
-      student: "A",
+      customer: "A",
       lines: [
         { account: "Bank", paise: 250000 },
         { account: "AR", paise: -250000 },
       ],
     } as Posted;
     const report = balances([invoice, receipt], "AR");
-    expect(report.students.get("A")).toBe(150000);
+    expect(report.customers.get("A")).toBe(150000);
     expect(report.accounts.get("AR")).toEqual({
       debit: 400000,
       credit: 250000,
@@ -41,7 +41,7 @@ describe("School finance", () => {
       ...receipt,
       lines: receipt.lines.map((l) => ({ ...l, paise: -l.paise })),
     };
-    expect(balances([invoice, receipt, undo], "AR").students.get("A")).toBe(
+    expect(balances([invoice, receipt, undo], "AR").customers.get("A")).toBe(
       400000,
     );
   });

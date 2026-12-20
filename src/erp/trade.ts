@@ -9,7 +9,7 @@ export const agingPage = "Aged Balances";
 export const isControl = (a: Account) =>
   ["Receivable", "Payable"].includes(a.purpose);
 export const partyOf = (d: Posted) =>
-  d.vendor ? "Vendor" : d.student ? "Customer" : "G/L Account";
+  d.vendor ? "Vendor" : d.customer ? "Customer" : "G/L Account";
 export const dateText = (date: string) => date.split("-").reverse().join("-");
 export const kindText = (d: Posted) =>
   d.kind === "Purchase" ? "Invoice" : d.kind === "Receipt" ? "Payment" : d.kind;
@@ -28,7 +28,7 @@ export function historicalOffsets(docs: Posted[]) {
       !rev.reverses ||
       rev.control ||
       rev.vendor ||
-      rev.student ||
+      rev.customer ||
       rev.movement
     )
       continue;
@@ -38,7 +38,7 @@ export function historicalOffsets(docs: Posted[]) {
       src.kind !== "Journal" ||
       src.control ||
       src.vendor ||
-      src.student ||
+      src.customer ||
       src.movement ||
       src.posting_date > rev.posting_date ||
       src.amount !== rev.amount ||
@@ -52,7 +52,7 @@ export function historicalOffsets(docs: Posted[]) {
           l.account === other.account &&
           !!l.direct_control === !!other.direct_control &&
           l.paise === -other.paise &&
-          (l.fee ?? null) === (other.fee ?? null) &&
+          (l.source_ref ?? null) === (other.source_ref ?? null) &&
           (l.bank_no ?? null) === (other.bank_no ?? null) &&
           (l.bank_group ?? null) === (other.bank_group ?? null) &&
           (!l.bank_no ||

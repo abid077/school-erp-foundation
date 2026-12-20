@@ -29,8 +29,6 @@ export const commands = [
   "New Vendor",
   "New Customer",
   "New Customer Invoice",
-  "New Student",
-  "New Fee Invoice",
 ];
 type ItemType = "Lists" | "Reports" | "Actions";
 type Section = { label: string; type: ItemType; pages: string[] };
@@ -140,15 +138,8 @@ const departments = [
   {
     name: "School",
     sections: [
-      actions("New Student", "New Fee Invoice"),
-      list(
-        "Students & fees",
-        "Students",
-        "Fee Generation Worksheet",
-        "Posted Fee Invoices",
-        "Fee Posting Setup",
-      ),
-    ],
+list("Administration","Students","Fee Heads"),
+list("Student fees","Fee Generation Worksheet","Student Charges")],
   },
 ];
 const aliases: Record<string, string> = {

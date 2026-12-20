@@ -11,13 +11,6 @@ export type Account = Named & {
   review_mode?: string;
   revision?: number;
 };
-export type Student = {
-  number: string;
-  name: string;
-  posting_group?: string;
-  grade: string;
-  session: string;
-};
 export type Vendor = {
   number: string;
   name: string;
@@ -69,7 +62,7 @@ export type Line = {
   reviewed_at?: string | null;
   account: string;
   paise: number;
-  fee?: string | null;
+  source_ref?: string | null;
 };
 export type Application = {
   number: string;
@@ -96,7 +89,7 @@ export type Preview = {
   due_date?: string | null;
   lines: Line[];
   amount: number;
-  student: string | null;
+  customer: string | null;
 };
 export type Posted = Preview & {
   batch?: string | null;
@@ -122,7 +115,7 @@ export const isReversed = (d: Posted) =>
 export const reversedText = (d: Posted) => (isReversed(d) ? "Yes" : "No");
 
 export type Workspace = {
-  customers?: Customer[];
+  customers: Customer[];
   banks?: BankAccount[];
   rules?: PostingRules;
   events?: FinanceEvent[];
@@ -134,10 +127,8 @@ export type Workspace = {
   series: { kind: string; prefix: string; next_no: number }[];
   periods: { starts: string; ends: string; closed: boolean }[];
   accounts: Account[];
-  fees: (Named & { income: string })[];
   groups: Group[];
   vendors: Vendor[];
-  students: Student[];
   documents: Posted[];
   members: { email: string; role: string }[];
 };
@@ -192,10 +183,9 @@ const currency = new Intl.NumberFormat("en-IN", {
 export const money = (p: number) => currency.format(p / 100);
 export const dateLabel = (d: string) => d.split("-").reverse().join("/");
 export const named = (a: Named) => a.code + " · " + a.name;
-export const studentName = (s: Student) => s.number + " · " + s.name;
 export function balances(docs: Posted[], control: string) {
   const accounts = new Map<string, { debit: number; credit: number }>();
-  const students = new Map<string, number>();
+  const customers = new Map<string, number>();
   const vendors = new Map<string, number>();
   for (const doc of docs)
     for (const line of doc.lines) {
@@ -203,13 +193,13 @@ export function balances(docs: Posted[], control: string) {
       row.debit += Math.max(0, line.paise);
       row.credit += Math.max(0, -line.paise);
       accounts.set(line.account, row);
-      if (doc.student && line.account === (doc.control ?? control))
-        students.set(
-          doc.student,
-          (students.get(doc.student) ?? 0) + line.paise,
+      if (doc.customer && line.account === (doc.control ?? control))
+        customers.set(
+          doc.customer,
+          (customers.get(doc.customer) ?? 0) + line.paise,
         );
       if (doc.vendor && line.account === doc.control)
         vendors.set(doc.vendor, (vendors.get(doc.vendor) ?? 0) - line.paise);
     }
-  return { accounts, students, vendors };
+  return { accounts, customers, vendors };
 }
