@@ -48,3 +48,24 @@ it("finds page names and aliases while excluding record searches", () => {
     ),
   ).toBe(false);
 });
+
+it("only exposes journal and module destinations for posting", () => {
+  for (const role of ["Owner", "Accountant", "Viewer"] as const) {
+    const all = findCommands(role, "", "Profit & Loss");
+    for (const item of all)
+      expect(item.page).not.toMatch(
+        /voucher|^record (income|expense)$|^new transaction$/i,
+      );
+    for (const [page, mod] of [
+      ["General Journals", "Accounting"],
+      ["Cash Receipt Journals", "Receivable"],
+      ["Payment Journals", "Payable"],
+    ])
+      expect(all).toContainEqual(
+        expect.objectContaining({ page, module: mod }),
+      );
+  }
+  expect(findCommands("Owner", "transfer", "Profit & Loss")[0]?.page).toBe(
+    "General Journals",
+  );
+});

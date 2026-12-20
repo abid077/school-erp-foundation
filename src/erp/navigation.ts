@@ -10,7 +10,6 @@ import {
   auditPage,
   dayBook,
   bankPage,
-  quick,
   settingsPage,
 } from "./accounting";
 import {
@@ -25,13 +24,6 @@ import {
 export const home = "Role Center";
 export const commands = [
   "Find a ledger",
-  "Payment voucher",
-  "Receipt voucher",
-  "Contra voucher",
-  "Journal voucher",
-  "Record expense",
-  "Record income",
-  quick,
   "New G/L Account",
   "New Purchase Invoice",
   "New Vendor",
@@ -113,16 +105,7 @@ const departments = [
         "User Setup",
       ),
       list("Administration", tablesPage, packagePage),
-      actions(
-        quick,
-        "Payment voucher",
-        "Receipt voucher",
-        "Contra voucher",
-        "Journal voucher",
-        "Record expense",
-        "Record income",
-        "New G/L Account",
-      ),
+      actions("New G/L Account"),
     ],
   },
   {
@@ -169,19 +152,16 @@ const departments = [
   },
 ];
 const aliases: Record<string, string> = {
-  [desk]: "gateway vouchers accounting home alt a",
+  [desk]: "accounting home alt a",
   "Find a ledger": "lookup account party balance alt l",
-  "Payment voucher": "f5 pay vendor bill",
-  "Receipt voucher": "f6 receive money collect",
-  "Journal voucher": "f7 debit credit",
-  "Contra voucher": "f4 bank transfer cash deposit withdrawal",
-  "New Customer Invoice": "sales voucher f8",
+  "New Customer Invoice": "sales invoice",
   [reviewPage]: "period closing ledger checks reconciliation integrity",
   [glPage]: "gl gle g/l ledger entries",
   "Chart of Accounts": "coa accounts",
   [arPage]: "ar customer ledger receivable cle",
   [apPage]: "ap payable vle supplier ledger",
-  "General Journals": "gj journal voucher",
+  "General Journals":
+    "gj journal voucher debit credit transfer expense income contra",
   "Trial Balance": "tb",
   "Balance Sheet": "bs",
   "Cash Receipt Journals": "apply receipt receive payment",
@@ -194,7 +174,7 @@ const aliases: Record<string, string> = {
   [rulesPage]: "approval security posting dates terms",
   [bankPage]: "brs reconcile bank",
   [settingsPage]: "customise customize preferences templates",
-  "New Purchase Invoice": "purchase bill voucher f9",
+  "New Purchase Invoice": "purchase bill",
   Vendors: "suppliers",
 };
 export function navigation(role: Workspace["role"]) {

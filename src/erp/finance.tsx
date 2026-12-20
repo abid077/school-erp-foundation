@@ -6,11 +6,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   ArrowDownLeft,
-  ArrowLeftRight,
-  BookOpen,
   ChevronRight,
   FileCheck2,
-  Plus,
   Printer,
   Download,
   Search,
@@ -18,8 +15,6 @@ import {
   Wallet,
   TrendingUp,
   Landmark,
-  Banknote,
-  ReceiptText,
   SlidersHorizontal,
   Pin,
   CircleDollarSign,
@@ -37,11 +32,10 @@ import {
 } from "./trade";
 import { atDate } from "./history";
 import {
-  personalDefaults,
+  workspacePreferences,
   sharedDefaults,
   titleFor,
   settingsPage,
-  type Format,
   type Range,
   type Dates,
   dayBook,
@@ -62,7 +56,6 @@ type Common = {
   docs: Posted[];
   go: (p: string) => void;
   open: (p: Posted) => void;
-  enter: (f: Format) => void;
   drill: (
     page: string,
     options: {
@@ -172,8 +165,8 @@ function Movement({ values }: { values: number[] }) {
   );
 }
 export function FinanceHome(props: HomeProps) {
-  const { docs, data, go, drill, enter, open, dates, setDates } = props;
-  const prefs = data.personal ?? personalDefaults,
+  const { docs, data, go, drill, open, dates, setDates } = props;
+  const prefs = workspacePreferences(data),
     shared = data.finance ?? sharedDefaults;
   const has = (s: string) => prefs.sections.includes(s);
   const { from, through } = dates,
@@ -205,7 +198,6 @@ export function FinanceHome(props: HomeProps) {
     ).length;
   const lateBills = owed.filter((d) => overdue(d, cutoff));
   const lateInvoices = due.filter((d) => overdue(d, cutoff));
-  const posting = data.role !== "Viewer";
   const series = useMemo(
     () => (has("Balances") ? balanceHistory(data, dates) : []),
     [data, dates.from, dates.through],
@@ -253,12 +245,6 @@ export function FinanceHome(props: HomeProps) {
   const boundary = through
     ? "As of " + dateLabel(through)
     : "All posting dates";
-  const quickActions = [
-    ["Expense", ArrowUpRight],
-    ["Income", ArrowDownLeft],
-    ["Transfer", ArrowLeftRight],
-    ["Journal", BookOpen],
-  ] as const;
   return (
     <div className="financeHome">
       <div className="bcShortcuts">
@@ -319,12 +305,6 @@ export function FinanceHome(props: HomeProps) {
             ))}
           </select>
         </div>
-        {posting && (
-          <button className="primary" onClick={() => enter("Expense")}>
-            <Plus />
-            New transaction
-          </button>
-        )}
       </section>
       {has("Balances") && (
         <div className="financeMetrics">
@@ -377,30 +357,6 @@ export function FinanceHome(props: HomeProps) {
                 <b>₹{money(x.closing)}</b>
               </button>
             ))}
-        </div>
-      )}
-      {posting && has("Quick actions") && (
-        <div className="financeActions">
-          <strong>Quick actions</strong>
-          {quickActions.map(([title, Icon]) => (
-            <button className="link" key={title} onClick={() => enter(title)}>
-              <Icon />
-              {title}
-            </button>
-          ))}
-          <i />
-          <button className="link" onClick={() => go("Receipt voucher")}>
-            <ReceiptText />
-            Apply receipt
-          </button>
-          <button className="link" onClick={() => go("Payment voucher")}>
-            <Banknote />
-            Pay bills
-          </button>
-          <button className="link" onClick={() => go(bankPage)}>
-            <FileCheck2 />
-            Reconcile bank
-          </button>
         </div>
       )}
       <div className="financeColumns">
@@ -629,7 +585,7 @@ function DayRows({
 export function Book(
   props: Common & { initial: Range; page: string; company: string },
 ) {
-  const { data, docs, go, open, enter, page, initial, company } = props;
+  const { data, docs, go, open, page, initial, company } = props;
   const isCash = page === cash;
   const [dates, setDates] = useState<Dates>(initial);
   const [account, choose] = useState(initial.account ?? ""),
@@ -746,12 +702,6 @@ export function Book(
   return (
     <section className="financeBook">
       <div className="command">
-        {data.role !== "Viewer" && (
-          <button onClick={() => enter("Expense")}>
-            <Plus />
-            New transaction
-          </button>
-        )}
         <button onClick={() => go("General Journals")}>General Journals</button>
         {isCash ? (
           <button

@@ -1,11 +1,5 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  ArrowLeftRight,
-  BookOpen,
-  FilePlus2,
-  ShoppingBag,
   ChevronRight,
   Search,
   Landmark,
@@ -16,76 +10,25 @@ import {
   CornerDownLeft,
   CalendarDays,
   List,
-  Plus,
 } from "lucide-react";
-import {
-  type Workspace,
-  type Posted,
-  money,
-  dateLabel,
-  documentNo,
-  today,
-} from "./model";
+import { type Workspace, money, today } from "./model";
 import {
   type Dates,
-  type Format,
   bankLedgerPage,
   dayBook,
   period,
   periods,
   bankPage,
   titleFor,
-  needsApproval,
 } from "./accounting";
 import { glPage, arPage, apPage, agingPage } from "./trade";
-import { Dialog } from "./controls";
 
 export const desk = "Accounting Desk";
-export const vouchers = [
-  {
-    key: "F4",
-    label: "Contra",
-    hint: "Transfer cash or bank funds",
-    icon: ArrowLeftRight,
-    action: "Transfer",
-  },
-  {
-    key: "F5",
-    label: "Payment",
-    hint: "Pay a bill or record an expense",
-    icon: ArrowUpRight,
-    action: "Payment",
-  },
-  {
-    key: "F6",
-    label: "Receipt",
-    hint: "Collect an invoice or record income",
-    icon: ArrowDownLeft,
-    action: "Receipt",
-  },
-  {
-    key: "F7",
-    label: "Journal",
-    hint: "Open General Journals",
-    icon: BookOpen,
-    action: "Journal",
-  },
-  {
-    key: "F8",
-    label: "Sales",
-    hint: "Create a customer invoice",
-    icon: FilePlus2,
-    action: "New Customer Invoice",
-  },
-  {
-    key: "F9",
-    label: "Purchase",
-    hint: "Enter a vendor bill",
-    icon: ShoppingBag,
-    action: "New Purchase Invoice",
-  },
+export const journalLinks = [
+  { key: "F7", page: "General Journals" },
+  { key: "F6", page: "Cash Receipt Journals" },
+  { key: "F5", page: "Payment Journals" },
 ] as const;
-export type Voucher = (typeof vouchers)[number]["action"];
 type Scope = Dates & { source?: string; account?: string };
 type Drill = (page: string, scope: Scope) => void;
 const kinds = ["G/L", "Customer", "Vendor", "Bank"] as const;
@@ -303,21 +246,18 @@ export function AccountingDesk({
   data,
   go,
   drill,
-  launch,
   pinned,
   pin,
 }: {
   data: Workspace;
   go: (page: string) => void;
   drill: Drill;
-  launch: (v: Voucher) => void;
   pinned: boolean;
   pin: () => void;
 }) {
   const [range, set] = useState("Financial year");
   const dates = period(range, data);
   const canPost = data.role !== "Viewer";
-  const review = needsApproval(data);
   return (
     <div className="desk">
       <div className="deskTop">
@@ -334,37 +274,16 @@ export function AccountingDesk({
           {canPost && (
             <section>
               <div className="deskTitle">
-                <h2>Vouchers</h2>
+                <h2>Journals</h2>
                 <button className="link" onClick={() => go("Journal Batches")}>
                   <List />
-                  Journal batches
+                  Journal Batches
                 </button>
               </div>
-              {review ? (
-                <p>Prepare entries in a worksheet for owner approval.</p>
-              ) : (
-                <p>
-                  Choose a voucher or press its function key while on this page.
-                </p>
-              )}
-              <div className="voucherGrid">
-                {vouchers.map(({ key, label, hint, action, icon: Icon }) => (
-                  <button key={key} onClick={() => launch(action)}>
-                    <i>
-                      <Icon />
-                    </i>
-                    <span>
-                      {label}
-                      <small>
-                        {review
-                          ? action === "Payment"
-                            ? "Payment worksheet"
-                            : action === "Receipt"
-                              ? "Receipt worksheet"
-                              : "General journal worksheet"
-                          : hint}
-                      </small>
-                    </span>
+              <div className="deskLinks" aria-label="Journals">
+                {journalLinks.map(({ page, key }) => (
+                  <button key={page} onClick={() => go(page)}>
+                    {page}
                     <kbd>{key}</kbd>
                   </button>
                 ))}
@@ -417,7 +336,7 @@ export function AccountingDesk({
                 agingPage,
                 bankPage,
                 "Bank Accounts",
-                "Journal Batches",
+                "G/L Registers",
               ].map((p) => (
                 <button key={p} onClick={() => go(p)}>
                   {p}
@@ -430,156 +349,5 @@ export function AccountingDesk({
         <LedgerLookup data={data} drill={drill} />
       </div>
     </div>
-  );
-}
-export function SettlementPicker({
-  data,
-  kind,
-  close,
-  go,
-  enter,
-  choose,
-}: {
-  data: Workspace;
-  kind: "Payment" | "Receipt";
-  close: () => void;
-  go: (page: string) => void;
-  enter: (f: Format) => void;
-  choose: (d: Posted) => void;
-}) {
-  const paying = kind === "Payment";
-  const [q, find] = useState("");
-  const [limit, more] = useState(30);
-  const people = new Map(
-    (paying ? data.vendors : (data.customers ?? data.students)).map((v) => [
-      v.number,
-      v.name,
-    ]),
-  );
-  const party = (d: Posted) =>
-    people.get((paying ? d.vendor : d.student) ?? "") ??
-    (paying ? d.vendor : d.student) ??
-    "";
-  const open = data.documents
-    .filter(
-      (d) =>
-        d.kind === (paying ? "Purchase" : "Invoice") &&
-        !d.reversed_by &&
-        (d.remaining ?? 0) > 0,
-    )
-    .sort((a, b) =>
-      (a.due_date || a.posting_date).localeCompare(
-        b.due_date || b.posting_date,
-      ),
-    );
-  const list = open.filter((d) =>
-    match(
-      q,
-      [
-        party(d),
-        d.student,
-        d.vendor,
-        documentNo(d),
-        d.external_no,
-        d.memo,
-      ].join(" "),
-    ),
-  );
-  return (
-    <Dialog
-      title={paying ? "Payment voucher" : "Receipt voucher"}
-      close={close}
-    >
-      <div className="settlePicker" onKeyDown={keys}>
-        <button
-          className="directEntry"
-          onClick={() => enter(paying ? "Expense" : "Income")}
-        >
-          <Plus />
-          <span>
-            {paying ? "Record a paid expense" : "Record direct income"}
-            <small>
-              {paying
-                ? "No vendor bill to settle"
-                : "No customer invoice to settle"}
-            </small>
-          </span>
-          <ChevronRight />
-        </button>
-        <h3>{paying ? "Pay a vendor bill" : "Collect a customer invoice"}</h3>
-        <div className="lookupField">
-          <Search />
-          <input
-            data-entry-focus="true"
-            type="search"
-            aria-label="Search open documents"
-            placeholder={
-              paying
-                ? "Vendor, bill number or description"
-                : "Customer, invoice number or description"
-            }
-            value={q}
-            onChange={(e) => {
-              find(e.target.value);
-              more(30);
-            }}
-          />
-          <CornerDownLeft />
-        </div>
-        <div className="lookupLegend">
-          <span>{list.length} open · earliest due first</span>Outstanding
-        </div>
-        <div className="deskList" key={q}>
-          {list.slice(0, limit).map((d) => (
-            <button data-choice key={d.number} onClick={() => choose(d)}>
-              <span>
-                {party(d)}
-                <small>
-                  {documentNo(d)}
-                  {d.external_no ? " · " + d.external_no : ""} ·{" "}
-                  {d.due_date
-                    ? "Due " + dateLabel(d.due_date)
-                    : "Posted " + dateLabel(d.posting_date)}
-                </small>
-              </span>
-              <b>₹{money(d.remaining!)}</b>
-              <ChevronRight />
-            </button>
-          ))}
-          {list.length > limit && (
-            <button className="link" onClick={() => more(limit + 30)}>
-              Show more
-            </button>
-          )}
-          {!list.length && (
-            <p role="status">
-              {open.length
-                ? "No matching documents."
-                : paying
-                  ? "No vendor bills are outstanding."
-                  : "No customer invoices are outstanding."}
-            </p>
-          )}
-        </div>
-        <footer>
-          <button
-            type="button"
-            onClick={() =>
-              go(paying ? "New Purchase Invoice" : "New Customer Invoice")
-            }
-          >
-            {paying ? "Enter vendor bill" : "Create invoice"}
-          </button>
-          <button
-            className="primary"
-            onClick={() =>
-              go(paying ? "Payment Journals" : "Cash Receipt Journals")
-            }
-          >
-            Apply to multiple {paying ? "bills" : "invoices"}
-          </button>
-        </footer>
-      </div>
-    </Dialog>
   );
 }

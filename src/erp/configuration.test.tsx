@@ -1,3 +1,4 @@
+import { journalIssue } from "./journal";
 import { it, expect, vi } from "vitest";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -6,7 +7,6 @@ import {
   bankRegister,
   bankRows,
   postingAccounts,
-  quickLines,
   needsApproval,
 } from "./accounting";
 import { findCommands } from "./navigation";
@@ -106,8 +106,34 @@ const data: Workspace = {
 };
 it("separates two bank cards even for a transfer on the same control account", () => {
   expect(postingAccounts(data).map((x) => x.code)).toEqual(["MAIN", "AUX"]);
-  expect(() => quickLines(data, "Transfer", "110", "MAIN", "5")).toThrow();
-  expect(quickLines(data, "Transfer", "AUX", "MAIN", "5")[1]!.amount).toBe(500);
+  const transfer = (account: string) =>
+    journalIssue(
+      {
+        kind: "Journal",
+        style: "Vouchers",
+        date: "2026-08-02",
+        memo: "Transfer",
+        title: "Cash",
+        bank: "",
+        fee: "",
+        party: "",
+        total: 0,
+        due: "",
+        rows: [
+          {
+            type: "Bank Account",
+            account,
+            balType: "Bank Account",
+            bal: "MAIN",
+            side: "Debit",
+            amount: 500,
+          },
+        ],
+      },
+      data,
+    );
+  expect(transfer("110")).toContain("available account");
+  expect(transfer("AUX")).toBe("");
   expect(bankRows(data, "AUX", "2026-07-31").unmatched).toHaveLength(1);
   expect(
     bankRegister(data, "MAIN", "", "2026-07-30").rows[0]?.cleared,

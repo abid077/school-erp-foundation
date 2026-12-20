@@ -1,11 +1,4 @@
-import {
-  AccountingDesk,
-  desk,
-  LedgerLookup,
-  SettlementPicker,
-  vouchers,
-  type Voucher,
-} from "./desk";
+import { AccountingDesk, desk, LedgerLookup, journalLinks } from "./desk";
 import { Loading } from "./experience";
 import {
   LayoutDashboard,
@@ -58,19 +51,16 @@ const financePages = [
   auditPage,
 ];
 import { Bank } from "./bank";
-import { QuickEntry } from "./quick";
 import { Settings } from "./settings";
 import { Book, FinanceHome } from "./finance";
 import {
   dayBook,
   bankPage,
-  quick,
   period,
   personalDefaults,
   settingsPage,
   titleFor,
   canDirect,
-  type Format,
 } from "./accounting";
 import { atDate } from "./history";
 import { Chart } from "./chart";
@@ -155,8 +145,6 @@ const students = "Students",
 const registers: string[] = [gl, ledger, apPage];
 type Panel =
   | { type: "lookup" }
-  | { type: "settle"; kind: "Payment" | "Receipt" }
-  | { type: "quick"; format: Exclude<Format, "Journal"> }
   | { type: "customer"; customer: Customer }
   | { type: "newCustomer" }
   | { type: "vendor"; vendor: Vendor }
@@ -247,7 +235,7 @@ export function RoleCenter({
         record: panel.account.code,
         page: "G/L Account Card",
       });
-    if (panel?.type === "draft" || panel?.type === "quick")
+    if (panel?.type === "draft")
       Object.assign(focus, {
         table: "",
         record: "",
@@ -313,24 +301,6 @@ export function RoleCenter({
     setNotice(note);
     refresh((v) => v + 1);
   };
-  function launch(action: Voucher) {
-    if (!data || data.role === "Viewer" || loading) return;
-    if (needsApproval(data)) {
-      go(
-        action === "Payment"
-          ? "Payment Journals"
-          : action === "Receipt"
-            ? "Cash Receipt Journals"
-            : "General Journals",
-      );
-      return;
-    }
-    if (action === "Payment" || action === "Receipt")
-      show({ type: "settle", kind: action });
-    else if (action === "Journal") go("General Journals");
-    else if (action === "Transfer") show({ type: "quick", format: action });
-    else go(action);
-  }
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (
@@ -361,10 +331,10 @@ export function RoleCenter({
           e.target.closest("input,select,textarea,[contenteditable]"))
       )
         return;
-      const voucher = vouchers.find((v) => v.key === e.key);
-      if (voucher) {
+      const journal = journalLinks.find((v) => v.key === e.key);
+      if (journal) {
         e.preventDefault();
-        launch(voucher.action);
+        go(journal.page);
       }
     }
     window.addEventListener("keydown", shortcut);
@@ -378,18 +348,6 @@ export function RoleCenter({
 
     if (commands.includes(target)) {
       if (!data || data.role === "Viewer") return;
-      if (target === "Record expense" || target === "Record income") {
-        show({
-          type: "quick",
-          format: target === "Record expense" ? "Expense" : "Income",
-        });
-        return;
-      }
-      const voucher = vouchers.find((v) => v.label + " voucher" === target);
-      if (voucher) {
-        launch(voucher.action);
-        return;
-      }
       if (target === "New G/L Account" && data.role === "Owner")
         show({ type: "newAccount" });
       if (target === "New Customer") show({ type: "newCustomer" });
@@ -402,7 +360,6 @@ export function RoleCenter({
       }
       if (target === "New Student") show({ type: "newStudent" });
       if (target === "New Vendor") show({ type: "newVendor" });
-      if (target === quick) show({ type: "quick", format: "Expense" });
       if (target === "New Purchase Invoice") {
         if (!data.vendors.length) {
           setNotice("Create a vendor first.");
@@ -589,7 +546,6 @@ export function RoleCenter({
           userName={userName}
           userId={userId}
           pages={pages}
-          launch={launch}
           pinned={pinned}
           pin={pin}
         />
@@ -606,7 +562,6 @@ export function RoleCenter({
 }
 
 function Books({
-  launch,
   pin,
   pinned,
   userName,
@@ -631,7 +586,6 @@ function Books({
   show: (p: Panel | null) => void;
   done: (note: string) => void;
   pages: string[];
-  launch: (v: Voucher) => void;
   pinned: boolean;
   pin: () => void;
   loading: boolean;
@@ -987,15 +941,10 @@ function Books({
       : panel?.type === "customerGroup"
         ? "Customer"
         : null;
-  const enter = (format: Format) =>
-    format === "Journal"
-      ? go("General Journals")
-      : show({ type: "quick", format });
   const common = {
     data,
     docs,
     go,
-    enter,
     drill,
     open: (d: Posted) => view([d.number]),
   };
@@ -1103,22 +1052,12 @@ function Books({
           </div>
         )}
       {page === desk && (
-        <AccountingDesk {...{ data, go, drill, launch, pin, pinned }} />
+        <AccountingDesk {...{ data, go, drill, pin, pinned }} />
       )}
       {panel?.type === "lookup" && (
         <Dialog title="Ledger search" close={close}>
           <LedgerLookup data={data} drill={drill} auto />
         </Dialog>
-      )}
-      {panel?.type === "settle" && canPost && !needsApproval(data) && (
-        <SettlementPicker
-          data={data}
-          kind={panel.kind}
-          close={close}
-          go={go}
-          enter={enter}
-          choose={(d) => draft({ kind: panel.kind, reference: d.number })}
-        />
       )}
       {page === home && (
         <FinanceHome
@@ -1196,50 +1135,34 @@ function Books({
           }}
         />
       )}
-      {(panel?.type === "draft" || panel?.type === "quick") &&
-        needsApproval(data) && (
-          <Dialog title="Owner approval required" close={close}>
-            <p>
-              Prepare and send a journal batch for approval. Only the owner can
-              post directly or reverse transactions while this rule is enabled.
-            </p>
-            <footer>
-              <button
-                className="primary"
-                onClick={() =>
-                  go(
-                    panel.type === "draft"
-                      ? ((
-                          {
-                            Payment: "Payment Journals",
-                            Receipt: "Cash Receipt Journals",
-                            Invoice:
-                              panel.draft.customer === undefined
-                                ? "Fee Generation Worksheet"
-                                : "General Journals",
-                          } as Record<string, string>
-                        )[panel.draft.kind] ?? "General Journals")
-                      : "General Journals",
-                  )
-                }
-              >
-                Open worksheet
-              </button>
-            </footer>
-          </Dialog>
-        )}
-      {panel?.type === "quick" && canPost && !needsApproval(data) && (
-        <QuickEntry
-          data={data}
-          company={company.id}
-          initial={panel.format}
-          close={close}
-          go={go}
-          done={(number) => {
-            done("Posted " + number + ".");
-            show({ type: "document", number });
-          }}
-        />
+      {panel?.type === "draft" && needsApproval(data) && (
+        <Dialog title="Owner approval required" close={close}>
+          <p>
+            Prepare and send a journal batch for approval. Only the owner can
+            post directly or reverse transactions while this rule is enabled.
+          </p>
+          <footer>
+            <button
+              className="primary"
+              onClick={() =>
+                go(
+                  (
+                    {
+                      Payment: "Payment Journals",
+                      Receipt: "Cash Receipt Journals",
+                      Invoice:
+                        panel.draft.customer === undefined
+                          ? "Fee Generation Worksheet"
+                          : "General Journals",
+                    } as Record<string, string>
+                  )[panel.draft.kind] ?? "General Journals",
+                )
+              }
+            >
+              Open worksheet
+            </button>
+          </footer>
+        </Dialog>
       )}
       {registers.includes(page) && (
         <Ledger
@@ -1270,13 +1193,7 @@ function Books({
           actions={
             canPost &&
             (page === gl ? (
-              <>
-                <button onClick={() => enter("Expense")}>
-                  <Plus />
-                  New transaction
-                </button>
-                {journal}
-              </>
+              journal
             ) : page === ledger ? (
               <>
                 {newBill}

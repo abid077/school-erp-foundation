@@ -39,8 +39,7 @@ export const needsApproval = (data: Workspace) =>
   data.role === "Accountant" && !!data.rules?.require_approval;
 export const reviewPage = "Accounting Review";
 export const dayBook = "Day Book",
-  bankPage = "Bank Reconciliation",
-  quick = "New Transaction";
+  bankPage = "Bank Reconciliation";
 export type Dates = { from: string; through: string };
 export type Range = Dates & { account?: string };
 export const periods = [
@@ -77,35 +76,6 @@ export function period(label: string, data: Workspace, day = today()): Dates {
 }
 export function liquid(a: Account) {
   return ["Bank", "Cash"].includes(a.purpose);
-}
-export const formats = ["Expense", "Income", "Transfer", "Journal"] as const;
-export type Format = (typeof formats)[number];
-export function accountOptions(accounts: Account[], format: Format) {
-  const direct = accounts.filter(canDirect),
-    bank = direct.filter(liquid);
-  if (format === "Expense")
-    return [direct.filter((a) => a.category === "Expense"), bank] as const;
-  if (format === "Income")
-    return [bank, direct.filter((a) => a.category === "Income")] as const;
-  if (format === "Transfer") return [bank, bank] as const;
-  return [direct, direct] as const;
-}
-export function quickLines(
-  data: Workspace,
-  format: Format,
-  dr: string,
-  cr: string,
-  value: string,
-) {
-  const [left, right] = accountOptions(postingAccounts(data), format);
-  if (!left.some((a) => a.code === dr) || !right.some((a) => a.code === cr))
-    throw Error("Choose two available posting accounts.");
-  if (dr === cr) throw Error("Select different accounts.");
-  const amount = paise(value.trim());
-  return [
-    { account: dr, side: "Debit", amount },
-    { account: cr, side: "Credit", amount },
-  ];
 }
 export function bookRows(docs: Posted[], accounts: Account[], range: Range) {
   const codes = new Set(
@@ -186,6 +156,16 @@ export function bankRows(data: Workspace, account: string, cutoff: string) {
     unmatched: through.filter((l) => !cleared.has(l.id)),
   };
 }
+// Preserve strict paise precision. Only strip separators in complete Indian or international groupings.
+export function voucherAmount(value: string) {
+  const clean = value.trim().replace(/^₹\s*/, "");
+  return /^(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?$/.test(
+    clean,
+  )
+    ? clean.replaceAll(",", "")
+    : clean;
+}
+
 export function signedAmount(value: string) {
   const s = value.trim();
   if (/^-?0+(\.0{1,2})?$/.test(s)) return 0;
@@ -222,7 +202,6 @@ export type Preferences = {
 };
 export const sections = [
   "Balances",
-  "Quick actions",
   "Cash & bank",
   "Income & expenses",
   "To review",
@@ -256,20 +235,23 @@ export const sharedDefaults: FinanceSettings = {
 export const titleFor = (page: string, data: Workspace) =>
   page === "Income & Expenditure" ? data.finance?.statement || page : page;
 export const settingsPage = "Accounting Settings";
-export function startingAccounts(data: Workspace, format: Format) {
-  const c = data.finance ?? sharedDefaults;
-  const [left, right] = accountOptions(postingAccounts(data), format);
-  const debit =
-    format === "Expense" ? c.expense : format === "Income" ? c.bank : "";
-  const credit =
-    format === "Expense" || format === "Transfer"
-      ? c.bank
-      : format === "Income"
-        ? c.income
-        : "";
+// Keep older saved layouts usable after the retirement of the quick-entry forms.
+export function workspacePreferences(data: Workspace): Preferences {
+  const saved = data.personal ?? personalDefaults;
+  const active = saved.sections.filter((section) => sections.includes(section));
+  const retired = [
+    "New Transaction",
+    "Record expense",
+    "Record income",
+    "Payment voucher",
+    "Receipt voucher",
+    "Journal voucher",
+    "Contra voucher",
+  ];
   return {
-    dr: left.some((a) => a.code === debit) ? debit : "",
-    cr: right.some((a) => a.code === credit) ? credit : "",
+    ...saved,
+    sections: active.length || !saved.sections.length ? active : ["Balances"],
+    shortcuts: saved.shortcuts.filter((page) => !retired.includes(page)),
   };
 }
 

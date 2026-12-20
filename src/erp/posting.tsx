@@ -1,4 +1,3 @@
-import { voucherAmount } from "./account-picker";
 import {
   ApplicationsPreview,
   availableAmounts,
@@ -7,7 +6,7 @@ import {
   reviewedBody,
 } from "./settlement";
 import { reversalIssue, unlinkedJournal } from "./reversal";
-import { postingAccounts, canDirect } from "./accounting";
+import { postingAccounts, canDirect, voucherAmount } from "./accounting";
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Dialog, Lines } from "./controls";
@@ -24,7 +23,7 @@ import {
   type Preview,
 } from "./model";
 export type Draft = {
-  kind: Kind;
+  kind: Exclude<Kind, "Journal">;
   reference?: string;
   vendor?: string;
   student?: string;
@@ -52,7 +51,7 @@ export function Posting({
   done: (number: string) => void;
 }) {
   const { kind } = draft;
-  const [ids, setIds] = useState(kind === "Journal" ? [1, 2] : [1]);
+  const [ids, setIds] = useState([1]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [preview, setPreview] = useState<{
@@ -117,7 +116,7 @@ export function Posting({
         memo: get("memo"),
         request: crypto.randomUUID(),
       };
-      if (purchase || kind === "Invoice" || kind === "Journal") {
+      if (purchase || kind === "Invoice") {
         if (get("due")) body["due"] = get("due");
         if (purchase) {
           body["vendor"] = vendor;
@@ -128,7 +127,7 @@ export function Posting({
         body["lines"] = ids.map((id) => ({
           ...(kind === "Invoice" && !customerBill
             ? { fee: get("code" + id) }
-            : { account: get("code" + id), side: get("side" + id) }),
+            : { account: get("code" + id), side: "" }),
           amount: paise(voucherAmount(get("amount" + id))),
         }));
       } else {
@@ -326,7 +325,7 @@ export function Posting({
               </>
             )}
           </div>
-          {(purchase || isInvoice || kind === "Journal") && (
+          {(purchase || isInvoice) && (
             <>
               <h3>Lines</h3>
               {ids.map((id, i) => (
@@ -347,10 +346,8 @@ export function Posting({
                       : direct.filter((a) =>
                           customerBill
                             ? a.category === "Income"
-                            : purchase
-                              ? a.purpose === "General" &&
-                                ["Asset", "Expense"].includes(a.category)
-                              : !["Receivable", "Payable"].includes(a.purpose),
+                            : a.purpose === "General" &&
+                              ["Asset", "Expense"].includes(a.category),
                         )
                     ).map((a) => (
                       <option key={a.code} value={a.code}>
@@ -358,16 +355,6 @@ export function Posting({
                       </option>
                     ))}
                   </select>
-                  {kind === "Journal" && (
-                    <select
-                      name={"side" + id}
-                      aria-label={"Side " + (i + 1)}
-                      defaultValue={i === 1 ? "Credit" : "Debit"}
-                    >
-                      <option>Debit</option>
-                      <option>Credit</option>
-                    </select>
-                  )}
                   <input
                     name={"amount" + id}
                     aria-label={"Amount " + (i + 1)}
@@ -377,7 +364,7 @@ export function Posting({
                   />
                   <button
                     type="button"
-                    disabled={ids.length <= (kind === "Journal" ? 2 : 1)}
+                    disabled={ids.length <= 1}
                     aria-label="Remove line"
                     onClick={() => setIds(ids.filter((v) => v !== id))}
                   >
@@ -387,7 +374,7 @@ export function Posting({
               ))}
               <button
                 type="button"
-                disabled={ids.length >= (kind === "Journal" ? 100 : 99)}
+                disabled={ids.length >= 99}
                 onClick={() => setIds([...ids, Math.max(...ids) + 1])}
               >
                 <Plus />

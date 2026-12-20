@@ -4,9 +4,8 @@ import { expect, it, vi } from "vitest";
 import { RoleCenter } from "./workspace";
 import { call, paise, type Workspace, type Posted } from "./model";
 import { ledgerIndex } from "./desk";
-import { voucherAmount } from "./account-picker";
 import { findCommands } from "./navigation";
-import { sharedDefaults } from "./accounting";
+import { sharedDefaults, personalDefaults, voucherAmount } from "./accounting";
 vi.mock("./model", async (original) => ({
   ...(await original<typeof import("./model")>()),
   call: vi.fn(),
@@ -208,11 +207,13 @@ async function type(h: HTMLElement, selector: string, text: string) {
 async function click(h: HTMLElement, selector: string) {
   await act(async () => h.querySelector<HTMLButtonElement>(selector)!.click());
 }
-it("opens a filtered vendor ledger, then picks the bill by external number with F5", async () =>
+it("opens a filtered vendor ledger and routes F5 and F6 to the appropriate journal", async () =>
   run(books, async (h) => {
     expect(await key("F5")).toBe(false);
     await key("a", window, true);
-    expect(h.querySelectorAll(".voucherGrid button")).toHaveLength(6);
+    expect(h.querySelectorAll('[aria-label="Journals"] button')).toHaveLength(
+      3,
+    );
     const input = await type(h, ".desk input[type=search]", "paper");
     expect(await key("F5", input)).toBe(false);
     expect(h.querySelector(".deskList")?.textContent).toContain("125.00 Cr");
@@ -226,22 +227,22 @@ it("opens a filtered vendor ledger, then picks the bill by external number with 
     );
     expect(h.querySelector(".ledgerScroll")?.textContent).toContain("PI-101");
     await key("a", window, true);
-    expect(await key("F5")).toBe(true);
-    expect(await key("F9")).toBe(false);
-    expect(document.activeElement).toBe(
-      h.querySelector("dialog input[type=search]"),
-    );
-    const search = await type(h, "dialog input[type=search]", "b-988");
-    await key("Enter", search);
-    expect(
-      h.querySelector<HTMLInputElement>("dialog input[name=amount]")?.value,
-    ).toBe("125.00");
+    for (const [keyName, page] of [
+      ["F5", "Payment Journals"],
+      ["F6", "Cash Receipt Journals"],
+    ] as const) {
+      expect(await key(keyName)).toBe(true);
+      expect(h.querySelector("main")?.dataset["screen"]).toBe(page);
+      expect(h.querySelector(".worksheet")).not.toBeNull();
+      expect(h.querySelector("dialog")).toBeNull();
+      await key("a", window, true);
+    }
     expect(vi.mocked(call).mock.calls.map((c) => c[0])).toEqual(["workspace"]);
   }));
 it("keeps voucher shortcuts out of read-only sessions and ledger data out of Tell Me", async () =>
   run({ ...books, role: "Viewer" }, async (h) => {
     await key("a", window, true);
-    expect(h.querySelector(".voucherGrid")).toBeNull();
+    expect(h.querySelector('[aria-label="Journals"]')).toBeNull();
     expect(await key("F7")).toBe(false);
     await key("l", window, true);
     expect(h.querySelector("dialog .deskList")?.textContent).toContain(
@@ -277,54 +278,49 @@ it("uses the approval worksheet instead of a direct voucher when required", asyn
       expect(await key("F8")).toBe(false);
     },
   ));
-it("resolves ledger codes before preview and only posts after confirmation", async () =>
-  run(books, async (h) => {
-    await key("a", window, true);
-    await key("F5");
-    await click(h, ".directEntry");
-    await type(h, ".quickForm input[inputmode=decimal]", "₹1,250.50");
-    const first = await type(h, ".quickForm input[role=combobox]", "Office");
-    expect(h.querySelector("[role=option]")?.textContent).toContain(
-      "Office supplies",
-    );
-    await key("Enter", first);
-    await type(
-      h,
-      '.quickForm input[placeholder="Purpose or reference"]',
-      "Paper",
-    );
-    const preview = {
-      amount: 125050,
-      lines: [
-        { account: "E2", paise: 125050 },
-        { account: "B", paise: -125050, bank_no: "B1" },
-      ],
-      review_key: "verified",
-    };
-    vi.mocked(call)
-      .mockResolvedValueOnce(preview)
-      .mockResolvedValueOnce({ number: "J1" });
-    await click(h, ".quickForm .primary");
-    expect(vi.mocked(call).mock.calls[1]).toMatchObject([
-      "preview",
-      "test",
-      {
-        lines: [
-          { account: "E2", side: "Debit", amount: 125050 },
-          { account: "B1", side: "Credit", amount: 125050 },
-        ],
+it("does not restore quick posting from old dashboard settings, menus or shortcuts", async () =>
+  run(
+    {
+      ...books,
+      personal: {
+        ...personalDefaults,
+        sections: ["Quick actions", "Balances"],
+        shortcuts: ["New Transaction", "Record expense", "General Journals"],
       },
-    ]);
-    expect(vi.mocked(call)).toHaveBeenCalledTimes(2);
-    await click(h, ".quickForm .primary");
-    expect(vi.mocked(call).mock.calls[2]).toEqual([
-      "post",
-      "test",
-      { ...vi.mocked(call).mock.calls[1]![2], review_key: "verified" },
-    ]);
-  }));
-
-it("keeps the amount when a user backs out of discard and opens the customer matching the account type", async () =>
+    },
+    async (h) => {
+      expect(h.querySelector(".financeMetrics")).not.toBeNull();
+      expect(h.querySelector(".financeActions")).toBeNull();
+      expect(h.querySelector(".bcShortcuts")?.textContent).toContain(
+        "General Journals",
+      );
+      const retired = [
+        "New transaction",
+        "Record expense",
+        "Record income",
+        "Contra voucher",
+        "Payment voucher",
+        "Receipt voucher",
+        "Journal voucher",
+        "Apply receipt",
+        "Pay bills",
+        "Transfer",
+      ];
+      const labels = Array.from(h.querySelectorAll("button")).map((b) =>
+        b.textContent?.trim().toLowerCase(),
+      );
+      for (const label of retired)
+        expect(labels).not.toContain(label.toLowerCase());
+      await key("a", window, true);
+      for (const hotkey of ["F4", "F8", "F9"])
+        expect(await key(hotkey)).toBe(false);
+      expect(h.querySelector("dialog")).toBeNull();
+      expect(vi.mocked(call).mock.calls.map((c) => c[0])).toEqual([
+        "workspace",
+      ]);
+    },
+  ));
+it("opens the customer matching the account type", async () =>
   run(
     {
       ...books,
@@ -347,16 +343,6 @@ it("keeps the amount when a user backs out of discard and opens the customer mat
     },
     async (h) => {
       await key("a", window, true);
-      await key("F4");
-      await type(h, ".quickForm input[inputmode=decimal]", "658.33");
-      await click(h, ".quickForm footer button[type=button]");
-      await click(h, "dialog footer .primary");
-      expect(
-        h.querySelector<HTMLInputElement>(".quickForm input[inputmode=decimal]")
-          ?.value,
-      ).toBe("658.33");
-      await click(h, ".quickForm footer button[type=button]");
-      await click(h, "dialog footer button:last-child");
       const input = await type(h, ".desk input[type=search]", "Sun");
       await key("Enter", input);
       expect(h.querySelector(".ledgerScroll")?.textContent).toContain("Sun");
@@ -381,7 +367,7 @@ async function pressLabel(h: HTMLElement, label: string) {
   )!;
   await act(async () => button.click());
 }
-it("opens the full worksheet from New Transaction and inserts a standard journal without posting", async () =>
+it("opens the full worksheet from the Accounting Desk and inserts a standard journal without posting", async () =>
   run(
     {
       ...books,
@@ -399,8 +385,7 @@ it("opens the full worksheet from New Transaction and inserts a standard journal
     },
     async (h) => {
       await key("a", window, true);
-      await key("F4");
-      await pressLabel(h.querySelector(".quickForm")!, "Journal");
+      await click(h, '[aria-label="Journals"] button');
       expect(h.querySelector(".quickForm")).toBeNull();
       expect(h.querySelector<HTMLInputElement>("#jTitle")?.value).toBe(
         "DEFAULT",

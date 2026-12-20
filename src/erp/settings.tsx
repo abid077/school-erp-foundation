@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import {
   personalDefaults,
+  workspacePreferences,
   sharedDefaults,
   periods,
   sections,
@@ -34,9 +35,7 @@ export function Settings({
   pages: string[];
   done: (s: string) => void;
 }) {
-  const [personal, mine] = useState<Preferences>(
-    data.personal ?? personalDefaults,
-  );
+  const [personal, mine] = useState<Preferences>(workspacePreferences(data));
   const [shared, set] = useState<FinanceSettings>(
     data.finance ?? sharedDefaults,
   );
@@ -47,9 +46,7 @@ export function Settings({
   const dirty =
     JSON.stringify(prefs ? personal : shared) !==
     JSON.stringify(
-      prefs
-        ? (data.personal ?? personalDefaults)
-        : (data.finance ?? sharedDefaults),
+      prefs ? workspacePreferences(data) : (data.finance ?? sharedDefaults),
     );
   const direct = postingAccounts(data).filter(canDirect);
   function toggle(key: "watch" | "shortcuts" | "sections", value: string) {
@@ -116,7 +113,7 @@ export function Settings({
               )
                 return;
               if ((t === "My workspace") !== prefs) {
-                mine(data.personal ?? personalDefaults);
+                mine(workspacePreferences(data));
                 set(data.finance ?? sharedDefaults);
               }
               choose(t);
@@ -247,40 +244,26 @@ export function Settings({
         ) : tab === "Company defaults" ? (
           <>
             <p>
-              These defaults apply to new transactions for everyone in this
-              company. They can be changed before posting.
+              Choose the default cash or bank account for receipts and payments.
+              Each journal can use a different account.
             </p>
             <div className="settingsLayout">
               <section>
-                <h3>New transaction</h3>
-                {(
-                  [
-                    ["bank", "Cash or bank"],
-                    ["expense", "Expense account"],
-                    ["income", "Income account"],
-                  ] as const
-                ).map(([k, label]) => (
-                  <label key={k}>
-                    {label}
-                    <select
-                      value={shared[k]}
-                      onChange={(e) => set({ ...shared, [k]: e.target.value })}
-                    >
-                      <option value="">Choose each time</option>
-                      {direct
-                        .filter((a) =>
-                          k === "bank"
-                            ? liquid(a)
-                            : a.category.toLowerCase() === k,
-                        )
-                        .map((a) => (
-                          <option key={a.code} value={a.code}>
-                            {named(a)}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                ))}
+                <h3>Receipts and payments</h3>
+                <label>
+                  Cash or bank
+                  <select
+                    value={shared.bank}
+                    onChange={(e) => set({ ...shared, bank: e.target.value })}
+                  >
+                    <option value="">Choose each time</option>
+                    {direct.filter(liquid).map((a) => (
+                      <option key={a.code} value={a.code}>
+                        {named(a)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </section>
               <section>
                 <h3>Report wording</h3>
@@ -335,8 +318,9 @@ export function Settings({
         ) : (
           <>
             <p>
-              Set up common debit and credit pairs for New Transaction. Each use
-              requires an amount, preview and confirmation.
+              Use Get Standard Journals in General Journals to insert these
+              accounts and descriptions. Enter the amount and review the batch
+              before posting.
             </p>
             <div className="scroll">
               <table className="sheetGrid">

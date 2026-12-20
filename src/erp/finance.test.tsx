@@ -1,3 +1,4 @@
+import { journalIssue } from "./journal";
 import { balanceHistory } from "./finance";
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
@@ -6,9 +7,7 @@ import {
   bankRows,
   bookRows,
   period,
-  quickLines,
   signedAmount,
-  startingAccounts,
   sharedDefaults,
   personalDefaults,
 } from "./accounting";
@@ -98,16 +97,36 @@ describe("Finance", () => {
       "2024-02-29",
     );
   });
-  it("defaults both sides by purpose and keeps control or blocked accounts out of direct journals", () => {
-    expect(startingAccounts(demo, "Expense")).toEqual({ dr: "X", cr: "B" });
-    expect(startingAccounts(demo, "Income")).toEqual({ dr: "B", cr: "I" });
-    expect(quickLines(demo, "Income", "B", "I", "12.34")).toEqual([
-      { account: "B", side: "Debit", amount: 1234 },
-      { account: "I", side: "Credit", amount: 1234 },
-    ]);
-    for (const code of ["AP", "AR", "Y", "B"])
-      expect(() => quickLines(demo, "Journal", code, "B", "1")).toThrow();
-    expect(() => quickLines(demo, "Transfer", "B", "X", "100")).toThrow();
+  it("keeps controls, identical accounts and blocked accounts out of general journals", () => {
+    const issue = (account: string) =>
+      journalIssue(
+        {
+          kind: "Journal",
+          style: "Vouchers",
+          date: "2026-07-12",
+          memo: "Electricity",
+          title: "Bills",
+          bank: "",
+          fee: "",
+          party: "",
+          total: 0,
+          due: "",
+          rows: [
+            {
+              type: "G/L Account",
+              account,
+              balType: "G/L Account",
+              bal: "C",
+              side: "Debit",
+              amount: 1234,
+            },
+          ],
+        },
+        demo,
+      );
+    for (const code of ["AP", "AR", "Y", "C", "B"])
+      expect(issue(code)).toBeTruthy();
+    expect(issue("X")).toBe("");
   });
   it("does not inflate combined cash movements with an internal transfer", () => {
     const range = { from: "2026-07-01", through: "2026-07-31" };
