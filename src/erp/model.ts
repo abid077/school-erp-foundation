@@ -83,6 +83,7 @@ export type Application = {
   after: number;
 };
 export type Preview = {
+  dimensions?: Record<string,string>;
   trade_type?: "Advance" | "Credit Note" | null;
   allocations?: Allocation[];
   document_no?: string;
@@ -128,6 +129,7 @@ export const isReversed = (d: Posted) =>
 export const reversedText = (d: Posted) => (isReversed(d) ? "Yes" : "No");
 
 export type Workspace = {
+  dimensions?: import("./dimensions").Dimension[];
   open_entries?: boolean;
   customers: Customer[];
   banks?: BankAccount[];

@@ -1,3 +1,4 @@
+import { DimensionFields, DimensionSummary } from "./dimensions";
 import { JournalSheet, journalIssue, freshJournalRow } from "./journal";
 import { ApplicationsPreview, availableAmounts, dateIssue } from "./settlement";
 import { postingAccounts, journalAccounts, needsApproval, voucherAmount } from "./accounting";
@@ -52,6 +53,7 @@ export type Row = {
   amount: number;
 };
 export type Sheet = {
+  dimensions?: Record<string,string>;
   style?: "Split" | "Vouchers";
   defaultBal?: string;
   kind: Mode;
@@ -703,6 +705,7 @@ const amount=Math.min(left,item.amount);
                       onChange={(e) => edit({ memo: e.target.value })}
                     />
                   </label>
+                  <DimensionFields data={data} values={form.dimensions} change={dimensions=>edit({dimensions})}/>
                   {apply && (
                     <>
                       <label>
@@ -898,6 +901,7 @@ The batch settles invoices for one party only.
           <h3>
             {form.title} · {form.date}
           </h3>
+          <DimensionSummary values={preview.items[0]?.dimensions}/>
           {matches.length > 0 && (
             <div className="duplicateNotice" role="alert">
               <strong>Possible duplicates · {matches.length}</strong>

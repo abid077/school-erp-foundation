@@ -1,3 +1,4 @@
+import { DimensionFields, DimensionSummary } from "./dimensions";
 import { useState, type FormEvent } from "react";
 import { canDirect, needsApproval, postingAccounts, voucherAmount } from "./accounting";
 import { Dialog, Lines } from "./controls";
@@ -225,6 +226,7 @@ function EntryAction({
   close: () => void;
 }) {
   const [day, setDay] = useState(today);
+  const [dimensions, choose] = useState<Record<string, string>>({});
   const [target, setTarget] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -314,6 +316,7 @@ function EntryAction({
             account: get("account"),
             amount,
             memo: get("reason"),
+            ...(Object.keys(dimensions).length ? { dimensions } : {}),
           };
           const result = await call<Preview>("preview", company, body);
           check({
@@ -362,6 +365,7 @@ function EntryAction({
                 }}
               />
             </label>
+            {posting && <DimensionFields data={data} values={dimensions} change={choose} />}
             {posting && (
               <>
                 <label>
@@ -431,6 +435,7 @@ function EntryAction({
             <p>
               <strong>{review.summary}</strong>
             </p>
+            <DimensionSummary values={review.result?.dimensions} />
             {review.result ? (
               <Lines accounts={data.accounts} lines={review.result.lines} />
             ) : (

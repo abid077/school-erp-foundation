@@ -1,3 +1,4 @@
+import { DimensionFields } from "./dimensions";
 import { useState, useMemo, useRef } from "react";
 import {
   ArrowRight,
@@ -775,6 +776,9 @@ export function JournalSheet({
           </label>
         </div>
       )}
+      {!!data.dimensions?.length && <div className="fasttab">
+        <DimensionFields data={data} values={form.dimensions} disabled={disabled} change={dimensions=>edit({dimensions})}/>
+      </div>}
       <div className="jViewport">
         <div
           className="jTable"

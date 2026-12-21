@@ -1,3 +1,4 @@
+import { DimensionFields, DimensionSummary } from "./dimensions";
 import {
   ApplicationsPreview,
   availableAmounts,
@@ -50,6 +51,7 @@ export function Posting({
   done: (number: string) => void;
 }) {
   const { kind } = draft;
+  const [dimensions, choose] = useState<Record<string,string>>({});
   const [ids, setIds] = useState([1]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -113,6 +115,7 @@ const [party,selectParty]=useState(draft.customer??"");
         date: get("date"),
         memo: get("memo"),
         request: crypto.randomUUID(),
+        ...(Object.keys(dimensions).length && kind!=="Reversal" ? {dimensions}:{}),
       };
       if (purchase || kind === "Invoice") {
         if (get("due")) body["due"] = get("due");
@@ -190,6 +193,7 @@ kind==="Receipt"
                 }
               />
             </label>
+            {kind!=="Reversal" && <DimensionFields data={data} values={dimensions} change={choose}/>}
             {isInvoice && (
               <label>
 Customer
@@ -420,6 +424,7 @@ Select G/L account…
                 {preview.result.due_date && " · Due " + preview.result.due_date}
               </p>
             )}
+            <DimensionSummary values={preview.result.dimensions}/>
             <Lines lines={preview.result.lines} accounts={data.accounts} />
             <p>
               Balanced · ₹{money(preview.result.amount)} on each side. Posted

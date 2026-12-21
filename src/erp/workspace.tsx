@@ -1,3 +1,4 @@
+import { Dimensions, DimensionSummary } from "./dimensions";
 import { AccountingDesk, desk, LedgerLookup, journalLinks } from "./desk";
 import { Loading } from "./experience";
 import {
@@ -42,6 +43,7 @@ import {
 } from "./accounting";
 import type { Customer } from "./model";
 const financePages = [
+  "Dimensions",
   "Open Entries",
   reviewPage,
   tablesPage,
@@ -1039,6 +1041,7 @@ const customers=data.customers;
           setDates={setDates}
         />
       )}
+      {page === "Dimensions" && <Dimensions data={data} company={company.id} done={done}/>}
       {page === openPage && <OpenEntries data={data} company={company.id} done={done} open={common.open}/>}
       {page === reviewPage && (
         <AccountingReview
@@ -2006,6 +2009,7 @@ Invoice:"General Journals",
             {selected.remaining !== null &&
               " · Remaining ₹" + money(selected.remaining)}
           </h3>
+          <DimensionSummary values={selected.dimensions}/>
           {selected.kind === "Receipt" && (
             <p>
               Received in{" "}

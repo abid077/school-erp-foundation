@@ -360,6 +360,9 @@ export function Ledger({
     title: "Register No.",
     get: (r) => String(batches.get(r.d.batch ?? "") ?? ""),
   });
+  for (const dim of data.dimensions ?? []) {
+    cols.push({title: "Dimension " + dim.code, get: r => r.d.dimensions?.[dim.code] ?? ""});
+  }
   const visible = cols.filter((c) => !prefs.hidden.includes(c.title));
   const fieldNames = cols.filter((c) => !c.date);
   const [field, changeField] = useState("Document No.");
