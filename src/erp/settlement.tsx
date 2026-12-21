@@ -55,6 +55,8 @@ export function dateIssue(data: Workspace, day: string, accounts: string[]) {
     !data.periods.some((p) => !p.closed && p.starts <= day && p.ends >= day)
   )
     return "Choose a date in an open accounting period.";
+  if (data.periods.some((p) => p.closed && p.ends >= day))
+    return "Reopen later closed periods before posting on this date.";
   const closed = data.statements
     ?.filter(
       (s) =>

@@ -181,6 +181,7 @@ export function journalIssue(form: Sheet, data: Workspace) {
   const lookup = journalLookup(data);
   if (!form.rows.length) return "Add a journal line.";
   const applied = new Set<string>();
+  const netByAccount = new Map<string, number>();
   for (const [i, r] of form.rows.entries()) {
     const line = onLine(r, paired, lookup, data);
     const date = paired ? (r.date ?? form.date) : form.date;
@@ -192,11 +193,21 @@ export function journalIssue(form: Sheet, data: Workspace) {
     if (!(paired ? r.memo?.trim() || form.memo.trim() : form.memo.trim()))
       return prefix + "Enter a description.";
     if (!r.amount) return prefix + "Enter an amount.";
+    if (!Number.isSafeInteger(r.amount) || r.amount < 0 || r.amount > 999999999999)
+      return prefix + "Check the amount and decimal places.";
+    if (r.side !== "Debit" && r.side !== "Credit")
+      return prefix + "Choose a debit or credit.";
     const denied = line.selected.find(item => item.reason);
     if (denied) return prefix + denied.a.code + " " + denied.reason;
-    if (!paired) continue;
+    if (!paired) {
+      // Keep each bank number separate even when banks share a G/L control.
+      netByAccount.set(r.account!, (netByAccount.get(r.account!) ?? 0) + signed(r));
+      continue;
+    }
     if (!line.balance.some((a) => a.code === r.bal))
       return prefix + "Choose a valid balancing account.";
+    if (!line.applying && r.reference)
+      return prefix + "Use Receipt or Payment to apply an invoice.";
     if (line.kind === "Purchase" && !r.external?.trim())
       return prefix + "Enter the vendor’s external document number.";
     if (line.party && !line.applying && r.due && r.due < date)
@@ -223,6 +234,8 @@ export function journalIssue(form: Sheet, data: Workspace) {
   }
   if (!paired && form.rows.reduce((n, r) => n + signed(r), 0) !== 0)
     return "The split journal must balance before posting.";
+  if (!paired && [...netByAccount.values()].every((amount) => amount === 0))
+    return "The split journal has no net movement on any account.";
   return "";
 }
 function AccountSelect({

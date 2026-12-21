@@ -145,3 +145,34 @@ it("rejects invalid two-sided entries, blocked accounts and control accounts", (
   ])
     expect(() => parseJournal(s, data)).toThrow();
 });
+
+it("keeps vendor and customer balances separate even when their numbers match", () => {
+  const purchase: Posted = {
+    ...docs[0]!, kind: "Purchase", number: "PI-1", vendor: "S1",
+    control: "210100", customer: null, movement: -6000, amount: 6000,
+    lines: [{ account: "210100", paise: -6000 }],
+  };
+  const entries = balancesByEntry([purchase, ...docs], false);
+  expect(entries.get("PI-1-0")).toBe(-6000);
+  expect(entries.get("REC-1-0")).toBe(3000);
+  expect(entries.get("REV-1-0")).toBe(10000);
+});
+
+it("orders a shared batch timestamp by entry number across number series", () => {
+  const first = { ...docs[0]!, number: "Z-01", lines: [{ account: "110300", paise: 10000, entry: 7 }] };
+  const second = { ...docs[1]!, number: "A-02", posting_date: first.posting_date,
+    applies_to: first.number, lines: [{ account: "110300", paise: -7000, entry: 10 }] };
+  for (const gl of [false, true]) {
+    const entries = balancesByEntry([second, first], gl);
+    expect(entries.get("Z-01-0")).toBe(10000);
+    expect(entries.get("A-02-0")).toBe(3000);
+  }
+});
+
+it("accepts Indian and international rupee grouping and rejects misplaced commas", () => {
+  const rows = parseJournal("510100\t₹1,20,000.01\t\n110100\t\t120,000.01", data);
+  expect(rows.map(r => r.amount)).toEqual([12000001, 12000001]);
+  for (const wrong of ["1,25", "1,,010", "10,000,00", "2,500.123", "1,000.1,2", "1e4"]) {
+    expect(() => parseJournal("110100\t15\t\n510100\t\t" + wrong, data)).toThrow(/Row 2/);
+  }
+});

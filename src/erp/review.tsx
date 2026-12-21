@@ -119,6 +119,10 @@ export function AccountingReview({
   const period = data.periods.find((p) => p.starts <= day && p.ends >= day);
   const atEnd = period?.ends === day;
   const showClose = data.role === "Owner" && period && !period.closed && atEnd;
+  const earlierOpen = showClose
+    ? data.periods.filter((p) => !p.closed && p.ends < day)
+        .sort((a, b) => a.ends.localeCompare(b.ends))[0]
+    : undefined;
   const currentDocs = new Map(
     data.documents
       .filter((d) => d.posting_date <= day)
@@ -133,7 +137,7 @@ export function AccountingReview({
           b.payload.date <= day),
     ) ?? [];
   async function closePeriod() {
-    if (busy || error || !period || !r?.can_close || !showClose || outdated)
+    if (busy || error || !period || !r?.can_close || !showClose || earlierOpen || outdated)
       return;
     wait(true);
     try {
@@ -216,7 +220,7 @@ export function AccountingReview({
         {showClose && (
           <button
             className="primary"
-            disabled={!r?.can_close || busy || outdated || !!error}
+            disabled={!r?.can_close || busy || outdated || !!earlierOpen || !!error}
             onClick={() => ask(true)}
           >
             <Lock />
@@ -255,6 +259,14 @@ export function AccountingReview({
           </button>
         )}
       </div>
+      {earlierOpen && (
+        <p role="status">
+          Close earlier periods first to protect opening balances.{" "}
+          <button className="link" onClick={() => setDay(earlierOpen.ends)}>
+            Review period ending {dateLabel(earlierOpen.ends)} <ArrowRight />
+          </button>
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {!day ? (
         <p>Choose a review date.</p>

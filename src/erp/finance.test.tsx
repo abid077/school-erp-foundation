@@ -1,5 +1,5 @@
 import { journalIssue } from "./journal";
-import { balanceHistory } from "./finance";
+import { balanceHistory, tradeBalances } from "./finance";
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -219,4 +219,37 @@ it("uses opening cash and only the selected period's profit in the dashboard tre
   expect(history[0]).toEqual([10000, 0, 0, 0]);
   expect(history.at(-1)).toEqual([9600, 0, 0, -400]);
   expect(balanceHistory(demo, { ...dates, from: dates.through })).toEqual([]);
+});
+
+it("includes unapplied journals in net trade balances and excludes direct G/L amounts", () => {
+  const debit = { ...doc("1", "2026-07-02", "AR", "I", 12555, 1),
+    customer: "C1", control: "AR", movement: 12555 };
+  const bill = { ...doc("2", "2026-07-03", "X", "AP", 4000, 3),
+    vendor: "V1", control: "AP", movement: -4000 };
+  const credit = { ...doc("3", "2026-07-04", "C", "AR", 500, 5),
+    customer: "C1", control: "AR", movement: -500 };
+  const direct = doc("4", "2026-07-05", "AR", "C", 77, 7);
+  direct.lines[0]!.direct_control = true;
+  const undo: Posted = { ...doc("5", "2026-08-01", "AP", "X", 4000, 9),
+    kind: "Reversal", reverses: "2", vendor: "V1", control: "AP", movement: 4000 };
+  const documents = [debit, { ...bill, reversed_by: "5" }, credit, direct, undo];
+  expect(tradeBalances(documents, "2026-07-31")).toEqual({ receivable: 12055, payable: 4000 });
+  expect(tradeBalances(documents, "2026-08-01")).toEqual({ receivable: 12055, payable: 0 });
+  expect(balanceHistory({ ...demo, documents }, { from: "2026-07-01", through: "2026-07-31" })
+    .at(-1)?.slice(1, 3)).toEqual([12055, 4000]);
+});
+
+it("flags a split with zero movement even when multiple codes are present", () => {
+  const form: Parameters<typeof journalIssue>[0] = {
+    kind: "Journal", style: "Split", title: "Split", date: "2026-07-15",
+    memo: "Check movement", total: 0, due: "", party: "", bank: "",
+    rows: [
+      { account: "X", amount: 250, side: "Debit" },
+      { account: "C", amount: 250, side: "Credit" },
+      { account: "C", amount: 250, side: "Debit" },
+      { account: "X", amount: 250, side: "Credit" },
+    ],
+  };
+  expect(journalIssue(form, demo)).toMatch(/no net movement/);
+  expect(journalIssue({ ...form, rows: form.rows.slice(0, 2) }, demo)).toBe("");
 });

@@ -51,6 +51,8 @@ export function reversalIssue(
     !data.periods.some((p) => p.starts <= date && date <= p.ends && !p.closed)
   )
     return "Choose a date in an open accounting period.";
+  if (data.periods.some((p) => p.closed && p.ends >= date))
+    return "Reopen later closed periods before reversing on this date.";
   const applied = appliedDocuments(data.documents, source);
   if (applied.length)
     return (

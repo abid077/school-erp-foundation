@@ -30,7 +30,7 @@ import {
   agingPage,
   overdue,
 } from "./trade";
-import { atDate } from "./history";
+import { atDate, postingOrder } from "./history";
 import {
   workspacePreferences,
   sharedDefaults,
@@ -105,8 +105,17 @@ export function PeriodSelect({
     </label>
   );
 }
-const totalOpen = (list: Posted[]) =>
-  list.reduce((s, d) => s + (d.remaining ?? 0), 0);
+// The balances on the customer and vendor cards include unapplied journals.
+// Aging and overdue counts remain restricted to invoices and bills.
+export function tradeBalances(docs: Posted[], through: string) {
+  let receivable = 0, payable = 0;
+  for (const d of docs) {
+    if (through && d.posting_date > through) continue;
+    if (d.customer) receivable += d.movement ?? 0;
+    if (d.vendor) payable -= d.movement ?? 0;
+  }
+  return { receivable, payable };
+}
 const sum = (list: Posted[]) => list.reduce((s, d) => s + d.amount, 0);
 // Equal time intervals, based only on posted movements. Reconstruct invoice
 // balances at each cutoff so later payments and reversals stay in their period.
@@ -124,11 +133,11 @@ export function balanceHistory(data: Workspace, dates: Dates) {
       .toISOString()
       .slice(0, 10);
     const r = calculate(data.accounts, data.documents, from, through);
-    const docs = atDate(data.documents, through);
+    const { receivable, payable } = tradeBalances(data.documents, through);
     return [
       r.liquid.reduce((sum, x) => sum + x.closing, 0),
-      totalOpen(docs.filter((d) => d.kind === "Invoice")),
-      totalOpen(docs.filter((d) => d.kind === "Purchase")),
+      receivable,
+      payable,
       r.income - r.expenses,
     ];
   });
@@ -173,6 +182,7 @@ export function FinanceHome(props: HomeProps) {
     cutoff = through || today();
   const r = calculate(data.accounts, docs, from, through),
     snapshot = atDate(docs, through);
+  const { receivable, payable } = tradeBalances(docs, through);
   const due = snapshot.filter((d) => d.kind === "Invoice" && d.remaining);
   const owed = snapshot.filter((d) => d.kind === "Purchase" && d.remaining);
   const nominated = docs
@@ -181,14 +191,16 @@ export function FinanceHome(props: HomeProps) {
         (!from || d.posting_date >= from) &&
         (!through || d.posting_date <= through),
     )
-    .sort(
-      (a, b) =>
-        b.posting_date.localeCompare(a.posting_date) ||
-        b.posted_at.localeCompare(a.posted_at),
-    );
+    .sort((a, b) => postingOrder(b, a));
   const batches = data.batches ?? [];
   const pending = batches.filter((b) => b.state !== "Posted").length;
   const checks = reconcile(data.accounts, snapshot);
+  function tradeHint(purpose: string, count: number, item: string) {
+    const journals = checks.reduce((sum, x) =>
+      x.a.purpose === purpose ? sum + x.adjustments : sum, 0);
+    return count + " open " + item + (count === 1 ? "" : "s") +
+      (journals ? " · Journals " + (journals < 0 ? "−" : "+") + "₹" + money(Math.abs(journals)) : "");
+  }
   const entries = checks.reduce((s, x) => s + x.exceptions.length, 0);
   const issues =
     checks.filter((x) => x.subledger !== x.gl || x.outstanding + x.adjustments !== x.gl)
@@ -320,17 +332,17 @@ export function FinanceHome(props: HomeProps) {
             1,
             ArrowDownLeft,
             "Receivables",
-            totalOpen(due),
-            due.length === 1 ? "1 open invoice" : due.length + " open invoices",
-            () => drill(arPage, { view: "Open entries", through }),
+            receivable,
+            tradeHint("Receivable", due.length, "invoice"),
+            () => drill(arPage, { view: "All", through }),
           )}
           {kpi(
             2,
             ArrowUpRight,
             "Payables",
-            totalOpen(owed),
-            owed.length === 1 ? "1 open bill" : owed.length + " open bills",
-            () => drill(apPage, { view: "Open entries", through }),
+            payable,
+            tradeHint("Payable", owed.length, "bill"),
+            () => drill(apPage, { view: "All", through }),
           )}
           {kpi(
             3,

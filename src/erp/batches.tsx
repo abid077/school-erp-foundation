@@ -1,6 +1,6 @@
 import { JournalSheet, journalIssue, freshJournalRow } from "./journal";
 import { ApplicationsPreview, availableAmounts, dateIssue } from "./settlement";
-import { postingAccounts, journalAccounts, needsApproval } from "./accounting";
+import { postingAccounts, journalAccounts, needsApproval, voucherAmount } from "./accounting";
 import { useEffect, useState } from "react";
 import {
   Plus,
@@ -175,8 +175,15 @@ export function parseJournal(text: string, data: Workspace): Row[] {
             (i + 1) +
             " · Enter an available G/L account and two amount columns.",
         );
-      const value = (s: string) =>
-        !s || /^0+(\.0{1,2})?$/.test(s) ? 0 : paise(s.replaceAll(",", ""));
+      const value = (s: string) => {
+        const input = voucherAmount(s);
+        if (!s || /^0+(\.0{1,2})?$/.test(input)) return 0;
+        try {
+          return paise(input);
+        } catch {
+          throw Error("Row " + (i + 1) + " · Check the amount, comma grouping and decimal places.");
+        }
+      };
       const debit = value(dr),
         credit = value(cr);
       if (!!debit === !!credit)

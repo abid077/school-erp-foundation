@@ -106,7 +106,7 @@ export function Setup({
           </div>
           <p>
             {owner
-              ? "Select an open period to review and close it. Select a closed period to reopen it. "
+              ? "Close periods from oldest to newest. Reopen the most recently closed period first. "
               : ""}
             Posting is allowed only within open periods.
           </p>
@@ -126,6 +126,13 @@ export function Setup({
                     )!;
                     if (!p.closed) {
                       review(p.ends);
+                      return;
+                    }
+                    const latest = data.periods
+                      .filter((x) => x.closed && x.ends > p.ends)
+                      .sort((a, b) => b.ends.localeCompare(a.ends))[0];
+                    if (latest) {
+                      window.alert("Reopen the period ending " + dateLabel(latest.ends) + " first.");
                       return;
                     }
                     setEdit({

@@ -591,3 +591,19 @@ it("keeps audit identifiers distinct in inspection and balances effective at the
   expect(reversedText(earlier[0]!)).toBe("Yes");
   expect(earlier[0]?.movement).toBe(8000);
 });
+
+it("directs the owner to the oldest open period before closing a later one", async () => {
+  await mount(async (host, render, click) => {
+    const workspace = { ...data, periods: [...data.periods,
+      { starts: "2026-04-01", ends: "2026-04-30", closed: false }] };
+    vi.mocked(call).mockResolvedValueOnce(clean)
+      .mockResolvedValueOnce({ ...clean, date: "2026-04-30", documents: 0 });
+    await render(<AccountingReview company="C" initial={clean.date} open={vi.fn()} go={vi.fn()}
+      drill={vi.fn()} done={vi.fn()} data={workspace} />);
+    await click("Close period");
+    expect(host.querySelector("dialog")).toBeNull();
+    await click("Review period ending 30/04/2026");
+    expect(call).toHaveBeenLastCalledWith("book_review", "C", { through: "2026-04-30" });
+    expect(call).toHaveBeenCalledTimes(2);
+  });
+});

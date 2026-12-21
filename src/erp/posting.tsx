@@ -129,6 +129,8 @@ account:get("code"+id),
       } else {
         body["reference"] = reference;
         if (kind === "Receipt" || paying) {
+          // Bind a settlement to both the selected invoice and its party.
+          body[paying ? "vendor" : "customer"] = paying ? invoice?.vendor : invoice?.customer;
           body["amount"] = paise(voucherAmount(get("amount")));
           body["account"] = get("account");
           if (!invoice || Number(body["amount"]) > limit)

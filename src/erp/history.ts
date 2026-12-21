@@ -23,19 +23,25 @@ export function atDate(docs: Posted[], cutoff: string) {
         : null,
   }));
 }
+// Several documents in a batch can share a timestamp. The first registered
+// entry number preserves posting order even across different number series.
+export function postingOrder(x: Posted, y: Posted) {
+  return x.posting_date.localeCompare(y.posting_date) ||
+    (x.lines[0]?.entry != null && y.lines[0]?.entry != null
+      ? x.lines[0].entry - y.lines[0].entry : 0) ||
+    x.posted_at.localeCompare(y.posted_at) ||
+    x.number.localeCompare(y.number);
+}
+
 export function balancesByEntry(docs: Posted[], gl: boolean) {
   const totals = new Map<string, number>(),
     entries = new Map<string, number>();
-  for (const d of [...docs].sort(
-    (x, y) =>
-      x.posting_date.localeCompare(y.posting_date) ||
-      x.posted_at.localeCompare(y.posted_at) ||
-      x.number.localeCompare(y.number),
-  )) {
+  for (const d of [...docs].sort(postingOrder)) {
     if (!gl && !d.vendor && !d.customer) continue;
     (gl ? d.lines : [{ account: d.control!, paise: d.movement! }]).forEach(
       (l, i) => {
-        const key = gl ? l.account : d.vendor || d.customer!;
+        const key = gl ? l.account :
+          d.vendor ? "Vendor/" + d.vendor : "Customer/" + d.customer;
         const amount = (totals.get(key) ?? 0) + l.paise;
         totals.set(key, amount);
         entries.set(d.number + "-" + i, amount);
@@ -54,9 +60,5 @@ export function applications(docs: Posted[], doc: Posted) {
   ]);
   return docs
     .filter((d) => linked.has(d.number) || linked.has(d.reverses ?? ""))
-    .sort(
-      (a, b) =>
-        a.posting_date.localeCompare(b.posting_date) ||
-        a.posted_at.localeCompare(b.posted_at),
-    );
+    .sort(postingOrder);
 }

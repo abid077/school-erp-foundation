@@ -15,7 +15,7 @@ import {
   BookmarkPlus,
   Trash2,
 } from "lucide-react";
-import { applications, atDate, balancesByEntry } from "./history";
+import { applications, atDate, balancesByEntry, postingOrder } from "./history";
 import {
   CheckCheck,
   FileText,
@@ -417,7 +417,9 @@ export function Ledger({
       sort.dir *
       (typeof x === "number" && typeof y === "number"
         ? x - y
-        : String(x).localeCompare(String(y), undefined, { numeric: true }))
+        : String(x).localeCompare(String(y), undefined, { numeric: true })) ||
+      (sort.index === 0 ? sort.dir * (postingOrder(a.d, b.d) ||
+        (a.info.entry ?? 0) - (b.info.entry ?? 0)) : 0)
     );
   });
   const selected = shown.find((r) => r.id === chosen) ?? shown[0];
@@ -440,11 +442,7 @@ export function Ledger({
   );
   const statementDocs = partyDocs
     .filter((d) => !f.from || d.posting_date >= f.from)
-    .sort(
-      (a, b) =>
-        a.posting_date.localeCompare(b.posting_date) ||
-        a.posted_at.localeCompare(b.posted_at),
-    );
+    .sort(postingOrder);
   const opening = partyDocs
     .filter((d) => f.from && d.posting_date < f.from)
     .reduce((n, d) => n + (d.movement ?? 0), 0);
