@@ -22,13 +22,19 @@ begin
   'memo','Goods','lines','[{"account":"410100","amount":10000}]'::jsonb))->>'number';
  select count(*) into count_before from school.entries where company=c;
  a:=jsonb_build_object('source',adv,'invoice',inv,'amount',6000,'date','2026-04-06','reason','Match order','request',gen_random_uuid());
+ a:=a||'{"expected_source":7000,"expected_invoice":10000}';
  link:=public.school_erp('application',c,a);
  assert link=public.school_erp('application',c,a);
  assert (select remaining from school.open_invoices where company=c and number=inv)=4000;
  assert (select count(*) from school.entries where company=c)=count_before;
  assert (public.school_erp('book_review',c,'{"through":"2026-04-06"}')->>'can_close')::boolean;
  begin
-  perform public.school_erp('application',c,a||jsonb_build_object('request',gen_random_uuid(),'amount',1001));
+  perform public.school_erp('application',c,a||jsonb_build_object('request',gen_random_uuid(),'amount',500));
+  raise exception 'Stale preview accepted';
+ exception when raise_exception then if sqlerrm not like 'Open balances changed%' then raise; end if; end;
+ begin
+  perform public.school_erp('application',c,a||jsonb_build_object('request',gen_random_uuid(),'amount',1001,
+       'expected_invoice',4000,'expected_source',1000));
   raise exception 'Overapplied source';
  exception when raise_exception then if sqlerrm not like 'Amount exceeds%' then raise; end if; end;
  begin

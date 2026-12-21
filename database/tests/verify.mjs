@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
+import { upgradeFixture } from "./upgrade.mjs";
 import { raceAndRollback } from "./reliability.mjs";
 
 const scripts = fileURLToPath(new URL("../", import.meta.url));
@@ -104,9 +105,12 @@ try {
   const read = (name) => readFileSync(join(scripts, name), "utf8");
   await db.unsafe(read("tests/auth.sql")).simple();
   const files = readdirSync(scripts).sort();
+  let checkUpgrade;
   for (const name of files.filter((f) => /^\d{3}_.*\.sql$/.test(f))) {
+    if (name.startsWith("017_")) checkUpgrade = await upgradeFixture({ createBooks, snapshot });
     await db.begin((tx) => tx.unsafe(read(name)).simple());
   }
+  await checkUpgrade();
   for (const name of files.filter((f) => /checks\.sql$/.test(f))) {
     await db.unsafe(read(name)).simple();
     console.log("PASS", name);

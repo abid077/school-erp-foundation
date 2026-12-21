@@ -129,6 +129,14 @@ begin
     or sign(sp.paise)=sign(ip.paise)
     or exists(select from school.documents where company=c and reverses in (src,inv))
  then raise exception 'Select opposite open entries for the same party, posting group and control on a valid date'; end if;
+ -- A smaller concurrent allocation might leave enough capacity while
+ -- changing the balance the operator confirmed. Reject stale previews too.
+ if amt>0 and (
+   (p?'expected_invoice' and (p->>'expected_invoice')::bigint is distinct from
+      (select remaining from school.open_invoices where company=c and number=inv))
+   or (p?'expected_source' and (p->>'expected_source')::bigint is distinct from
+      (select s.amount-coalesce(sum(amount),0) from school.allocations where company=c and source=src))
+ ) then raise exception 'Open balances changed. Refresh and preview the allocation again.'; end if;
  if amt>0 and (amt>school.settlement_capacity(c,src,d,s.amount) or amt>school.settlement_capacity(c,inv,d,i.amount))
  then raise exception 'Amount exceeds available balance on the source or invoice'; end if;
  insert into school.application_events(company,id,source,invoice,amount,posting_date,undoes,reason,actor,request_body)

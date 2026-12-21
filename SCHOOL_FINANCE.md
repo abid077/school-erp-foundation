@@ -6,7 +6,7 @@ The app uses the existing TanStack Start client and Supabase Auth. There is no i
 
 Use Node 24 and the existing Bun lockfile with `bun install --frozen-lockfile`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in an ignored .env.local for local development. Use the public browser key only. Run `npm run dev`. For checks use `npx tsc --noEmit`, `npm test` and `npm run build`.
 
-Migration 20261214162206 (school_finance_foundation) is already applied to the School ERP project. For a **fresh** Supabase instance, apply database/001_school_finance.sql, database/002_trade_subledgers.sql, database/003_accounting_worksheets.sql, database/004_ledger_workbench.sql, database/005_bank_statements.sql, database/006_single_school.sql, database/007_finance_controls.sql, database/008_limit_ddl_trigger.sql, database/009_historical_journal_reversals.sql, database/010_accounting_review.sql, database/011_reversal_document_numbers.sql, database/012_posting_integrity.sql, database/013_journal_controls.sql and database/014_separate_school.sql once each in order. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
+For a fresh Supabase instance apply the numbered SQL files in database from 001 through 020 once each, in order, with each script in a transaction. For a database already at 016, take a verified backup and rehearse 017–020 against a staging copy before updating the live database and releasing the matching client. Refresh older browser sessions. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
 
 Run database/checks.sql as database owner in a test project in a single SQL session. The transaction rolls back the temporary users, company and posting tests. It exercises isolation, preview, partial payment, duplicate requests, closed periods, unbalanced journals, direct control account posting and reversals.
 
@@ -26,7 +26,7 @@ Run database/integrity_checks.sql as the database owner in a separate test sessi
 2. Review Accounting → Number Series and Posting Groups. The standard chart works without school setup.
 3. Use Receivable → New Customer, then New Customer Invoice. Choose an income account, enter the amount and review the posting before confirming.
 4. Select Receive Payment on the posted invoice. Choose a bank or cash account and enter the actual amount received. Review and post, then print the receipt. This records money already received and does not charge a payer.
-5. Reconcile Open Invoices with trade receivables and unapplied customer journals. Use Accounting → Trial Balance to review balances. For corrections reverse receipts before reversing the associated invoice.
+5. Reconcile Open Invoices with trade receivables and unapplied customer journals. Use Accounting → Trial Balance to review balances. Before reversing an invoice, unapply any matched credits or reverse the incorrect settlements.
 6. Owners manage company membership and permissions under Accounting → User Setup.
 
 ## Accounts payable and receivable
@@ -42,7 +42,7 @@ Run database/integrity_checks.sql as the database owner in a separate test sessi
 
 1. Use Accounting → General Journals for a balanced, multi-line G/L voucher. Enter a posting date and description. The worksheet shows the number of lines, the current balance and the total balance. Save an incomplete batch and resume from Journal Batches. The revision check protects another user's changes.
 2. Choose Customer or Vendor to use the appropriate posting group. For a cash or bank settlement, choose the applicable receipt or payment document type and an open item.
-3. For a single customer or vendor, enter the bank or cash account and payment total. Apply Oldest First allocates in due-date order. Adjust individual lines to match remittance advice. The full payment must be allocated. Each applied amount creates a separate receipt or payment number within one register. No money is transferred by the application.
+3. For a single customer or vendor, enter the bank or cash account and payment total. Apply Oldest First allocates in due-date order. Adjust individual lines to match remittance advice. These journals allocate the full payment. Use Open Entries for an advance before an invoice exists. Each applied amount creates a separate receipt or payment number within one register. No money is transferred by the application.
 4. Save, then Preview Posting. Review all entries. Post Batch commits the entire batch together. Each batch accepts up to 100 lines. An accountant can optionally choose Send for Approval. While pending, an owner other than the submitter must approve and post. The submitter or an owner can reopen it. This does not enforce review on all postings.
 5. Use G/L Registers to drill into a posted batch or find individual documents. Corrections use the existing document reversal workflow.
 
@@ -74,7 +74,7 @@ Bank Reconciliation uses a statement end date, signed closing balance and manual
 
 Amounts are stored as whole paise. Accounting dates and academic sessions are independent. Both current totals and open invoices reflect all posted dates. Trial Balance supports an inclusive cutoff. All posting requests for one company serialize on its company record. A retry with the same request ID and payload returns the posted document. Separate new submissions get different IDs.
 
-The workspace loads company history as one snapshot. Before large deployments, add paged queries and server-side reporting, load tests, operational backups and a reviewed approval process. Recurring class billing, advances, concessions, refunds, automated bank feeds and statutory reports are outside this release.
+The workspace loads company history as one snapshot. Before large deployments, add paged queries and server-side reporting, load tests, operational backups and a reviewed approval process. Recurring class billing, concessions, refunds, automated bank feeds and statutory reports are outside this release.
 
 
 ## Chart of Accounts, journals and review
@@ -83,7 +83,7 @@ The workspace loads company history as one snapshot. Before large deployments, a
 2. General Journals → Split G/L Entry records a multi-line voucher. Enter signed amounts for each account. Balance Journal suggests the outstanding amount. Paste from Excel accepts three tab-separated columns without headings in the order account number, debit, credit. F8 copies the previous row. Save before navigating away.
 3. General Journals → Balancing Accounts creates one balanced document per row. Choose Customer to post an invoice to an income account or a receipt against an existing invoice and bank or cash. Choose Vendor for a purchase against an expense or asset with the supplier's invoice number, or a payment against an open bill. The posting group controls the G/L account, and an application uses the original invoice control. Enter G/L Account or Bank Account for direct transfers. A line-specific date or description overrides the header. Preview all generated documents before posting.
 4. Review Entries selects unreviewed lines from one G/L account. The Match policy requires equal totals. Removing a review clears the entire review group, including hidden entries. The change log preserves both actions. Entry numbers are permanent within a company. Existing entries are numbered by creation order on upgrade.
-5. Customer and vendor ledgers show signed balances. The through-date reconstructs earlier applications and reversals. Running balances are chronological for one party or account, including amounts before the starting date. A party statement includes all movements in the date range independent of text or document filters. Find Entries links documents, G/L lines and party movements. Applied Entries shows the original invoice and settlements with reversals. Apply Payment opens the posting workflow against the current outstanding amount. Use a reversal and new posting to correct an application.
+5. Customer and vendor ledgers show signed balances. The through-date reconstructs earlier applications and reversals. Running balances are chronological for one party or account, including amounts before the starting date. A party statement includes all movements in the date range independent of text or document filters. Find Entries links documents, G/L lines and party movements. Applied Entries shows the original invoice and settlements with reversals. Apply Payment opens the posting workflow against the current outstanding amount. Use Open Entries to unapply a match and allocate the same credit again. Reverse only when the underlying posting itself needs correction.
 
 ## Accounting and school records
 
@@ -146,3 +146,21 @@ Install 016 after 015 in one transaction. Run all five rollback suites in databa
 - The dashboard shows net customer and vendor movements, including unapplied party journals. Aging shows open invoices and bills only. Direct G/L adjustments affect control balances and are flagged separately. Follow the net amount to all movements or use the overdue count for collection work.
 - Split journals require a net change on at least one account. A transfer between two different bank numbers sharing a control is still valid. A pasted debit or credit accepts valid Indian or international grouping with up to two decimal places.
 - Close the earliest open period first. Reopen closed periods starting with the most recent if a correction requires an earlier date. Adding a new period before a closed period also requires reopening the later periods. Review the balances before closing them again.
+
+
+## Open entries, dimensions and approvals
+
+1. **Accounting → Open Entries** shows customer and vendor balances, including available credits. Choose Receive advance or Pay advance for cash or bank movements. New credit note uses an income account for a customer or a general expense or asset account for a vendor. These are typed party journals in the existing journal number series. They use the party control account. There is no separate advance reclassification or tax document workflow.
+2. Use **Apply** to allocate part or all of an available credit to an invoice of the same party, posting group and control. Use **Unapply** with a date and reason to release an entire match. For a partial correction, unapply the original match and reapply the desired amount. These actions leave the G/L unchanged. Aging covers invoices. Reconciliation also includes other open items. Check the effective date and any later applications before backdating.
+3. **Accounting → Dimensions** lets owners define required or optional reporting codes. One set applies to a document or a whole batch. Filter ledger columns by dimension. Retired codes remain on historical postings and their reversals.
+4. **Posting Rules** controls approval and independent review. With mandatory approval, accountants submit their own saved batches for a different owner to post. Direct trade credit actions require an owner under this setting. Independent review is optional. When enabled, an entry must be reviewed by someone other than the preparer and poster. Owners retain direct posting rights. Change Log shows the latest 150 events.
+
+## Verification on a disposable database
+
+With the app dependencies installed, use Node 24 and PostgreSQL 17 with initdb and pg_ctl on PATH as a non-root user. Run from the repository root.
+
+- `npm run test:database` builds a temporary PostgreSQL cluster with a small Auth fixture. It upgrades populated 016 books, runs the SQL regression suites, tests concurrent sessions, verifies rollback and restores a cold backup to a separate directory.
+- `npm run test:year` includes the database tests and a synthetic April 2026 through March 2027 year. It compares monthly ledger balances, income, expenses, assets, funding, bank statements and open items against a schedule calculated independently of posting results. It verifies closing, next-year balances and the recovered books.
+- `npm run build` checks TypeScript, the client tests and the production build.
+
+The database tests accept no hosted database URL. Their local recovery drill does not verify managed backups, point-in-time recovery, the hosted login flow or production throughput. Run those checks separately before relying on them.

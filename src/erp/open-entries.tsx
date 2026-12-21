@@ -291,6 +291,8 @@ function EntryAction({
               ...base,
               source: source.number,
               invoice: invoice.number,
+              expected_invoice: invoice.remaining,
+              expected_source: Math.abs(openMovement(source)),
               amount,
               reason: get("reason"),
             },
