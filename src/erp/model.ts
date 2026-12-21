@@ -40,6 +40,7 @@ export type PostingRules = {
   allow_to: string | null;
   allow_future: boolean;
   require_approval: boolean;
+  independent_review?: boolean;
   owner_reverse: boolean;
   owner_reconcile: boolean;
   customer_terms: number;

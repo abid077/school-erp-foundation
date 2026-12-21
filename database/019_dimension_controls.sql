@@ -43,8 +43,9 @@ declare
  plan jsonb:=school.trade_plan(c,body); dims jsonb:=coalesce(body->'dimensions','{}'); problem text;
 begin
  if body->>'kind'='Reversal' then
-  select coalesce(r.result->'dimensions','{}') into strict dims from school.posting_receipts r
-   where r.company=c and r.document=body->>'reference';
+  -- Older journals may predate posting receipts and never had dimensions.
+  select coalesce((select r.result->'dimensions' from school.posting_receipts r
+   where r.company=c and r.document=body->>'reference'),'{}'::jsonb) into dims;
   if body?'dimensions' and body->'dimensions' is distinct from dims
    then raise exception 'Reversals inherit the original dimensions'; end if;
  else

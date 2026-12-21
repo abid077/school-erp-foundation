@@ -19,8 +19,7 @@ export function Policies({ company, data, page, done }: Props) {
     return (
       <section>
         <p>
-          Latest 150 changes to settings, master records, reviews and
-          reconciliation. Open Posted Documents for transaction history.
+          Latest 150 events, including postings, approvals, applications, reviews and setup changes.
         </p>
         <Grid
           title={page}
@@ -46,6 +45,7 @@ export function Policies({ company, data, page, done }: Props) {
       allow_to: f.get("allow_to"),
       allow_future: f.has("allow_future"),
       require_approval: f.has("require_approval"),
+      ...(r.independent_review!==undefined ? {independent_review:f.has("independent_review")}:{}),
       owner_reverse: f.has("owner_reverse"),
       owner_reconcile: f.has("owner_reconcile"),
       customer_terms: Number(f.get("customer_terms")),
@@ -69,7 +69,7 @@ export function Policies({ company, data, page, done }: Props) {
   }
   const check = (
     k:
-      "allow_future" | "require_approval" | "owner_reverse" | "owner_reconcile",
+      "allow_future" | "independent_review" | "require_approval" | "owner_reverse" | "owner_reconcile",
     label: string,
   ) => (
     <label className="inlineCheck">
@@ -136,6 +136,8 @@ export function Policies({ company, data, page, done }: Props) {
               "require_approval",
               "Require owner approval for accountant postings",
             )}
+            {r.independent_review!==undefined && check("independent_review", "Require a separate G/L reviewer")}
+            {r.independent_review && <small>The preparer and poster cannot review these entries. Another owner or accountant must complete the review.</small>}
             {check("owner_reverse", "Only owners can reverse documents")}
             {check(
               "owner_reconcile",
