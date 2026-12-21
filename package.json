@@ -95,6 +95,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:database": "node database/tests/verify.mjs",
     "test:watch": "vitest"
   },
   "sideEffects": false,
