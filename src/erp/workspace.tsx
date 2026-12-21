@@ -42,6 +42,7 @@ import {
 } from "./accounting";
 import type { Customer } from "./model";
 const financePages = [
+  "Open Entries",
   reviewPage,
   tablesPage,
   packagePage,
@@ -51,6 +52,8 @@ const financePages = [
   rulesPage,
   auditPage,
 ];
+import { OpenEntries } from "./open-entries";
+import { openPage } from "./open-items";
 import { Bank } from "./bank";
 import { Settings } from "./settings";
 import { Book, FinanceHome } from "./finance";
@@ -1036,6 +1039,7 @@ const customers=data.customers;
           setDates={setDates}
         />
       )}
+      {page === openPage && <OpenEntries data={data} company={company.id} done={done} open={common.open}/>}
       {page === reviewPage && (
         <AccountingReview
           key={page + "/" + drillId + JSON.stringify(scope)}
@@ -1164,11 +1168,13 @@ Invoice:"General Journals",
               <>
                 {newBill}
                 {receipt}
+                <button onClick={()=>go(openPage)}>Open Entries</button>
               </>
             ) : (
               <>
                 {purchase}
                 {payment}
+                <button onClick={()=>go(openPage)}>Open Entries</button>
               </>
             ))
           }
@@ -1291,7 +1297,7 @@ Invoice:"General Journals",
               "G/L (₹)",
               "Subledger (₹)",
               "Open Invoices (₹)",
-              "Party Journals (₹)",
+              "Other Open Entries (₹)",
               "G/L Difference (₹)",
               "Open Difference (₹)",
               "Unlinked",
@@ -1972,7 +1978,7 @@ Invoice:"General Journals",
               className="link"
               onClick={() => view([selected.applies_to!])}
             >
-              Applied to {selected.applies_to}
+              Originally applied to {selected.applies_to}
             </button>
           )}
           {selected.customer && (
@@ -2082,8 +2088,8 @@ Invoice:"General Journals",
           />
           {canPost && applied.length > 0 && (
             <p>
-              To reverse this invoice, reverse the following{" "}
-              {selected.vendor ? "payments" : "receipts"} first.{" "}
+              {selected.allocations ? "Unapply these entries in Open Entries before reversing the invoice. " :
+                "Reverse the applied receipts or payments first. "}
               {applied.map((d) => (
                 <button
                   className="link"

@@ -15,6 +15,7 @@ import {
   BookmarkPlus,
   Trash2,
 } from "lucide-react";
+import { openMovement, liveApplications, usedAt } from "./open-items";
 import { applications, atDate, balancesByEntry, postingOrder } from "./history";
 import {
   CheckCheck,
@@ -215,6 +216,7 @@ export function Ledger({
   );
   const current = (d: Posted) => byPosting.get(d.number) ?? d;
   const appliesTo = (d: Posted) =>
+    d.allocations && !d.reverses ? liveApplications(d.allocations).map(a=>a.source===d.number?a.invoice:a.source).join(", ") :
     d.applies_to ??
     (d.reverses ? byPosting.get(d.reverses)?.applies_to : null) ??
     "";
@@ -277,10 +279,10 @@ export function Ledger({
     cols.push(
       {
         title: "Remaining Amount (₹)",
-        get: (r) => (vendor ? -1 : 1) * (r.d.remaining || 0),
+        get: (r) => openMovement(r.d),
         cash: true,
       },
-      { title: "Open", get: (r) => (isOpen(r.d) ? "Yes" : "No") },
+      { title: "Open", get: (r) => (openMovement(r.d) ? "Yes" : "No") },
       {
         title: "Days Overdue",
         get: (r) =>
@@ -298,7 +300,7 @@ export function Ledger({
       {
         title: "Applied Amount (₹)",
         get: (r) =>
-          r.d.remaining != null
+          r.d.allocations ? Math.sign(r.d.movement??0)*usedAt(r.d) : r.d.remaining != null
             ? (vendor ? -1 : 1) * (r.d.amount - r.d.remaining)
             : 0,
         cash: true,
@@ -375,7 +377,7 @@ export function Ledger({
           "General journals": (d: Posted) => d.kind === "Journal",
         }
       : {
-          "Open entries": isOpen,
+          "Open entries": (d: Posted) => !!openMovement(d),
           Overdue: (d: Posted) => overdue(d, f.through || todayDate),
           "Partially paid": (d: Posted) => isOpen(d) && d.remaining! < d.amount,
           "Fully paid": (d: Posted) => d.remaining === 0,
@@ -425,7 +427,7 @@ export function Ledger({
   const selected = shown.find((r) => r.id === chosen) ?? shown[0];
   const total = shown.reduce((sum, r) => sum + r.amount, 0);
   const debit = shown.reduce((n, r) => n + Math.max(0, r.amount), 0);
-  const remaining = shown.reduce((sum, r) => sum + (r.d.remaining ?? 0), 0);
+  const remaining = shown.reduce((sum, r) => sum + openMovement(r.d) * (vendor ? -1 : 1), 0);
   const reviewable = shown.filter((r) => !!r.info.entry && !r.info.review);
   const checked = reviewable.filter((r) => marked.includes(r.info.entry!));
   const checkedTotal = checked.reduce((s, r) => s + r.amount, 0);

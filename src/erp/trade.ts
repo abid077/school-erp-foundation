@@ -1,3 +1,4 @@
+import { openMovement, usedAt } from "./open-items";
 import { type Account, type Posted } from "./model";
 
 export const glPage = "General Ledger Entries";
@@ -12,7 +13,7 @@ export const partyOf = (d: Posted) =>
   d.vendor ? "Vendor" : d.customer ? "Customer" : "G/L Account";
 export const dateText = (date: string) => date.split("-").reverse().join("-");
 export const kindText = (d: Posted) =>
-  d.kind === "Purchase" ? "Invoice" : d.kind === "Receipt" ? "Payment" : d.kind;
+  d.trade_type ?? (d.kind === "Purchase" ? "Invoice" : d.kind === "Receipt" ? "Payment" : d.kind);
 export const isOpen = (d: Posted) => (d.remaining ?? 0) > 0;
 export const overdue = (d: Posted, day: string) =>
   isOpen(d) && !!d.due_date && d.due_date < day;
@@ -80,9 +81,8 @@ export function reconcile(accounts: Account[], docs: Posted[]) {
       gl += booked * factor;
       subledger += movement * factor;
       if (d.control === a.code) {
-        if (d.kind === "Journal" && !d.reversed_by)
-          adjustments += movement * factor;
-        else outstanding += d.remaining ?? 0;
+        if (d.kind === "Invoice" || d.kind === "Purchase") outstanding += d.remaining ?? 0;
+        else adjustments += openMovement(d) * factor;
       }
       if (booked !== movement || (matches.length > 0 && !movement))
         (resolved.has(d.number) ? cancelled : exceptions).push(d);
@@ -115,7 +115,7 @@ export function ageInvoices(docs: Posted[], cutoff: string) {
         ["Invoice", "Purchase"].includes(d.kind) && !reversed.has(d.number),
     )
     .map((d) => {
-      const amount = d.amount - (applied.get(d.number) ?? 0);
+      const amount = d.amount - (d.allocations ? usedAt(d, cutoff) : (applied.get(d.number) ?? 0));
       const days = Math.round(
         (Date.parse(cutoff) - Date.parse(d.due_date || d.posting_date)) /
           86400000,

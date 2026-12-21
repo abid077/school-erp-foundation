@@ -72,6 +72,7 @@ const departments = [
         glPage,
         "General Journals",
         "Journal Batches",
+        "Open Entries",
         "G/L Registers",
         dayBook,
         "Posted Documents",
@@ -153,6 +154,7 @@ const aliases: Record<string, string> = {
   [apPage]: "ap payable vle supplier ledger",
   "General Journals":
     "gj journal voucher debit credit transfer expense income contra",
+  "Open Entries": "advance credit note unapply application allocation outstanding",
   "Trial Balance": "tb",
   "Balance Sheet": "bs",
   "Cash Receipt Journals": "apply receipt receive payment",

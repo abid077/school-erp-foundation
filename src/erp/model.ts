@@ -64,6 +64,17 @@ export type Line = {
   paise: number;
   source_ref?: string | null;
 };
+export type Allocation = {
+  id: string;
+  source: string;
+  invoice: string;
+  amount: number;
+  posting_date: string;
+  recorded_at: string;
+  actor: string;
+  reason: string;
+  undoes: string | null;
+};
 export type Application = {
   number: string;
   original: number;
@@ -72,6 +83,8 @@ export type Application = {
   after: number;
 };
 export type Preview = {
+  trade_type?: "Advance" | "Credit Note" | null;
+  allocations?: Allocation[];
   document_no?: string;
   reversed?: boolean;
   application?: Application;
@@ -115,6 +128,7 @@ export const isReversed = (d: Posted) =>
 export const reversedText = (d: Posted) => (isReversed(d) ? "Yes" : "No");
 
 export type Workspace = {
+  open_entries?: boolean;
   customers: Customer[];
   banks?: BankAccount[];
   rules?: PostingRules;

@@ -22,7 +22,7 @@ type Props = {
 export function traceRows(docs: Posted[], selected: Posted) {
   const byId = new Map(docs.map((d) => [d.number, d]));
   const base = byId.get(selected.reverses ?? "") ?? selected;
-  const invoice = byId.get(base.applies_to ?? "") ?? base;
+  const invoice = base.allocations ? base : (byId.get(base.applies_to ?? "") ?? base);
   const isTrade = invoice.kind === "Invoice" || invoice.kind === "Purchase";
   let open = 0;
   const docsInOrder = applications(docs, selected).sort(
@@ -51,7 +51,7 @@ export function traceRows(docs: Posted[], selected: Posted) {
     open += adjustment;
     return {
       d,
-      open: isTrade ? open : null,
+      open: isTrade && !invoice.allocations ? open : null,
       banks: [
         ...new Set(d.lines.flatMap((l) => (l.bank_no ? [l.bank_no] : []))),
       ],
@@ -138,6 +138,21 @@ export function DocumentTrace({ data, selected, drill, open }: Props) {
           })}
         </>
       )}
+      {!!invoice.allocations?.length && (
+        <>
+          <h3>Application history · {invoice.number}</h3>
+          <div className="scroll">
+            <table className="dayRows">
+              <thead><tr><th>Date</th><th>Source</th><th>Invoice</th><th>Reason</th><th>Applied (₹)</th><th>Open after (₹)</th></tr></thead>
+              <tbody>{invoice.allocations.map((a,i,list)=>
+                <tr key={a.id}><td>{dateLabel(a.posting_date)}</td><td>{a.source}</td><td>{a.invoice}</td><td>{a.reason}</td>
+                <td className="num">{money(a.amount)}</td>
+                <td className="num">{money(invoice.amount-list.slice(0,i+1).reduce((n,e)=>n+e.amount,0))}</td></tr>
+              )}</tbody>
+            </table>
+          </div>
+        </>
+      )}
       {(isTrade || rows.length > 1) && (
         <>
           <h3>{isTrade ? "Invoice and applications" : "Related documents"}</h3>
@@ -175,7 +190,7 @@ export function DocumentTrace({ data, selected, drill, open }: Props) {
                   <th>Type</th>
                   <th>Bank No.</th>
                   <th className="num">Amount (₹)</th>
-                  {isTrade && <th className="num">Open after (₹)</th>}
+                  {isTrade && !invoice.allocations && <th className="num">Open after (₹)</th>}
                 </tr>
               </thead>
               <tbody>

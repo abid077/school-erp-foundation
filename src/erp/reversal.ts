@@ -1,3 +1,4 @@
+import { liveApplications } from "./open-items";
 import { dateLabel, today, type Posted, type Workspace } from "./model";
 import { isControl } from "./trade";
 
@@ -14,6 +15,10 @@ export function unlinkedJournal(data: Workspace, source: Posted) {
 }
 
 export function appliedDocuments(docs: Posted[], source: Posted) {
+  if (source.allocations) {
+    const active=new Set(liveApplications(source.allocations).map(a=>a.source));
+    return docs.filter(d=>d.number!==source.number && active.has(d.number));
+  }
   return docs.filter((d) => d.applies_to === source.number && !d.reversed_by);
 }
 
@@ -53,6 +58,12 @@ export function reversalIssue(
     return "Choose a date in an open accounting period.";
   if (data.periods.some((p) => p.closed && p.ends >= date))
     return "Reopen later closed periods before reversing on this date.";
+  if (source.allocations) {
+    if (source.allocations.some(a=>a.posting_date>date))
+      return "Choose a date on or after the last application change.";
+    if (liveApplications(source.allocations).some(a=>a.id!=="posting/"+source.number))
+      return "Unapply the linked entries in Open Entries before reversing this document.";
+  }
   const applied = appliedDocuments(data.documents, source);
   if (applied.length)
     return (

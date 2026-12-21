@@ -14,6 +14,7 @@ export function atDate(docs: Posted[], cutoff: string) {
   );
   return eligible.map((d) => ({
     ...d,
+    ...(d.allocations ? {allocations: d.allocations.filter(a=>a.posting_date<=cutoff)} : {}),
     // Reversed is a current audit flag. Balances and applications are as of the cutoff.
     reversed: isReversed(d),
     reversed_by: reversed.get(d.number) ?? null,
@@ -53,6 +54,10 @@ export function balancesByEntry(docs: Posted[], gl: boolean) {
 export function applications(docs: Posted[], doc: Posted) {
   const byNo = new Map(docs.map((d) => [d.number, d]));
   const base = byNo.get(doc.reverses ?? "") ?? doc;
+  if (base.allocations) {
+    const keys = new Set([base.number, ...base.allocations.flatMap(a=>[a.invoice,a.source])]);
+    return docs.filter(d=>keys.has(d.number)||keys.has(d.reverses??"")).sort(postingOrder);
+  }
   const target = byNo.get(base.applies_to ?? "") ?? base;
   const linked = new Set([
     target.number,

@@ -79,7 +79,7 @@ const columns = [
   "G/L balance (₹)",
   "Ledger (₹)",
   "Open invoices (₹)",
-  "Party journals (₹)",
+  "Other open entries (₹)",
   "G/L difference (₹)",
   "Open difference (₹)",
 ];
