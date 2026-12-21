@@ -96,6 +96,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:database": "node database/tests/verify.mjs",
+    "test:year": "node database/tests/verify.mjs --year",
     "test:watch": "vitest"
   },
   "sideEffects": false,
