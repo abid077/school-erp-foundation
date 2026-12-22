@@ -157,6 +157,7 @@ type Panel =
       number: string;
       group: string;
     }
+  | { type: "editParty"; party: "Customer" | "Vendor"; record: Customer | Vendor }
   | { type: "newVendor" | "customerGroup" | "vendorGroup" }
   | { type: "draft"; draft: Draft }
   | { type: "account" | "editAccount"; account: Account }
@@ -1191,6 +1192,7 @@ Invoice:"General Journals",
             "Name",
             "Vendor Posting Group",
             "Terms (days)",
+            "Status",
             "Balance (₹)",
           ]}
           rows={data.vendors.map((v) => [
@@ -1198,6 +1200,7 @@ Invoice:"General Journals",
             v.name,
             v.posting_group,
             String(v.terms),
+            v.blocked ? "Blocked" : "Active",
             totals.vendors.get(v.number) ?? 0,
           ])}
           open={(r) => vendorCard(vendorById.get(String(r[0]))!)}
@@ -1439,6 +1442,7 @@ Invoice:"General Journals",
             "Posting Group",
             "Receivables Account",
             "Terms (days)",
+            "Status",
             "Balance (₹)",
           ]}
           rows={customers.map((c) => [
@@ -1447,6 +1451,7 @@ Invoice:"General Journals",
             c.posting_group,
             data.groups.find((g) => g.code === c.posting_group)?.account ?? "",
             String(c.terms),
+            c.blocked ? "Blocked" : "Active",
             totals.customers.get(c.number) ?? 0,
           ])}
           open={(r) => customerCard(customerById.get(String(r[0]))!)}
@@ -1568,13 +1573,17 @@ Invoice:"General Journals",
               <dd>{cc.terms} days</dd>
             </div>
             <div>
+              <dt>Status</dt>
+              <dd>{cc.blocked ? "Blocked for new transactions" : "Active"}</dd>
+            </div>
+            <div>
               <dt>Balance</dt>
               <dd>₹{money(totals.customers.get(cc.number) ?? 0)}</dd>
             </div>
           </dl>
           {partyStatistics(cc.number, false)}
           <div className="actions">
-            {canPost && (
+            {canPost && !cc.blocked && (
               <button
                 onClick={() => draft({ kind: "Invoice", customer: cc.number })}
               >
@@ -1584,6 +1593,11 @@ Invoice:"General Journals",
             <button onClick={() => drill(ledger, { source: cc.number })}>
               Ledger Entries
             </button>
+            {data.role === "Owner" && cc.revision !== undefined && (
+              <button onClick={() => show({ type: "editParty", party: "Customer", record: cc })}>
+                Edit or Block
+              </button>
+            )}
             {data.role === "Owner" && (
               <button
                 onClick={() =>
@@ -1656,6 +1670,39 @@ Invoice:"General Journals",
           }}
         />
       )}
+      {panel?.type === "editParty" && data.role === "Owner" && (
+        <FormCard
+          title={"Edit " + panel.party + " · " + panel.record.number}
+          close={close}
+          description="A blocked account is refused for new invoices, advances, credit notes and party journals. Receipts, payments, refunds and reversals still work. New terms apply to future invoices."
+          fields={[
+            { name: "name", label: panel.party + " Name", initial: panel.record.name },
+            {
+              name: "terms",
+              label: "Payment terms in days (0–365)",
+              initial: String(panel.record.terms),
+              pattern: "[0-9]{1,3}",
+            },
+            {
+              ...field("status", "Status", choices("Active", "Blocked")),
+              initial: panel.record.blocked ? "Blocked" : "Active",
+            },
+          ]}
+          save={async (v) => {
+            if (!v["name"]?.trim()) throw Error("Enter a name.");
+            if (Number(v["terms"]) > 365) throw Error("Payment terms can be up to 365 days.");
+            await call("party_edit", company.id, {
+              party: panel.party,
+              number: panel.record.number,
+              revision: panel.record.revision,
+              name: v["name"],
+              terms: Number(v["terms"]),
+              blocked: v["status"] === "Blocked",
+            });
+            done(panel.party + " " + panel.record.number + " saved.");
+          }}
+        />
+      )}
       {panel?.type === "assign" && (
         <FormCard
           title={"Posting Group · " + panel.number}
@@ -1691,6 +1738,10 @@ Invoice:"General Journals",
                 <dd>{groupName(pc.posting_group)}</dd>
               </div>
               <div>
+                <dt>Status</dt>
+                <dd>{pc.blocked ? "Blocked for new transactions" : "Active"}</dd>
+              </div>
+              <div>
                 <dt>Balance (₹)</dt>
                 <dd>{money(totals.vendors.get(pc.number) ?? 0)}</dd>
               </div>
@@ -1698,7 +1749,7 @@ Invoice:"General Journals",
           </details>
           {partyStatistics(pc.number, true)}
           <div className="actions">
-            {canPost && (
+            {canPost && !pc.blocked && (
               <button
                 className="primary"
                 onClick={() => draft({ kind: "Purchase", vendor: pc.number })}
@@ -1709,6 +1760,11 @@ Invoice:"General Journals",
             <button onClick={() => drill(apPage, { source: pc.number })}>
               Ledger Entries
             </button>
+            {data.role === "Owner" && pc.revision !== undefined && (
+              <button onClick={() => show({ type: "editParty", party: "Vendor", record: pc })}>
+                Edit or Block
+              </button>
+            )}
             {data.role === "Owner" && (
               <button
                 onClick={() =>

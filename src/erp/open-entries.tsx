@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { canDirect, needsApproval, postingAccounts, voucherAmount } from "./accounting";
 import { Dialog, Lines } from "./controls";
 import {
+  activeParties,
   call,
   dateLabel,
   message,
@@ -27,7 +28,7 @@ type Props = {
 };
 type Action =
   | { kind: "Advance" | "Credit Note" }
-  | { kind: "Apply"; source: Posted }
+  | { kind: "Apply" | "Refund"; source: Posted }
   | { kind: "Unapply"; entry: Allocation };
 const partyNumber = (d: Posted) => d.vendor || d.customer;
 const tradeLabel = (d: Posted) =>
@@ -101,7 +102,7 @@ export function OpenEntries({ data, company, open, done }: Props) {
       </h3>
       <p>
         All posted dates. A negative amount represents an available credit or advance. Applying it
-        leaves cash and the general ledger unchanged.
+        leaves cash and the general ledger unchanged. Refunding it posts a cash or bank entry.
       </p>
       <div className="scroll">
         <table className="dayRows">
@@ -139,11 +140,16 @@ export function OpenEntries({ data, company, open, done }: Props) {
                 <td className="num">
                   <strong>{money(factor * openMovement(d))}</strong>
                 </td>
-                <td>
+                <td style={{ whiteSpace: "nowrap" }}>
                   {canPost && creditSource(d) && (
-                    <button className="link" onClick={() => show({ kind: "Apply", source: d })}>
-                      Apply
-                    </button>
+                    <>
+                      <button className="link" onClick={() => show({ kind: "Apply", source: d })}>
+                        Apply
+                      </button>{" "}
+                      <button className="link" onClick={() => show({ kind: "Refund", source: d })}>
+                        Refund
+                      </button>
+                    </>
                   )}
                 </td>
               </tr>
@@ -157,7 +163,7 @@ export function OpenEntries({ data, company, open, done }: Props) {
         <table className="dayRows">
           <thead>
             <tr>
-              {["Date", "Source", "Invoice", "Amount (₹)", "Reason", "Status", ""].map((t) => (
+              {["Date", "Source", "Applied to", "Amount (₹)", "Reason", "Status", ""].map((t) => (
                 <th key={t}>{t}</th>
               ))}
             </tr>
@@ -232,18 +238,23 @@ function EntryAction({
   const [busy, setBusy] = useState(false);
   const [confirmed, confirm] = useState(false);
   const [review, check] = useState<{ body: Body; result?: Preview; summary: string }>();
+  const refund = action.kind === "Refund" ? action.source : undefined;
   const source = action.kind === "Apply" ? action.source : undefined;
   const undo = action.kind === "Unapply" ? action.entry : undefined;
   const candidates = source
     ? data.documents.filter((d) => compatible(source, d) && capacityAt(d, day) > 0)
     : [];
   const invoice = candidates.find((d) => d.number === target);
-  const limit = invoice && source ? Math.min(capacityAt(invoice, day), capacityAt(source, day)) : 0;
+  const limit = refund
+    ? capacityAt(refund, day)
+    : invoice && source
+      ? Math.min(capacityAt(invoice, day), capacityAt(source, day))
+      : 0;
   const posting = !undo && !source;
   const options = postingAccounts(data).filter(
     (a) =>
       canDirect(a) &&
-      (action.kind === "Advance"
+      (action.kind === "Advance" || refund
         ? ["Cash", "Bank"].includes(a.purpose)
         : a.purpose === "General" &&
           (vendor ? ["Asset", "Expense"].includes(a.category) : a.category === "Income")),
@@ -283,15 +294,17 @@ function EntryAction({
         });
       } else {
         const amount = paise(voucherAmount(get("amount")));
+        if ((source || refund) && amount > limit)
+          throw Error("The available amount is ₹" + money(limit) + ".");
         if (source) {
-          if (!invoice || amount > limit)
-            throw Error("The available amount is ₹" + money(limit) + ".");
+          if (!invoice) throw Error("Choose an open entry.");
+          const owed = Math.abs(openMovement(invoice));
           check({
             body: {
               ...base,
               source: source.number,
               invoice: invoice.number,
-              expected_invoice: invoice.remaining,
+              expected_invoice: owed,
               expected_source: Math.abs(openMovement(source)),
               amount,
               reason: get("reason"),
@@ -303,18 +316,22 @@ function EntryAction({
               source.number +
               " to " +
               invoice.number +
-              ". Invoice balance after application ₹" +
-              money(invoice.remaining! - amount) +
+              (invoice.kind === "Journal"
+                ? ". Entry balance after application ₹"
+                : ". Invoice balance after application ₹") +
+              money(owed - amount) +
               ".",
           });
         } else {
+          const number = refund ? partyNumber(refund)! : get("party");
           const body: Body = {
             ...base,
             kind: "Journal",
             trade_type: action.kind,
             journal_party: vendor ? "Vendor" : "Customer",
-            party_no: get("party"),
-            party_side: vendor ? "Debit" : "Credit",
+            party_no: number,
+            party_side: vendor !== !!refund ? "Debit" : "Credit",
+            ...(refund ? { refunds: refund.number } : {}),
             account: get("account"),
             amount,
             memo: get("reason"),
@@ -325,7 +342,13 @@ function EntryAction({
             body,
             result,
             summary:
-              "Post ₹" + money(amount) + " to " + get("party") + " · " + result.posting_group,
+              (refund ? "Refund ₹" : "Post ₹") +
+              money(amount) +
+              (refund ? " of " + refund.number : "") +
+              (refund && vendor ? " from " : " to ") +
+              number +
+              " · " +
+              result.posting_group,
           });
         }
       }
@@ -346,6 +369,12 @@ function EntryAction({
           <p>
             Apply {source.number} · {partyNumber(source)} · Available ₹
             {money(capacityAt(source, day))}
+          </p>
+        )}
+        {refund && (
+          <p>
+            {vendor ? "Money returned by " : "Return money to "}
+            {partyNumber(refund)} · {refund.number} · Available ₹{money(limit)}
           </p>
         )}
         {undo && (
@@ -370,19 +399,21 @@ function EntryAction({
             {posting && <DimensionFields data={data} values={dimensions} change={choose} />}
             {posting && (
               <>
+                {!refund && (
+                  <label>
+                    {vendor ? "Vendor" : "Customer"}
+                    <select required name="party" defaultValue={party}>
+                      <option value="">Choose an account</option>
+                      {activeParties(vendor ? data.vendors : data.customers).map((x) => (
+                        <option key={x.number} value={x.number}>
+                          {x.number} · {x.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label>
-                  {vendor ? "Vendor" : "Customer"}
-                  <select required name="party" defaultValue={party}>
-                    <option value="">Choose an account</option>
-                    {(vendor ? data.vendors : data.customers).map((x) => (
-                      <option key={x.number} value={x.number}>
-                        {x.number} · {x.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {action.kind === "Advance"
+                  {action.kind === "Advance" || refund
                     ? "Cash or bank"
                     : vendor
                       ? "Expense or asset"
@@ -400,12 +431,12 @@ function EntryAction({
             )}
             {source && (
               <label>
-                Invoice
+                Invoice or open entry
                 <select required value={target} onChange={(e) => setTarget(e.target.value)}>
-                  <option value="">Choose an open invoice</option>
+                  <option value="">Choose an open entry</option>
                   {candidates.map((d) => (
                     <option key={d.number} value={d.number}>
-                      {d.number} · ₹{money(capacityAt(d, day))}
+                      {d.number} · {tradeLabel(d)} · ₹{money(capacityAt(d, day))}
                     </option>
                   ))}
                 </select>
@@ -415,7 +446,7 @@ function EntryAction({
               <label>
                 Amount (₹)
                 <input
-                  key={target}
+                  key={target + limit}
                   name="amount"
                   required
                   inputMode="decimal"
@@ -430,7 +461,7 @@ function EntryAction({
           </div>
         </fieldset>
         {source && !candidates.length && (
-          <p>No matching open invoices for this date, party and posting group.</p>
+          <p>No matching open entries for this date, party and posting group.</p>
         )}
         {review && (
           <>

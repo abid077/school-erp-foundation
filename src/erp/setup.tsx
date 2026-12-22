@@ -23,6 +23,8 @@ export function Setup({
     fields: Field[];
     extra?: Body;
     description?: string;
+    note?: string;
+    confirm?: (values: Record<string, string>) => void;
   } | null>(null);
   const code = { name: "code", label: "Code", pattern: ".{1,20}" };
   const buttons: Record<string, typeof edit> = {
@@ -38,7 +40,7 @@ export function Setup({
       op: "member",
       title: "Manage Access",
       description:
-        "Use a registered, verified email. Accountants prepare transactions under the company’s posting rules. Viewers have read-only access.",
+        "Use a registered, verified email. Accountants prepare transactions under the company’s posting rules. Viewers have read-only access. This also replaces the access of another owner.",
       fields: [
         { name: "email", label: "Email", type: "email" },
         field("role", "Access", choices("Viewer", "Accountant", "Remove")),
@@ -46,6 +48,26 @@ export function Setup({
     },
   };
   const add = buttons[page];
+  const addOwner = () =>
+    setEdit({
+      op: "owner",
+      title: "Add Owner",
+      description: "The person must already have signed up and verified this email.",
+      fields: [{ name: "email", label: "Email", type: "email" }],
+      confirm: ({ email = "" }) => {
+        const known = data.members.find((m) => m.email.toLowerCase() === email.trim().toLowerCase());
+        if (known?.role === "Owner") throw Error("This person is already an owner.");
+        setEdit({
+          op: "owner",
+          title: "Give " + email.trim() + " full control?",
+          description:
+            "An owner can post, reverse, close periods, change every setting, and change or remove your access.",
+          fields: [],
+          extra: { email: email.trim() },
+          note: email.trim() + " is now an owner.",
+        });
+      },
+    });
   return (
     <>
       {owner && add && (
@@ -54,6 +76,7 @@ export function Setup({
             <Plus />
             {add.title}
           </button>
+          {page === "User Setup" && <button onClick={addOwner}>Add Owner</button>}
         </div>
       )}
       {page === "Number Series" && (
@@ -157,14 +180,19 @@ export function Setup({
       )}
       {edit && (
         <FormCard
+          key={edit.title}
           title={edit.title}
           fields={edit.fields}
           description={edit.description ?? ""}
           close={() => setEdit(null)}
           save={async (v) => {
+            if (edit.confirm) {
+              edit.confirm(v);
+              return;
+            }
             await call(edit.op, company, { ...v, ...edit.extra });
             setEdit(null);
-            done("Setup saved.");
+            done(edit.note ?? "Setup saved.");
           }}
         />
       )}

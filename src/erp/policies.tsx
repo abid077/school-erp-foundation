@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Save } from "lucide-react";
 import { Grid } from "./controls";
-import { call, message, type Workspace } from "./model";
+import { call, message, type PostingRules, type Workspace } from "./model";
 import { auditPage } from "./accounting";
 type Props = {
   company: string;
@@ -13,6 +13,9 @@ export function Policies({ company, data, page, done }: Props) {
   const [busy, lock] = useState(false),
     [error, fail] = useState(""),
     [dirty, touch] = useState(false);
+  // The cash rule has its own operation. Keep its result so that a retry after
+  // a failed second save uses the new revision.
+  const [saved, keep] = useState<PostingRules>();
   const r = data.rules;
   if (data.role !== "Owner") return null;
   if (page === auditPage)
@@ -39,8 +42,10 @@ export function Policies({ company, data, page, done }: Props) {
     e.preventDefault();
     if (!r || busy) return;
     const f = new FormData(e.currentTarget);
+    let rules = saved ?? r;
+    let cashSaved = false;
+    const cash = f.has("block_negative_cash");
     const body = {
-      revision: r.revision,
       allow_from: f.get("allow_from"),
       allow_to: f.get("allow_to"),
       allow_future: f.has("allow_future"),
@@ -58,18 +63,31 @@ export function Policies({ company, data, page, done }: Props) {
     lock(true);
     fail("");
     try {
-      await call("posting_rules", company, body);
+      if (r.block_negative_cash !== undefined && cash !== rules.block_negative_cash) {
+        rules = await call<PostingRules>("cash_control", company, {
+          revision: rules.revision,
+          block_negative_cash: cash,
+        });
+        keep(rules);
+        cashSaved = true;
+      }
+      await call("posting_rules", company, { ...body, revision: rules.revision });
       touch(false);
       done("Posting rules saved.");
     } catch (err) {
-      fail(message(err));
+      fail((cashSaved ? "The cash rule was saved. Other changes were not: " : "") + message(err));
     } finally {
       lock(false);
     }
   }
   const check = (
     k:
-      "allow_future" | "independent_review" | "require_approval" | "owner_reverse" | "owner_reconcile",
+      | "allow_future"
+      | "block_negative_cash"
+      | "independent_review"
+      | "require_approval"
+      | "owner_reverse"
+      | "owner_reconcile",
     label: string,
   ) => (
     <label className="inlineCheck">
@@ -148,6 +166,16 @@ export function Policies({ company, data, page, done }: Props) {
               Owners can post directly. Only owners can reopen statements.
             </small>
           </section>
+          {r.block_negative_cash !== undefined && (
+            <section>
+              <h3>Cash control</h3>
+              {check("block_negative_cash", "Do not allow cash to go negative")}
+              <small>
+                Post your opening cash first. A cash payment is refused if it would take cash below
+                zero on its date or any later date. Bank accounts and reversals are not affected.
+              </small>
+            </section>
+          )}
           <section>
             <h3>Default payment terms</h3>
             <div className="reportFilters">

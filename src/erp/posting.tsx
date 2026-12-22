@@ -12,6 +12,7 @@ import { useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Dialog, Lines } from "./controls";
 import {
+  activeParties,
   call,
   message,
   money,
@@ -206,7 +207,7 @@ name="customer"
                   <option value="" disabled>
 Select customer…
 </option>
-{data.customers.map(
+{activeParties(data.customers).map(
                     (s) => (
                       <option key={s.number} value={s.number}>
                         {s.number + " · " + s.name}
@@ -228,7 +229,7 @@ Select customer…
                     <option disabled value="">
                       Select a vendor…
                     </option>
-                    {data.vendors.map((v) => (
+                    {activeParties(data.vendors).map((v) => (
                       <option key={v.number} value={v.number}>
                         {v.number} · {v.name}
                       </option>
