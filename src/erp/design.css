@@ -1,26 +1,84 @@
 /* School ERP | shared type, ink and motion */
 .erp {
-  --teal: #096d5f;
-  --dark: #064f46;
-  --pale: #e3f4ec;
-  --rule: #dee6e4;
-  --muted: #586d70;
-  --ink: #142f35;
-  --paper: #f4f7f6;
-  --lift: 0 2px 4px #123a3305, 0 6px 22px #14343304;
+  /* Surfaces, from the page up to a raised window */
+  --paper: #f5f6f4;
+  --surface: #ffffff;
+  --sunken: #f1f3f1;
+  --raised: #ffffff;
+  --rule: #e1e5e2;
+  --rule-strong: #b9c3bf;
+  /* Text */
+  --ink: #16282b;
+  --ink-2: #37494c;
+  --muted: #5a6b6d;
+  /* Pine is the only action colour. Amber means a person should look. */
+  --teal: #0a6b5d;
+  --dark: #075247;
+  --fill: #0a6b5d;
+  --fill-hover: #075247;
+  --on-fill: #ffffff;
+  --pale: #e6f3ee;
+  --select: #d3ece2;
+  --warn: #a3431a;
+  --warn-tint: #fdf0e7;
+  --violet: #5e4796;
+  --violet-tint: #f1edfa;
+  --slate: #3d5f78;
+  --slate-tint: #e9f1f6;
+  --series-1: #12806c;
+  --series-2: #d98a4e;
+  --focus: #12957e;
+  --lift: 0 1px 2px #0f2a260a;
+  --float: 0 1px 3px #0f2a2614, 0 12px 32px #0f2a2621;
+  --radius: 12px;
+  --bar: 56px;
+  --menu: 47px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --gutter: clamp(18px, 3.2vw, 72px);
+  --gutter: clamp(16px, 2.4vw, 40px);
+  color-scheme: light;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);
   -webkit-font-smoothing: antialiased;
+}
+/* Paper is always white, so the dark theme applies on screens only. */
+@media screen {
+  .erp.night {
+    --paper: #101716;
+    --surface: #18211f;
+    --sunken: #202b29;
+    --raised: #1f2a28;
+    --rule: #2c3936;
+    --rule-strong: #4c5e5a;
+    --ink: #e7eeeb;
+    --ink-2: #c6d2ce;
+    --muted: #98a9a4;
+    --teal: #6bcdb4;
+    --dark: #92e0cb;
+    --fill: #177f6c;
+    --fill-hover: #1c9480;
+    --pale: #1d3530;
+    --select: #21483f;
+    --warn: #f2a67c;
+    --warn-tint: #3b271c;
+    --violet: #bfaaf0;
+    --violet-tint: #2c2640;
+    --slate: #9cc0da;
+    --slate-tint: #1f2f3b;
+    --series-1: #35a58d;
+    --series-2: #d58a52;
+    --focus: #6bcdb4;
+    --lift: none;
+    --float: 0 1px 3px #0008, 0 16px 40px #0009;
+    color-scheme: dark;
+  }
 }
 .erp :is(input, select, button, textarea) {
   font-family: inherit;
   accent-color: var(--teal);
 }
 .erp :focus-visible {
-  outline: 3px solid #12a88e;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 .erp kbd {
@@ -28,12 +86,12 @@
   line-height: 1.45;
   font-family: inherit;
   font-size: 11px;
-  color: #486467;
+  color: var(--muted);
   border-radius: 5px;
-  border: 1px solid #d8e2df;
+  border: 1px solid var(--rule);
   box-shadow: 0 1px 0 var(--rule);
   padding: 1px 5px;
-  background: white;
+  background: var(--surface);
 }
 .erp .brand {
   font-weight: 680;
@@ -56,32 +114,46 @@
   transform: scale(0.98);
 }
 .erp .primary {
-  background: var(--teal);
+  background: var(--fill);
   color: white;
   box-shadow:
     inset 0 1px 0 #ffffff21,
     0 2px 3px #154a3c1a;
 }
 .erp .primary:hover:not(:disabled) {
-  background: #075649;
+  background: var(--fill-hover);
   color: white;
   box-shadow: 0 4px 12px #07352e22;
 }
 .erp :is(input, select, textarea):not([type="checkbox"], [type="radio"]) {
   border-radius: 7px;
-  border-color: #c7d4d1;
+  border-color: var(--rule);
   transition:
     border-color 0.15s,
     box-shadow 0.15s;
 }
 .erp :is(input, select, textarea):not([type="checkbox"], [type="radio"]):focus {
-  border-color: #0e8974;
+  border-color: var(--teal);
   box-shadow: 0 0 0 3px #1390771b;
   outline: none;
 }
 .erp input::placeholder {
-  color: #758587;
+  color: var(--muted);
   opacity: 1;
+}
+/* Chrome and Edge put a blue cross in a search box. Draw it in our own ink. */
+.erp input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  cursor: pointer;
+  background:
+    linear-gradient(45deg, transparent 45%, var(--muted) 45% 55%, transparent 55%),
+    linear-gradient(-45deg, transparent 45%, var(--muted) 45% 55%, transparent 55%);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 10px 10px;
 }
 .erp [role="alert"],
 .erp [role="status"] {
@@ -91,12 +163,12 @@
   font-size: 14px;
 }
 .erp [role="alert"] {
-  background: #fff0e6;
-  color: #922e13;
+  background: var(--warn-tint);
+  color: var(--warn);
 }
 .erp ::selection {
-  color: #0a463a;
-  background: #b7f1d9;
+  color: var(--dark);
+  background: var(--select);
 }
 @keyframes appear {
   from {
@@ -171,7 +243,7 @@
 .erp .busyDot {
   width: 16px;
   height: 16px;
-  border: 2px solid #c4ded9;
+  border: 2px solid var(--rule);
   border-top-color: var(--teal);
   border-radius: 50%;
   margin-left: auto;
@@ -193,7 +265,7 @@
   display: block;
   width: 34%;
   height: 100%;
-  background: #28be98;
+  background: var(--fill);
   animation: sweep 1.36s ease-in-out infinite;
 }
 .erp .loader[role="status"] {
@@ -207,7 +279,7 @@
   display: grid;
   place-content: center;
   min-height: 100dvh;
-  background: #fbfcf8;
+  background: var(--sunken);
 }
 .erp .loadLabel {
   display: flex;
@@ -233,7 +305,7 @@
 .erp .skeleton > div {
   height: 144px;
   border-radius: 16px;
-  background: linear-gradient(100deg, #e4ece9 25%, #f3f7f6 46%, #e4ece9 68%);
+  background: linear-gradient(100deg, var(--sunken) 25%, var(--sunken) 46%, var(--sunken) 68%);
   background-size: 230% 100%;
   animation: shimmer 2s linear infinite;
 }
@@ -252,7 +324,7 @@
   grid-template-columns: minmax(420px, 0.92fr) 1.08fr;
   min-height: 100dvh;
   padding: 18px;
-  background: #fcfcf9;
+  background: var(--sunken);
 }
 .erp .access {
   display: flex;
@@ -287,7 +359,7 @@
 .erp .access h1 {
   font-family: Georgia, "Times New Roman", serif;
   font-stretch: normal;
-  color: #113f39;
+  color: var(--ink);
   font-size: clamp(40px, 3.95vw, 66px);
   letter-spacing: -0.06em;
   line-height: 1.13;
@@ -295,7 +367,7 @@
   animation: appear 0.33s var(--ease);
 }
 .erp .access h1 em {
-  color: #dd6a3a;
+  color: var(--warn);
   font-style: normal;
 }
 .erp .access h1 + p {
@@ -306,7 +378,7 @@
 .erp .access label {
   font-size: 14px;
   font-weight: 600;
-  color: #243e3d;
+  color: var(--ink);
   margin: 0 0 8px;
   gap: 8px;
 }
@@ -323,7 +395,7 @@
   height: 52px;
   font-weight: 400;
   padding: 0 44px 0 46px;
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   font-size: 15px;
   box-shadow: 0 2px 3px #0e553807;
@@ -331,7 +403,7 @@
 .erp .fieldIcon > svg {
   position: absolute;
   left: 16px;
-  color: #64827e;
+  color: var(--muted);
   pointer-events: none;
   width: 18px;
   height: 18px;
@@ -351,7 +423,7 @@
   font-size: 16px;
   justify-content: center;
   gap: 10px;
-  background: #096754;
+  background: var(--fill);
 }
 .erp .access .primary svg {
   transition: transform 0.18s var(--ease);
@@ -363,7 +435,7 @@
   margin: 6px auto;
   justify-content: center;
   font-size: 14px;
-  color: #566964;
+  color: var(--muted);
   gap: 6px;
   font-weight: 400;
   white-space: normal;
@@ -379,14 +451,14 @@
 .erp .accessFoot {
   gap: 10px;
   justify-content: flex-start;
-  color: #677976;
+  color: var(--muted);
   font-size: 12px;
 }
 .erp .accessFoot i {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #c87744;
+  background: var(--series-2);
 }
 .erp .campus {
   --sky: #86c6c1;
@@ -536,139 +608,6 @@
 }
 /* Workspace frame */
 @media screen {
-  .erp .appbar {
-    height: 54px;
-    min-height: 54px;
-    background: #102e33;
-    color: #f8fff9;
-    padding: 0 var(--gutter);
-    gap: 9px;
-  }
-  .erp .appbar .brand {
-    gap: 10px;
-    font-size: 17px;
-    letter-spacing: -0.035em;
-  }
-  .erp .appbar .brand img {
-    width: 31px;
-    height: 31px;
-  }
-  .erp .appbar .user {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    font-size: 12px;
-    color: #d2e9e3;
-    margin-right: 14px;
-  }
-  .erp .user i {
-    width: 7px;
-    height: 7px;
-    background: #7ce7b7;
-    border-radius: 50%;
-    box-shadow: 0 0 0 4px #89ebbd15;
-  }
-  .erp .appbar button {
-    min-width: 33px;
-    color: #cbdfdc;
-    padding: 6px;
-  }
-  .erp .appbar button[aria-pressed="true"] {
-    background: #ffffff24;
-    color: white;
-  }
-  .erp .appbar button[aria-label="Explore pages"] {
-    margin-left: -7px;
-  }
-  .erp .appbar .badgeUser {
-    border: none;
-    display: grid;
-    background: #ffdbad;
-    color: #553714;
-    font-weight: 650;
-    margin-inline: 6px;
-  }
-  .erp nav {
-    background: white;
-    min-height: 54px;
-    align-items: center;
-    gap: 4px;
-    box-shadow: 0 1px 3px #0f3c2d03;
-  }
-  .erp nav .schoolName {
-    font-size: 17px;
-    letter-spacing: -0.03em;
-    max-width: 18vw;
-    border-color: var(--rule);
-  }
-  .erp nav summary,
-  .erp nav > button {
-    font-size: 13.5px;
-    font-weight: 500;
-    color: #42595d;
-    gap: 6px;
-    padding: 6px 10px;
-  }
-  .erp nav summary svg:first-child {
-    color: #5c7979;
-    width: 16px !important;
-  }
-  .erp nav summary svg:last-child {
-    width: 13px !important;
-    transition: transform 0.18s;
-  }
-  .erp nav details[open] summary svg:last-child {
-    transform: rotate(180deg);
-  }
-  .erp nav .active,
-  .erp nav details[open] summary,
-  .erp nav > button:hover,
-  .erp nav summary:hover {
-    background: #e5f4ed;
-    color: var(--dark);
-  }
-  .erp nav .active svg:first-child {
-    color: var(--teal);
-  }
-  .erp nav .tell {
-    font-size: 13px;
-    gap: 8px;
-    background: #f3f6f5;
-    min-width: 140px;
-    border: 1px solid #dfe7e5;
-    color: #385654;
-  }
-  .erp .tell kbd {
-    margin-left: auto;
-  }
-  .erp nav details[open] > div.moduleMenu {
-    border-radius: 12px;
-    border: 1px solid var(--rule);
-    box-shadow:
-      0 18px 58px #112f3724,
-      0 2px 7px #112f370b;
-    animation: appear 0.18s var(--ease);
-    padding: 12px;
-    top: calc(100% + 5px);
-  }
-  .erp nav .moduleMenu section > strong,
-  .erp .navResults h3 {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-weight: 700;
-    color: #69807e;
-    border: 0;
-    margin-bottom: 3px;
-  }
-  .erp nav details .moduleMenu button {
-    font-size: 13.5px;
-    color: var(--ink);
-    line-height: 1.3;
-  }
-  .erp nav details .moduleMenu button:hover {
-    color: var(--teal);
-  }
   .erp .work {
     padding-bottom: 36px;
   }
@@ -688,27 +627,10 @@
     ) {
     animation: appear 0.25s var(--ease);
   }
-  .erp .work > .heading {
-    gap: 12px;
-    padding-block: 20px 13px;
-    flex-wrap: wrap;
-  }
-  .erp .work > .heading h1 {
-    font-weight: 620;
-    font-size: clamp(22px, 2vw, 29px);
-    letter-spacing: -0.04em;
-  }
-  .erp .heading > button:first-child {
-    border: 1px solid var(--rule);
-    background: white;
-  }
-  .erp .work > .heading span {
-    font-size: 12px;
-  }
   .erp .first {
     border: 1px solid var(--rule);
     border-radius: 20px;
-    background: #fff;
+    background: var(--surface);
     box-shadow: var(--lift);
     animation: appear 0.3s var(--ease);
   }
@@ -717,9 +639,9 @@
     margin-top: 8px;
   }
   .erp .work > [role="status"] {
-    background: #dff4e9;
+    background: var(--pale);
     margin: 10px 0;
-    color: #064b3d;
+    color: var(--dark);
   }
   .erp .work > [role="status"] button {
     min-height: 24px;
@@ -728,407 +650,6 @@
   .erp .financeHome {
     max-width: 1620px;
     margin-inline: auto;
-  }
-  .erp .financeHome .bcShortcuts {
-    gap: 16px;
-    flex-wrap: nowrap;
-    min-height: 43px;
-    padding: 4px 0;
-    scrollbar-width: thin;
-    border-bottom: 1px solid var(--rule);
-    color: var(--teal);
-  }
-  .erp .bcShortcuts > svg {
-    width: 14px;
-    height: 14px;
-    transform: rotate(35deg);
-  }
-  .erp .financeHome .bcShortcuts button {
-    background: none;
-    color: #3d5d5c;
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .erp .financeHome .bcShortcuts button:last-child {
-    font-weight: 600;
-    color: var(--teal);
-    gap: 7px;
-  }
-  .erp .financeHome .bcShortcuts button:last-child svg {
-    height: 15px;
-  }
-  .erp .financeHeading {
-    margin: 22px 0 21px;
-    gap: 12px;
-  }
-  .erp .titleBlock {
-    margin-right: auto;
-    min-width: 0;
-  }
-  .erp .financeHeading h1 {
-    font-size: clamp(25px, 2.3vw, 36px);
-    font-weight: 620;
-    letter-spacing: -0.05em;
-    color: #15353a;
-  }
-  .erp .titleBlock p {
-    margin: 3px 0 0;
-    color: #647979;
-    font-size: 13px;
-  }
-  .erp .overviewScope {
-    position: relative;
-  }
-  .erp .overviewScope svg {
-    left: 12px;
-    position: absolute;
-    pointer-events: none;
-    color: var(--teal);
-  }
-  .erp .financeHeading .overviewScope select {
-    padding-left: 37px;
-    border-radius: 10px;
-    width: auto;
-    border-color: #d2ddda;
-    font-size: 14px;
-  }
-  .erp .financeHeading .primary,
-  .erp .financeHeading select {
-    height: 40px;
-    border-radius: 10px;
-  }
-  .erp .financeMetrics {
-    gap: clamp(12px, 1.25vw, 22px);
-  }
-  .erp .financeHome .moneyTile {
-    --accent: var(--teal);
-    --tint: #e4f5ee;
-    background: white;
-    color: var(--ink);
-    border: 1px solid var(--rule);
-    border-radius: 16px;
-    box-shadow: var(--lift);
-    padding: 17px clamp(16px, 1.45vw, 26px) 15px;
-    gap: 10px;
-    overflow: hidden;
-    position: relative;
-    min-height: 146px;
-    animation: appear 0.42s var(--ease) backwards;
-  }
-  .erp .financeHome .moneyTile:nth-child(3) {
-    --accent: #af532c;
-    --tint: #ffefe2;
-    animation-delay: 0.09s;
-  }
-  .erp .financeHome .moneyTile:nth-child(4) {
-    --accent: #6651ac;
-    --tint: #efecfc;
-    animation-delay: 0.13s;
-  }
-  .erp .financeHome .moneyTile:nth-child(2) {
-    animation-delay: 0.05s;
-  }
-  .erp .financeHome .moneyTile:first-child {
-    --accent: #aff3d5;
-    --tint: #ffffff21;
-    background: linear-gradient(122deg, #075647, #0b7465);
-    border-color: #086456;
-    color: white;
-  }
-  .erp .moneyTile:first-child:before {
-    position: absolute;
-    content: "";
-    inset: -100% -30% -90% 35%;
-    background: repeating-radial-gradient(
-      ellipse at 100% 48%,
-      transparent 0 9px,
-      #b9ffe620 10px,
-      transparent 11px 14px
-    );
-    transform: rotate(-30deg);
-    mask-image: linear-gradient(90deg, transparent, #000);
-    pointer-events: none;
-  }
-  .erp .financeHome .moneyTile:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 9px 22px #224c4012;
-    border-color: #a0c5b8;
-  }
-  .erp .moneyTile > span,
-  .erp .moneyTile small {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    text-align: left;
-    justify-content: flex-start;
-  }
-  .erp .moneyTile span {
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .erp .moneyTile span i,
-  .erp .financeRow i {
-    background: var(--tint);
-    color: var(--accent);
-    display: inline-grid;
-    place-items: center;
-    flex: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
-  }
-  .erp .moneyTile span > svg {
-    margin-left: auto;
-    opacity: 0.52;
-    transition: transform 0.22s;
-  }
-  .erp .moneyTile:hover span > svg {
-    transform: translate(2px, -2px);
-    opacity: 1;
-  }
-  .erp .moneyTile strong {
-    letter-spacing: -0.045em;
-    font-size: clamp(23px, 2.05vw, 34px);
-    font-weight: 630;
-    position: relative;
-    line-height: 1.18;
-  }
-  .erp .moneyTile small {
-    border: none;
-    color: #607477;
-    font-size: 12px;
-    padding: 0;
-    min-height: 28px;
-    font-weight: 400;
-  }
-  .erp .moneyTile:first-child small {
-    color: #cef3e6;
-  }
-  .erp .moneyTile svg.movement {
-    width: 28%;
-    height: 29px;
-    color: var(--accent);
-    margin-left: auto;
-  }
-  .erp .moneyTile svg.movement polyline {
-    stroke-dasharray: 1;
-    animation: draw 0.75s 0.2s ease-out backwards;
-  }
-  .erp .financeHome .financeActions {
-    gap: 5px 10px;
-    border: none;
-    margin: 14px 0;
-    padding: 0;
-  }
-  .erp .financeActions strong {
-    font-size: 13px;
-    font-weight: 600;
-    margin-right: 5px;
-  }
-  .erp .financeActions .link {
-    background: white;
-    min-height: 34px;
-    color: #284e4b;
-    gap: 7px;
-    font-size: 13px;
-    padding: 6px 11px;
-    border: 1px solid var(--rule);
-  }
-  .erp .financeActions .link svg {
-    color: var(--teal);
-    width: 16px;
-    height: 16px;
-  }
-  .erp .financeActions .link:hover {
-    background: var(--pale);
-    text-decoration: none;
-    border-color: #b9d9cb;
-  }
-  .erp .financeActions i {
-    border-color: #c9d7d3;
-    margin-inline: 4px;
-  }
-  .erp .financeColumns {
-    gap: clamp(12px, 1.25vw, 22px);
-    margin: 18px 0;
-  }
-  .erp .financeColumns section,
-  .erp .recentPanel,
-  .erp .trend,
-  .erp .insights > div {
-    background: white;
-    border: 1px solid var(--rule);
-    border-radius: 15px;
-    box-shadow: var(--lift);
-    padding: 14px clamp(14px, 1.4vw, 23px);
-    min-width: 0;
-  }
-  .erp .financeColumns section {
-    animation: appear 0.38s 0.1s var(--ease) backwards;
-  }
-  .erp .financeHome .activityTitle {
-    display: flex;
-    gap: 5px 10px;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    border-bottom: none;
-    padding-bottom: 8px;
-    margin: 0 0 6px;
-  }
-  .erp .financeHome .activityTitle h2 {
-    font-size: 16px;
-    font-weight: 640;
-    letter-spacing: -0.025em;
-    margin-right: auto;
-  }
-  .erp .financeHome .activityTitle .link {
-    font-size: 12px;
-    gap: 2px;
-    font-weight: 560;
-  }
-  .erp .financeHome .activityTitle .link svg {
-    width: 14px;
-  }
-  .erp .financeHome .financeRow,
-  .erp .financeHome .activityTile.financeTask,
-  .erp .financeHome .barMetric {
-    border-color: #e9eeed;
-    padding: 10px 4px;
-    border-radius: 0;
-    color: #2a4145;
-    font-size: 13.5px;
-  }
-  .erp .financeHome .financeRow {
-    gap: 11px;
-    justify-content: flex-start;
-  }
-  .erp .financeHome .financeRow i {
-    color: var(--teal);
-    background: #ebf5f1;
-  }
-  .erp .financeHome .financeRow > span {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .erp .financeColumns small {
-    font-size: 12px;
-    color: #657778;
-  }
-  .erp .financeHome .financeTask b {
-    font-size: 12px;
-    color: #354e50;
-    min-width: 27px;
-    border-radius: 6px;
-    background: #eef4f3;
-    text-align: center;
-    padding: 4px 6px;
-    font-weight: 600;
-  }
-  .erp .financeHome .activityTile.financeTask {
-    padding-block: 9px;
-    gap: 6px;
-  }
-  .erp .financeHome .financeTask.needsReview b {
-    background: #fff0e7;
-    color: #a5411c;
-  }
-  .erp .financeHome .financeRow:hover,
-  .erp .financeHome .barMetric:hover,
-  .erp .financeHome .activityTile.financeTask:hover {
-    background: #f3f9f6;
-  }
-  .erp .financeHome .barMetric {
-    padding-block: 15px;
-  }
-  .erp .moneyTrack,
-  .erp .moneyTrack i {
-    border-radius: 9px;
-    height: 9px;
-  }
-  .erp .moneyTrack {
-    margin-top: 11px;
-  }
-  .erp .moneyTrack i {
-    background: #16846f;
-    transform-origin: left;
-    animation: grow 0.62s 0.14s var(--ease) backwards;
-  }
-  .erp .barMetric + .barMetric .moneyTrack i {
-    background: #e99b68;
-  }
-  .erp .financeColumns section > small {
-    margin: 13px 4px 3px;
-  }
-  .erp .recentPanel {
-    padding-bottom: 8px;
-    animation: appear 0.4s 0.16s var(--ease) backwards;
-  }
-  .erp .recentPanel .scroll {
-    overflow: auto;
-  }
-  .erp .trend {
-    padding-top: 8px;
-  }
-  .erp .trend summary {
-    border: 0;
-    font-size: 16px;
-    font-weight: 600;
-    justify-content: flex-start;
-    gap: 12px;
-  }
-  .erp .trend summary:before {
-    content: "+";
-    color: var(--teal);
-    font-size: 19px;
-  }
-  .erp .trend[open] summary:before {
-    content: "−";
-  }
-  .erp .trend .insights {
-    margin: 12px 0;
-    gap: 12px;
-  }
-  .erp .insights .key span:first-child:before,
-  .erp .insights .key span + span:before {
-    border-radius: 50%;
-    background: #16846f;
-  }
-  .erp .insights .key span + span:before {
-    background: #e99b68;
-  }
-  .erp .monthly rect:not(:first-child) {
-    rx: 3px;
-    transform-box: fill-box;
-    transform-origin: bottom;
-    animation: expandBar 0.4s var(--ease);
-  }
-  .erp .monthly rect:nth-child(2) {
-    fill: #16846f;
-  }
-  .erp .monthly rect:nth-child(3) {
-    fill: #e99b68;
-  }
-  .erp .docType {
-    font-size: 12px;
-    border-radius: 6px;
-    padding: 3px 8px;
-    color: #3c5f75;
-    background: #eaf2f7;
-  }
-  .erp .docType[data-kind="Receipt"],
-  .erp .docType[data-kind="Invoice"] {
-    color: #0f6751;
-    background: #e5f5ec;
-  }
-  .erp .docType[data-kind="Payment"],
-  .erp .docType[data-kind="Purchase"] {
-    color: #965226;
-    background: #fcf1e6;
-  }
-  .erp .docType[data-kind="Reversal"] {
-    color: #6c4686;
-    background: #f4ebfb;
   }
 }
 
@@ -1157,7 +678,7 @@
       .navResults,
       .sheet
     ) {
-    scrollbar-color: #a8bdb8 transparent;
+    scrollbar-color: var(--rule-strong) transparent;
     scrollbar-width: thin;
   }
   .erp
@@ -1181,7 +702,7 @@
     border: 1px solid var(--rule);
     border-radius: 12px;
     box-shadow: var(--lift);
-    background: white;
+    background: var(--surface);
     min-width: 0;
   }
   .erp .work .command,
@@ -1215,16 +736,10 @@
   .erp .views button:hover,
   .erp .views summary:hover {
     color: var(--dark);
-    background: #ebf5f1;
-  }
-  .erp .register:not(.wide) {
-    height: calc(100dvh - 108px);
+    background: var(--sunken);
   }
   .erp .register.wide {
     background: var(--paper);
-  }
-  .erp .work:has(> .register) {
-    padding-bottom: 0;
   }
   .erp .ledgerBody {
     gap: 14px;
@@ -1245,13 +760,13 @@
   .erp .views button,
   .erp .views summary {
     font-size: 13px;
-    color: #385858;
+    color: var(--ink-2);
     padding: 4px 7px;
     line-height: 1.35;
   }
   .erp .register .views button.picked,
   .erp .views .filterTag {
-    background: #e4f4ed;
+    background: var(--pale);
     color: var(--dark);
     text-decoration: none;
   }
@@ -1261,7 +776,7 @@
   }
   .erp .views label,
   .erp .fields label {
-    color: #415c60;
+    color: var(--ink-2);
     line-height: 1.4;
     font-weight: 500;
   }
@@ -1270,8 +785,8 @@
     height: 33px;
   }
   .erp .find {
-    border: 1px solid #cad8d4;
-    background: white;
+    border: 1px solid var(--rule);
+    background: var(--surface);
     border-radius: 9px;
     color: var(--teal);
     max-width: 100%;
@@ -1298,10 +813,10 @@
   .erp table th,
   .erp .ledgerScroll table th,
   .erp .sheetGrid thead th {
-    background: #eff4f2;
-    color: #435e5d;
+    background: var(--sunken);
+    color: var(--ink-2);
     font-weight: 600;
-    border-color: #d9e4e0;
+    border-color: var(--rule);
   }
   .erp table th button,
   .erp .ledgerScroll th button {
@@ -1314,7 +829,7 @@
   }
   .erp table td,
   .erp .ledgerScroll table td {
-    border-color: #e7eeeb;
+    border-color: var(--rule);
   }
   .erp .ledgerScroll td {
     height: 38px;
@@ -1326,12 +841,12 @@
   .erp .ledgerScroll tbody tr:hover,
   .erp .sheet .line:focus-within,
   .erp .sheetGrid tbody tr:focus-within {
-    background: #f2faf6;
+    background: var(--sunken);
   }
   .erp :is(.gridbox, .reportBody) tbody tr[aria-selected="true"],
   .erp .ledgerScroll tbody tr[aria-selected="true"],
   .erp .sheetGrid tbody tr[aria-selected="true"] {
-    background: #d8f2e7;
+    background: var(--select);
   }
   .erp .ledgerScroll tr[aria-selected="true"] td:first-child,
   .erp .sheetGrid tr:focus-within td:first-child {
@@ -1340,9 +855,9 @@
   .erp .register .sums,
   .erp .journalFooter,
   .erp .register .reviewbar {
-    background: #eef6f2;
-    color: #234943;
-    border-color: #dbe8e2;
+    background: var(--sunken);
+    color: var(--ink);
+    border-color: var(--rule);
     padding: 9px 12px;
   }
   .erp.dense
@@ -1378,7 +893,7 @@
   }
   .erp .entryTabs button[aria-pressed="true"],
   .erp .financeSettings .command button[aria-pressed="true"] {
-    background: #dff3e9;
+    background: var(--pale);
     box-shadow: none;
     color: var(--dark);
     font-weight: 600;
@@ -1429,176 +944,10 @@
     border: 0;
     margin: 0 0 5px;
   }
-  .erp .commandSearch {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    border: 1px solid #b5cec5;
-    border-radius: 10px;
-    padding: 5px 12px;
-    color: var(--teal);
-    margin: 4px 2px 15px;
-  }
-  .erp .commandSearch:focus-within {
-    box-shadow: 0 0 0 3px #13907720;
-    border-color: var(--teal);
-  }
-  .erp .commandSearch input:not([type="checkbox"]),
-  .erp .commandSearch input:not([type="checkbox"]):focus {
-    box-shadow: none;
-    border: none;
-    flex: 1;
-    min-width: 0;
-    font-size: 16px;
-  }
-  .erp .navResults button {
-    gap: 10px;
-    justify-content: flex-start;
-    padding: 9px 10px;
-    color: var(--ink);
-    font-size: 14px;
-    text-align: left;
-    white-space: normal;
-  }
-  .erp .navResults button svg {
-    color: var(--teal);
-    width: 16px;
-    height: 16px;
-  }
-  .erp .navResults button small {
-    margin-left: auto;
-    font-size: 12px;
-  }
-  .erp .navResults button:is(:focus, :hover) {
-    background: var(--pale);
-    outline-offset: -2px;
-  }
-  .erp .navResults button svg:last-child {
-    opacity: 0;
-  }
-  .erp .navResults button:is(:focus, :hover) svg:last-child {
-    opacity: 1;
-  }
-}
-
-@media screen and (max-width: 1300px) {
-  .erp nav summary,
-  .erp nav > button {
-    padding-inline: 6px;
-    gap: 4px;
-    font-size: 13px;
-  }
-  .erp nav .schoolName {
-    padding-right: 12px;
-    margin-right: 4px;
-  }
-  .erp nav .tell {
-    min-width: 120px;
-  }
-  .erp .financeHome .moneyTile {
-    padding-inline: 14px;
-  }
-}
-@media screen and (max-width: 1170px) {
-  .erp nav summary svg:first-child {
-    display: none;
-  }
-  .erp nav .schoolName {
-    max-width: 16vw;
-  }
-  .erp .financeHome .moneyTile strong {
-    font-size: 21px;
-  }
-  .erp .moneyTile svg.movement {
-    width: 24%;
-  }
-  .erp .financeActions strong {
-    display: none;
-  }
-}
-@media screen and (max-width: 1010px) {
-  .erp nav {
-    gap: 2px;
-    padding-block: 6px;
-  }
-  .erp nav .schoolName,
-  .erp nav .tell,
-  .erp nav > button[aria-label]:not(.roleHome) {
-    order: -2;
-  }
-  .erp nav .schoolName {
-    border: none;
-    flex: 1;
-    max-width: none;
-    min-width: 0;
-  }
-  .erp nav:before {
-    content: "";
-    order: -1;
-    flex-basis: 100%;
-  }
-  .erp nav details {
-    position: static;
-  }
-  .erp nav details[open] > div.moduleMenu {
-    width: auto;
-    left: var(--gutter);
-    right: var(--gutter);
-    max-height: 60dvh;
-    top: 100%;
-  }
-  .erp .register:not(.wide) {
-    height: calc(100dvh - 140px);
-  }
-  .erp .financeHome .financeActions {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 4px;
-    scrollbar-width: thin;
-  }
-  .erp .financeActions .link {
-    flex: none;
-  }
-  .erp .financeMetrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .erp .financeHome .moneyTile {
-    min-height: 124px;
-    gap: 6px;
-    padding: 12px 15px;
-  }
-  .erp .financeHome .moneyTile strong {
-    font-size: 26px;
-  }
-  .erp .financeHome .financeColumns {
-    grid-template-columns: 1fr 1fr;
-  }
-  .erp .financeColumns section:last-child:nth-child(odd) {
-    grid-column: 1/-1;
-  }
 }
 @media screen and (max-width: 760px) {
   .erp {
     --gutter: 14px;
-  }
-  .erp .financeHeading .titleBlock {
-    width: 100%;
-  }
-  .erp .financeHeading .overviewScope {
-    width: auto;
-    order: 0;
-  }
-  .erp .financeHeading {
-    margin: 15px 0;
-  }
-  .erp .appbar .brand {
-    margin-right: auto;
-  }
-  .erp .appbar .user {
-    display: none;
-  }
-  .erp .appbar {
-    gap: 4px;
   }
   .erp .ledgerBody .views {
     flex-basis: auto;
@@ -1607,10 +956,6 @@
   }
   .erp .ledgerBody {
     gap: 8px;
-  }
-  .erp .register:not(.wide) {
-    height: calc(100dvh - 148px);
-    min-height: 520px;
   }
   .erp .sheet[open] {
     padding-inline: 14px !important;
@@ -1631,155 +976,11 @@
   .erp .register.wide {
     padding-inline: 8px;
   }
-  .erp .financeHome .financeColumns {
-    grid-template-columns: 1fr;
-  }
-  .erp .financeHome .financeRow {
-    gap: 7px;
-  }
-}
-@media screen and (max-width: 600px) {
-  .erp nav .roleHome span {
-    display: none;
-  }
-  .erp nav .roleHome {
-    width: 32px;
-    min-height: 32px;
-  }
-  .erp nav {
-    justify-content: space-between;
-  }
-  .erp nav .schoolName {
-    font-size: 15px;
-    padding-right: 0;
-  }
-
-  .erp nav .tell {
-    min-width: 0;
-  }
-  .erp nav .tell kbd,
-  .erp nav summary svg:last-child,
-  .erp nav > button:not([aria-label], .tell) svg {
-    display: none;
-  }
-  .erp nav summary,
-  .erp nav > button {
-    padding-inline: 6px;
-    font-size: 12px;
-  }
-  .erp nav summary:after {
-    content: none;
-  }
-  .erp .appbar .brand {
-    font-size: 15px;
-    gap: 6px;
-  }
-  .erp .appbar .brand img {
-    width: 26px;
-    height: 26px;
-  }
-  .erp .appbar .badgeUser {
-    margin: 0 2px;
-  }
-  .erp .appbar button {
-    min-width: 30px;
-  }
-  .erp .financeMetrics {
-    gap: 9px;
-  }
-  .erp .financeHome .moneyTile {
-    border-radius: 12px;
-    padding: 12px;
-    min-height: 111px;
-    gap: 7px;
-  }
-  .erp .financeHome .moneyTile strong {
-    font-size: clamp(16px, 4.35vw, 23px);
-  }
-  .erp .moneyTile span {
-    font-size: 12px;
-    gap: 5px;
-  }
-  .erp .moneyTile span i {
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
-  }
-  .erp .moneyTile span i svg {
-    width: 14px;
-    height: 14px;
-  }
-  .erp .moneyTile small {
-    font-size: 11px;
-    min-height: 17px;
-  }
-  .erp .moneyTile span > svg,
-  .erp .moneyTile svg.movement {
-    display: none;
-  }
-  .erp .financeHeading .primary,
-  .erp .financeHeading .overviewScope select {
-    font-size: 13px;
-    height: 38px;
-  }
-  .erp .financeHeading .overviewScope select {
-    padding-left: 30px;
-  }
-  .erp .overviewScope svg {
-    left: 7px;
-  }
-  .erp .financeHeading .primary {
-    padding-inline: 10px;
-    margin-left: auto;
-  }
-  .erp .financeHome .financeActions {
-    gap: 6px;
-  }
-  .erp .financeColumns section,
-  .erp .recentPanel {
-    padding: 12px;
-  }
-  .erp .navResults button {
-    font-size: 13px;
-    gap: 6px;
-  }
-  .erp .navResults button svg:last-child {
-    display: none;
-  }
-  .erp .commandSearch kbd {
-    display: none;
-  }
 }
 @media screen and (max-width: 410px) {
-  .erp nav summary {
-    font-size: clamp(11px, 3.1vw, 12px);
-    padding-inline: 2px;
-  }
 
   .erp {
     --gutter: 10px;
-  }
-  .erp .appbar .badgeUser {
-    display: none;
-  }
-  .erp .financeHome .moneyTile {
-    padding: 9px;
-    min-height: 100px;
-  }
-  .erp .financeHome .moneyTile span i {
-    display: none;
-  }
-  .erp .financeHeading .primary {
-    font-size: 12px;
-    gap: 5px;
-  }
-  .erp .financeHeading .overviewScope select {
-    font-size: 12px;
-    max-width: 42vw;
-  }
-  .erp nav summary,
-  .erp nav > button {
-    padding-inline: 4px;
   }
 }
 .erp.still,
@@ -1805,7 +1006,7 @@
 }
 @media print {
   .erp {
-    background: white;
+    background: var(--surface);
   }
   .erp .refreshLine {
     display: none;

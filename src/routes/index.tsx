@@ -9,15 +9,15 @@ import {
   Mail,
   LockKeyhole,
   LoaderCircle,
-  Grid3X3,
-  LogOut,
   ArrowRight,
 } from "lucide-react";
 import { call, message, yearStart, type Company } from "../erp/model";
 import { FormCard } from "../erp/controls";
 import { RoleCenter } from "../erp/workspace";
-import { Brand, Loading, useDisplay } from "../erp/experience";
+import { Brand, Loading, useDisplay, type Display } from "../erp/experience";
 import { Campus } from "../erp/campus";
+import { TopBar } from "../erp/shell";
+import shellCss from "../erp/shell.css?url";
 import design from "../erp/design.css?url";
 import erpCss from "../erp/erp.css?url";
 import { registerEmail, resendConfirmation } from "../erp/confirmation";
@@ -35,6 +35,7 @@ export const Route = createFileRoute("/")({
       { rel: "stylesheet", href: erpCss },
       { rel: "stylesheet", href: design },
       { rel: "stylesheet", href: deskCss },
+      { rel: "stylesheet", href: shellCss },
     ],
   }),
   component: Index,
@@ -267,7 +268,7 @@ function Companies({
   display,
 }: {
   user: User;
-  display: ReturnType<typeof useDisplay>;
+  display: Display;
 }) {
   const [companies, setCompanies] = useState<Company[]>();
   const [adding, setAdding] = useState(false);
@@ -289,45 +290,17 @@ function Companies({
     };
   }, [reload]);
   const active = companies?.[0];
+  async function signOut() {
+    const { supabase } = await import("../integrations/supabase/client");
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) setError(error.message);
+    else window.history.replaceState(null, "", window.location.pathname);
+  }
   return (
     <>
-      <header className="appbar">
-        {active && (
-          <button
-            aria-label="Explore pages"
-            onClick={() => window.dispatchEvent(new Event("erp:search"))}
-          >
-            <Grid3X3 />
-          </button>
-        )}
-        <Brand />
-
-        <span className="user">
-          <i aria-hidden="true" />
-          {window.location.hostname === "school-erp-foundation.vercel.app" ||
-          window.location.hostname ===
-            "school-erp-foundation-abidnasim2016-7349.vercel.app"
-            ? "Production"
-            : "Preview"}
-        </span>
-        {active && display.density}
-        {display.motion}
-        <span className="badgeUser" title={user.email}>
-          {user.email?.slice(0, 2).toUpperCase()}
-        </span>
-        <button
-          title="Sign out"
-          aria-label="Sign out"
-          onClick={async () => {
-            const { supabase } =
-              await import("../integrations/supabase/client");
-            const { error } = await supabase.auth.signOut({ scope: "local" });
-            if (error) setError(error.message);
-          }}
-        >
-          <LogOut />
-        </button>
-      </header>
+      {!active && (
+        <TopBar email={user.email ?? ""} display={display} signOut={signOut} />
+      )}
       {error && (
         <p role="alert">
           {error}{" "}
@@ -345,6 +318,7 @@ function Companies({
         <RoleCenter
           company={active}
           key={active.id}
+          top={{ email: user.email ?? "", display, signOut }}
           userId={user.id}
           userName={String(
             user.user_metadata?.["full_name"] ||

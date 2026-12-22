@@ -2,25 +2,25 @@ import { Dimensions, DimensionSummary } from "./dimensions";
 import { AccountingDesk, desk, LedgerLookup, journalLinks } from "./desk";
 import { Loading } from "./experience";
 import {
-  LayoutDashboard,
-  ShoppingBag,
-  Calculator,
-  ArrowDownLeft,
-  ArrowUpRight,
-  GraduationCap,
   List,
   FileChartColumn,
   ArrowRight,
+  BookSearch,
   CornerDownLeft,
-  X,
 } from "lucide-react";
-const departmentIcons: Record<string, typeof List> = {
-  Purchase: ShoppingBag,
-  Accounting: Calculator,
-  Receivable: ArrowDownLeft,
-  Payable: ArrowUpRight,
-  School: GraduationCap,
-};
+import {
+  CreateMenu,
+  HelpButton,
+  MenuBar,
+  pageAt,
+  pagePath,
+  pagesFor,
+  ShortcutHelp,
+  Toast,
+  TopBar,
+  useShortcuts,
+} from "./shell";
+import type { Display } from "./experience";
 import { PostingGrid, type PostingRow } from "./controls";
 import { AccountingReview } from "./review";
 import { DocumentTrace } from "./trace";
@@ -88,9 +88,7 @@ import {
   FileText,
   BookOpen,
   Wallet,
-  ChevronDown,
   Undo2,
-  ArrowLeft,
 } from "lucide-react";
 import {
   Grid,
@@ -147,7 +145,8 @@ const accounts="Chart of Accounts",
   payments = "Payments Today";
 const registers: string[] = [gl, ledger, apPage];
 type Panel =
-  | { type: "lookup" }
+  | { type: "lookup"; query?: string }
+  | { type: "shortcuts" }
   | { type: "customer"; customer: Customer }
   | { type: "newCustomer" }
   | { type: "vendor"; vendor: Vendor }
@@ -168,10 +167,12 @@ export function RoleCenter({
   company,
   userName,
   userId,
+  top,
 }: {
   company: Company;
   userName: string;
   userId: string;
+  top?: { email: string; display: Display; signOut: () => void };
 }) {
   const [data, setData] = useState<Workspace>();
   const [revision, refresh] = useState(0);
@@ -194,7 +195,16 @@ export function RoleCenter({
     }
   }
   const [notice, setNotice] = useState(""),
-    [page, setPage] = useState(pinned ? desk : home);
+    [requested, setPage] = useState(
+      () => pageAt(window.location.hash) ?? (pinned ? desk : home),
+    );
+  // An address can name a page that this person's role does not include.
+  const page =
+    data && !pagesFor(data.role).includes(requested) ? home : requested;
+  const { starred, recent, star } = useShortcuts(
+    company.id + ":" + userId,
+    page,
+  );
   const [panel, show] = useState<Panel | null>(null);
   const [inspection, inspect] = useState<Target | null>(null);
   function toggleInspection() {
@@ -276,23 +286,49 @@ export function RoleCenter({
   }, [company.id, revision]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (
-        e.altKey &&
-        e.key.toLowerCase() === "q" &&
-        !document.querySelector("dialog[open]")
-      ) {
-        e.preventDefault();
-        show({ type: "search" });
-      }
+      const pressed = e.key.toLowerCase();
+      const tell =
+        (e.altKey && pressed === "q") ||
+        ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && pressed === "k");
+      const help =
+        e.key === "?" &&
+        !(
+          e.target instanceof HTMLElement &&
+          e.target.closest("input,select,textarea,[contenteditable]")
+        );
+      if ((!tell && !help) || e.repeat) return;
+      // Keep Ctrl+K away from the browser even when a window is already open.
+      if (tell) e.preventDefault();
+      if (document.querySelector("dialog[open]")) return;
+      show({ type: tell ? "search" : "shortcuts" });
     }
-    const search = () => show({ type: "search" });
-    window.addEventListener("erp:search", search);
     window.addEventListener("keydown", key);
-    return () => {
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("erp:search", search);
-    };
+    return () => window.removeEventListener("keydown", key);
   }, []);
+  useEffect(() => {
+    document.title = (page === home ? "" : page + " · ") + "School ERP";
+  }, [page]);
+  useEffect(() => {
+    // Back closes an open window first. It never drops unsaved or running work.
+    function back() {
+      const target = pageAt(window.location.hash) ?? home;
+      const stay = () =>
+        window.history.pushState(null, "", pagePath(page));
+      if (document.querySelector("dialog[aria-busy='true']")) return stay();
+      if (panel || inspection) {
+        show(null);
+        inspect(null);
+        return stay();
+      }
+      if (target === page) return;
+      if (!leaveAllowed()) return stay();
+      setPage(target);
+      setNotice("");
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  });
   const done = (note: string) => {
     show(null);
     setNotice(note);
@@ -337,6 +373,9 @@ export function RoleCenter({
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   });
+  const leaveAllowed = () =>
+    !document.querySelector('[data-unsaved="true"]') ||
+    window.confirm("Leave this page without saving your changes?");
   function go(target: string) {
     if (target === "Find a ledger") {
       show({ type: "lookup" });
@@ -364,132 +403,64 @@ export function RoleCenter({
       }
       return;
     }
-    if (
-      target !== page &&
-      document.querySelector('[data-unsaved="true"]') &&
-      !window.confirm("Leave this page without saving your changes?")
-    )
-      return;
+    if (target !== page) {
+      if (!leaveAllowed()) return;
+      window.history.pushState(null, "", pagePath(target));
+    }
     setPage(target);
     setNotice("");
     show(null);
     window.scrollTo(0, 0);
   }
-  if (!data && !error) return <Loading />;
+  const bar = top && (
+    <TopBar
+      {...top}
+      company={company.name}
+      {...(data
+        ? { role: data.role, search: () => show({ type: "search" }) }
+        : {})}
+    >
+      {data && data.role !== "Viewer" && <CreateMenu {...{ page, go }} />}
+      {data && <HelpButton open={() => show({ type: "shortcuts" })} />}
+    </TopBar>
+  );
   if (!data)
     return (
-      <section className="first">
+      <>
+        {bar}
         {error ? (
-          <>
+          <section className="first">
             <p role="alert">{error}</p>
             <button onClick={() => refresh((v) => v + 1)}>Retry</button>
-          </>
+          </section>
         ) : (
-          "Loading workspace…"
+          <>
+            <div className="menuBar" />
+            <Loading />
+          </>
         )}
-      </section>
+      </>
     );
-  const menu = navigation(data.role);
-  const pages = Array.from(
-    new Set(menu.flatMap((g) => g.sections.flatMap((s) => s.pages))),
-  ).filter((p) => !commands.includes(p));
+  const pages = pagesFor(data.role).filter((p) => p !== home);
+  // A confirmation that names a posting offers to open it.
+  const mentioned =
+    notice &&
+    data.documents.find((d) => notice.split(/[\s,.;:()]+/).includes(d.number));
   return (
     <>
-      {loading && (
-        <div
-          className="refreshLine"
-          aria-label="Refreshing workspace"
-          role="progressbar"
-        />
-      )}
-      <nav
-        aria-label="Departments"
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            const menu =
-              e.target instanceof HTMLElement
-                ? e.target.closest("details")
-                : null;
-            if (menu) {
-              menu.open = false;
-              menu.querySelector("summary")?.focus();
-            }
-          }
-        }}
-      >
-        <strong className="schoolName" title={company.name}>
-          {company.name}
-        </strong>
-        <button
-          className={page === home ? "roleHome active" : "roleHome"}
-          aria-label={home}
-          title={home}
-          onClick={() => go(home)}
-        >
-          <LayoutDashboard />
-          <span>{home}</span>
-        </button>
-        {menu.map((g) => (
-          <details
-            key={g.name}
-            name="departments"
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget))
-                e.currentTarget.open = false;
-            }}
+      {bar}
+      <MenuBar {...{ data, page, go, starred, recent, star }}>
+        {!top && (
+          <button
+            className="iconButton tell"
+            aria-label="Tell Me"
+            onClick={() => show({ type: "search" })}
           >
-            <summary
-              className={
-                g.sections.some((s) => s.pages.includes(page)) &&
-                (page !== bills || g.name === "Purchase")
-                  ? "active"
-                  : ""
-              }
-            >
-              <DepartmentIcon name={g.name} />
-              {g.name}
-              <ChevronDown />
-            </summary>
-            <div
-              className={
-                g.name === "Accounting"
-                  ? "moduleMenu accountingMenu"
-                  : "moduleMenu"
-              }
-            >
-              {g.sections.map((section) => (
-                <section key={section.label}>
-                  {g.sections.length > 1 && <strong>{section.label}</strong>}
-                  {section.pages.map((p) => (
-                    <button
-                      key={p}
-                      onClick={(e) => {
-                        e.currentTarget.closest("details")!.open = false;
-                        go(p);
-                      }}
-                    >
-                      {titleFor(p, data)}
-                      {p === desk ? (
-                        <kbd>Alt A</kbd>
-                      ) : p === "Find a ledger" ? (
-                        <kbd>Alt L</kbd>
-                      ) : null}
-                    </button>
-                  ))}
-                </section>
-              ))}
-            </div>
-          </details>
-        ))}
+            <Search />
+          </button>
+        )}
         <button
-          className="tell"
-          title="Tell Me (Alt+Q)"
-          onClick={() => show({ type: "search" })}
-        >
-          <Search />
-          Tell Me <kbd>Alt Q</kbd>
-        </button>
-        <button
+          className="iconButton"
           onClick={toggleInspection}
           title="Page Inspection (Ctrl+Alt+F1)"
           aria-label="Page Inspection"
@@ -497,6 +468,7 @@ export function RoleCenter({
           <PanelRight />
         </button>
         <button
+          className="iconButton"
           aria-label="Refresh workspace"
           title="Refresh"
           disabled={loading}
@@ -504,7 +476,14 @@ export function RoleCenter({
         >
           <RefreshCw className={loading ? "spin" : undefined} />
         </button>
-      </nav>
+      </MenuBar>
+      {loading && (
+        <div
+          className="refreshLine"
+          aria-label="Refreshing workspace"
+          role="progressbar"
+        />
+      )}
       <main
         data-screen={page}
         className={
@@ -512,23 +491,9 @@ export function RoleCenter({
           (registers.includes(page) || page === accounts ? " ledgerWork" : "")
         }
       >
-        {notice && (
-          <div role="status">
-            {notice}
-            <button aria-label="Dismiss" onClick={() => setNotice("")}>
-              <X />
-            </button>
-          </div>
-        )}
         {page !== home && page !== accounts && !registers.includes(page) && (
           <div className="heading">
-            {page !== home && (
-              <button aria-label="Role Center" onClick={() => go(home)}>
-                <ArrowLeft />
-              </button>
-            )}
             <h1>{titleFor(page, data)}</h1>
-            <span>{data.role} · INR</span>
           </div>
         )}
         <Books
@@ -538,8 +503,35 @@ export function RoleCenter({
           pages={pages}
           pinned={pinned}
           pin={pin}
+          recent={recent}
         />
       </main>
+      {notice && (
+        <Toast
+          key={notice}
+          note={notice}
+          covered={!!panel || !!inspection}
+          dismiss={() => setNotice("")}
+          action={
+            mentioned && (
+              <button
+                onClick={() => {
+                  setNotice("");
+                  show({ type: "document", number: mentioned.number });
+                }}
+              >
+                Open
+              </button>
+            )
+          }
+        />
+      )}
+      {panel?.type === "shortcuts" && (
+        <ShortcutHelp
+          close={() => show(null)}
+          canPost={data.role !== "Viewer"}
+        />
+      )}
       {inspection && (
         <Inspector
           data={data}
@@ -552,6 +544,7 @@ export function RoleCenter({
 }
 
 function Books({
+  recent,
   pin,
   pinned,
   userName,
@@ -566,6 +559,7 @@ function Books({
   pages,
   loading,
 }: {
+  recent: string[];
   userName: string;
   userId: string;
   company: Company;
@@ -1031,7 +1025,12 @@ const customers=data.customers;
       )}
       {panel?.type === "lookup" && (
         <Dialog title="Ledger search" close={close}>
-          <LedgerLookup data={data} drill={drill} auto />
+          <LedgerLookup
+            data={data}
+            drill={drill}
+            auto
+            initial={panel.query ?? ""}
+          />
         </Dialog>
       )}
       {page === home && (
@@ -2225,15 +2224,25 @@ Invoice:"General Journals",
                       e.key === "ArrowDown" ? 0 : items.length - 1
                     ]?.focus();
                 }
-                if (e.key === "Enter" && matches[0]) {
+                if (e.key === "Enter" && (matches[0] || query.trim())) {
                   e.preventDefault();
                   setQuery("");
-                  go(matches[0].page);
+                  if (matches[0]) go(matches[0].page);
+                  else show({ type: "lookup", query: query.trim() });
                 }
               }}
             />
             <kbd>Esc</kbd>
           </div>
+          {!query && recent.length > 0 && (
+            <div className="recentChips" aria-label="Recent pages" role="group">
+              {recent.slice(0, 5).map((p) => (
+                <button key={p} onClick={() => go(p)}>
+                  {titleFor(p, data)}
+                </button>
+              ))}
+            </div>
+          )}
           <div
             className="results navResults"
             onKeyDown={(e) => {
@@ -2282,13 +2291,24 @@ Invoice:"General Journals",
               </section>
             ))}
           </div>
+          {query.trim() && (
+            <button
+              className="lookupHandoff"
+              onClick={() => {
+                setQuery("");
+                show({ type: "lookup", query: query.trim() });
+              }}
+            >
+              <BookSearch />
+              <span>
+                Look for “{query.trim()}” in accounts, customers, vendors and
+                banks
+              </span>
+              {!matches.length && <kbd>Enter</kbd>}
+            </button>
+          )}
         </Dialog>
       )}
     </>
   );
-}
-
-function DepartmentIcon({ name }: { name: string }) {
-  const Icon = departmentIcons[name] ?? List;
-  return <Icon />;
 }

@@ -307,7 +307,10 @@ export function Grid({
           </thead>
           <tbody>
             {shown.map((r, i) => (
-              <tr key={i}>
+              <tr
+                key={i}
+                onDoubleClick={open ? () => open(r) : undefined}
+              >
                 {r.map((v, j) => (
                   <td key={j} className={typeof v === "number" ? "num" : ""}>
                     {j === 0 && open ? (
@@ -320,6 +323,14 @@ export function Grid({
                       </button>
                     ) : typeof v === "number" ? (
                       money(v)
+                    ) : columns[j] === "Status" ? (
+                      <span className="chip" data-state={v}>
+                        {v}
+                      </span>
+                    ) : columns[j] === "Type" ? (
+                      <span className="docType" data-kind={v}>
+                        {v}
+                      </span>
                     ) : (
                       v
                     )}
