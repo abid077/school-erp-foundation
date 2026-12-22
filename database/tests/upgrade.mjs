@@ -3,6 +3,15 @@ import { randomUUID } from "node:crypto";
 
 // Run just before 017. Confirm that real pre-change requests and their
 // immutable results still work after the upgrade, including a reversed receipt.
+// Later migrations may add columns. Existing columns must keep their values.
+function originalFields(before, after) {
+  const keys = Object.keys(JSON.parse(before)[0] ?? {});
+  const text = (row) => JSON.stringify(row);
+  const rows = JSON.parse(after).map((row) => Object.fromEntries(keys.map((k) => [k, row[k]])));
+  const order = new Map(JSON.parse(before).map((row, i) => [text(row), i]));
+  return rows.sort((a, b) => (order.get(text(a)) ?? -1) - (order.get(text(b)) ?? -1));
+}
+
 export async function upgradeFixture({ createBooks, snapshot }) {
   const { call } = await createBooks("Upgrade fixture", "2026-04-01");
   const { number: customer } = await call("customer", { name: "Existing buyer" });
@@ -41,7 +50,11 @@ export async function upgradeFixture({ createBooks, snapshot }) {
   return async function verify() {
     const after = await snapshot();
     for (const table of Object.keys(before).filter((n) => n !== "posting_rules"))
-      assert.ok(before[table] === after[table], "Unexpected historical change to " + table);
+      assert.deepEqual(
+        originalFields(before[table], after[table]),
+        JSON.parse(before[table]),
+        "Unexpected historical change to " + table,
+      );
     assert.deepEqual(await call("post", p), receipt);
     const current = await call("workspace");
     const inv = current.documents.find((d) => d.number === invoice.number);

@@ -2,7 +2,7 @@
 // loopback-only cluster. There is deliberately no database URL option.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -124,6 +124,8 @@ try {
   // A cold physical backup, copied to a different directory for recovery.
   cpSync(original, backup, { recursive: true });
   cpSync(backup, restored, { recursive: true });
+  // PostgreSQL refuses a data directory that a permissive umask left group-readable.
+  chmodSync(restored, 0o700);
   await start(restored);
   const after = await snapshot();
   assert.deepEqual(Object.keys(before), Object.keys(after));

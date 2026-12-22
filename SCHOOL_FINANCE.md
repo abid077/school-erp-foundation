@@ -6,7 +6,7 @@ The app uses the existing TanStack Start client and Supabase Auth. There is no i
 
 Use Node 24 and the existing Bun lockfile with `bun install --frozen-lockfile`. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in an ignored .env.local for local development. Use the public browser key only. Run `npm run dev`. For checks use `npx tsc --noEmit`, `npm test` and `npm run build`.
 
-For a fresh Supabase instance apply the numbered SQL files in database from 001 through 020 once each, in order, with each script in a transaction. For a database already at 016, take a verified backup and rehearse 017–020 against a staging copy before updating the live database and releasing the matching client. Refresh older browser sessions. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
+For a fresh Supabase instance apply the numbered SQL files in database from 001 through 025 once each, in order, with each script in a transaction. For a database already at 016, take a verified backup and rehearse 017–025 against a staging copy before updating the live database and releasing the matching client. Refresh older browser sessions. The private school schema is intentionally separate from public. Only the public.school_erp RPC is needed by the client. The app uses company membership checks in the private dispatcher. Authenticated users have no direct write grants on the accounting tables.
 
 Run database/checks.sql as database owner in a test project in a single SQL session. The transaction rolls back the temporary users, company and posting tests. It exercises isolation, preview, partial payment, duplicate requests, closed periods, unbalanced journals, direct control account posting and reversals.
 
@@ -164,3 +164,12 @@ With the app dependencies installed, use Node 24 and PostgreSQL 17 with initdb a
 - `npm run build` checks TypeScript, the client tests and the production build.
 
 The database tests accept no hosted database URL. Their local recovery drill does not verify managed backups, point-in-time recovery, the hosted login flow or production throughput. Run those checks separately before relying on them.
+
+## Hardening and controls (021–025)
+
+- **021** refuses TRUNCATE on sealed tables, fixes the number, category and purpose of any account with postings, and records a SHA-256 digest of the ledger each time a period is closed. `check_closings` recomputes the digest and reports Unchanged or Changed.
+- **022** releases a supplier invoice number when its bill is reversed. Active duplicates stay blocked. Supplier references that differ only by punctuation or spacing ask for confirmation on single postings.
+- **023** lets any open debit be matched with any open credit of the same party, posting group and control. `trade_type: "Refund"` with `refunds: "<credit document>"` repays an open credit and matches it in the same transaction. Accounting Review gives the same result without per-row scans.
+- **024** adds an optional rule that stops cash accounts from going negative on the posting date or any later date, rename and block for customers and vendors, and the `owner` operation to add a second owner. The cash rule is off until an owner turns it on.
+- **025** adds the read operations `trial_balance`, `ledger_page` and `check_closings`.
+- Run database/hardening_checks.sql with the other rollback suites.
