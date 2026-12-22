@@ -72,6 +72,7 @@ const departments = [
         glPage,
         "General Journals",
         "Journal Batches",
+        "Open Entries",
         "G/L Registers",
         dayBook,
         "Posted Documents",
@@ -99,6 +100,7 @@ const departments = [
         auditPage,
         tradeGroups,
         "Accounting Periods",
+        "Dimensions",
         "Number Series",
         "User Setup",
       ),
@@ -153,6 +155,8 @@ const aliases: Record<string, string> = {
   [apPage]: "ap payable vle supplier ledger",
   "General Journals":
     "gj journal voucher debit credit transfer expense income contra",
+  "Open Entries": "advance credit note unapply application allocation outstanding",
+  Dimensions: "department project cost centre mandatory",
   "Trial Balance": "tb",
   "Balance Sheet": "bs",
   "Cash Receipt Journals": "apply receipt receive payment",
@@ -177,6 +181,7 @@ export function navigation(role: Workspace["role"]) {
         pages: s.pages.filter((page) => {
           if (
             [
+              "Dimensions",
               "User Setup",
               "New G/L Account",
               rulesPage,

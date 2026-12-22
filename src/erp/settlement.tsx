@@ -1,3 +1,4 @@
+import { capacityAt } from "./open-items";
 import {
   dateLabel,
   today,
@@ -28,6 +29,11 @@ export function availableAmounts(docs: Posted[], day: string) {
   const capacity = new Map<string, number>();
   for (const d of docs) {
     if (!d.remaining || day < d.posting_date || d.reversed_by) continue;
+    if (d.allocations) {
+      const value = Math.min(d.remaining, capacityAt(d,day));
+      if (value>0) capacity.set(d.number,value);
+      continue;
+    }
     let left = d.amount,
       available = d.remaining;
     const dates = eventDates.get(d.number);
