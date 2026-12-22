@@ -141,6 +141,20 @@
   color: var(--muted);
   opacity: 1;
 }
+/* Chrome and Edge put a blue cross in a search box. Draw it in our own ink. */
+.erp input[type="search"]::-webkit-search-cancel-button {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  cursor: pointer;
+  background:
+    linear-gradient(45deg, transparent 45%, var(--muted) 45% 55%, transparent 55%),
+    linear-gradient(-45deg, transparent 45%, var(--muted) 45% 55%, transparent 55%);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 10px 10px;
+}
 .erp [role="alert"],
 .erp [role="status"] {
   border-radius: 9px;

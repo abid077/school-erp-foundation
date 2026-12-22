@@ -999,6 +999,10 @@
     background: none;
     font-size: 17px;
   }
+  /* The close button is right beside it, and two crosses read as one. */
+  .erp .commandSearch input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+  }
   .erp .recentChips {
     display: flex;
     flex-wrap: wrap;
