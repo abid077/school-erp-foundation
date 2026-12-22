@@ -18,3 +18,6 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => {},
   }),
 });
+
+// Pages have their own address. Start every test from the home address.
+beforeEach(() => window.history.replaceState(null, "", "/"));

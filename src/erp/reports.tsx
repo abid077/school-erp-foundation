@@ -191,12 +191,7 @@ export function Report({
       ]),
     ];
     if (page === bs)
-      rows.push([
-        "",
-        "Retained earnings / (losses)",
-        "Fund",
-        r.retained / 100,
-      ]);
+      rows.push(["", "Retained earnings / (losses)", "Fund", r.retained / 100]);
     summary.forEach(([name, value]) =>
       rows.push([String(name), Number(value) / 100]),
     );
@@ -473,7 +468,9 @@ export function FinanceInsights({
   ledger,
   labels = sharedDefaults,
   asOf = today(),
+  showCash = true,
 }: {
+  showCash?: boolean;
   labels?: typeof sharedDefaults;
   asOf?: string;
   accounts: Account[];
@@ -537,7 +534,7 @@ export function FinanceInsights({
               x2="480"
               y1={12 + i * 28}
               y2={12 + i * 28}
-              stroke="#e5e9eb"
+              className="gridline"
             />
           ))}
           {months.map((row, i) => (
@@ -564,7 +561,7 @@ export function FinanceInsights({
                 x="0"
                 width="80"
                 height="152"
-                fill={i === selected ? "#0085900c" : "transparent"}
+                className={i === selected ? "hit picked" : "hit"}
               />
               {[row.income, row.expenses].map((v, j) => (
                 <rect
@@ -573,7 +570,7 @@ export function FinanceInsights({
                   width="19"
                   y={Math.min(y(v), y(0))}
                   height={Math.abs(y(v) - y(0))}
-                  fill={j ? "#405878" : "#00838e"}
+                  className={j ? "series2" : "series1"}
                 />
               ))}
               <text
@@ -581,7 +578,7 @@ export function FinanceInsights({
                 y="144"
                 fontSize="12"
                 textAnchor="middle"
-                fill="#334750"
+                className="axisLabel"
               >
                 {row.label}
               </text>
@@ -592,7 +589,7 @@ export function FinanceInsights({
             x2="480"
             y1={y(0)}
             y2={y(0)}
-            stroke="#9eabad"
+            className="baseline"
             pointerEvents="none"
           />
         </svg>
@@ -601,26 +598,28 @@ export function FinanceInsights({
           {money(m.expenses)} {labels.expenseLabel}
         </button>
       </div>
-      <div>
-        <div className="activityTitle">
-          <h2>Cash &amp; Bank</h2>
-          <button className="link" onClick={() => go(cash)}>
-            Open book ›
-          </button>
+      {showCash && (
+        <div>
+          <div className="activityTitle">
+            <h2>Cash &amp; Bank</h2>
+            <button className="link" onClick={() => go(cash)}>
+              Open book ›
+            </button>
+          </div>
+          <small>Balance as of {dateLabel(day)}</small>
+          <strong>₹{money(liquid.reduce((s, l) => s + l.closing, 0))}</strong>
+          {liquid.map((x) => (
+            <button
+              className="position"
+              key={x.a.code}
+              onClick={() => ledger(x.a.code)}
+            >
+              {x.a.name}
+              <span>{money(x.closing)}</span>
+            </button>
+          ))}
         </div>
-        <small>Balance as of {dateLabel(day)}</small>
-        <strong>₹{money(liquid.reduce((s, l) => s + l.closing, 0))}</strong>
-        {liquid.map((x) => (
-          <button
-            className="position"
-            key={x.a.code}
-            onClick={() => ledger(x.a.code)}
-          >
-            {x.a.name}
-            <span>{money(x.closing)}</span>
-          </button>
-        ))}
-      </div>
+      )}
       <div>
         <div className="activityTitle">
           <h2>Financial Position</h2>

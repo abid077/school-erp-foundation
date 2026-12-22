@@ -1,5 +1,4 @@
-import { desk } from "./desk";
-import { LayoutGrid, BookSearch } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 import { documentNo, reversedText } from "./model";
 import { useState, useMemo } from "react";
 import {
@@ -116,6 +115,10 @@ export function tradeBalances(docs: Posted[], through: string) {
   }
   return { receivable, payable };
 }
+const remaining = (list: Posted[]) =>
+  list.reduce((total, d) => total + (d.remaining ?? 0), 0);
+export const greeting = (hour: number) =>
+  hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 const sum = (list: Posted[]) => list.reduce((s, d) => s + d.amount, 0);
 // Equal time intervals, based only on posted movements. Reconstruct invoice
 // balances at each cutoff so later payments and reversals stay in their period.
@@ -210,6 +213,15 @@ export function FinanceHome(props: HomeProps) {
     ).length;
   const lateBills = owed.filter((d) => overdue(d, cutoff));
   const lateInvoices = due.filter((d) => overdue(d, cutoff));
+  const reviewChecks = [
+    lateInvoices.length,
+    lateBills.length,
+    pending,
+    entries,
+    issues,
+  ];
+  const checksDone = reviewChecks.filter((n) => n === 0).length;
+  const openChecks = reviewChecks.length - checksDone;
   const series = useMemo(
     () => (has("Balances") ? balanceHistory(data, dates) : []),
     [data, dates.from, dates.through],
@@ -259,25 +271,9 @@ export function FinanceHome(props: HomeProps) {
     : "All posting dates";
   return (
     <div className="financeHome">
-      <div className="bcShortcuts">
-        <Pin aria-label="Shortcuts" />
-        {prefs.shortcuts
-          .filter((p) => p !== "User Setup" || data.role === "Owner")
-          .map((p) => (
-            <button key={p} onClick={() => drill(p, dates)}>
-              {titleFor(p, data)}
-            </button>
-          ))}
-        <button onClick={() => go(settingsPage)}>
-          <SlidersHorizontal />
-          Customise
-        </button>
-      </div>
       <section className="financeHeading">
         <div className="titleBlock">
-          <h1>Finance overview</h1>
           <p>
-            {props.userName ? props.userName.split(" ")[0] + " · " : ""}
             {new Date(today() + "T00:00:00Z").toLocaleDateString("en-IN", {
               weekday: "long",
               day: "numeric",
@@ -286,19 +282,35 @@ export function FinanceHome(props: HomeProps) {
               timeZone: "UTC",
             })}
           </p>
-        </div>
-        <div className="deskShortcuts">
-          <button title="Accounting Desk (Alt+A)" onClick={() => go(desk)}>
-            <LayoutGrid />
-            Accounting Desk <kbd>Alt A</kbd>
-          </button>
-          <button
-            title="Find a ledger (Alt+L)"
-            onClick={() => go("Find a ledger")}
-          >
-            <BookSearch />
-            Find a ledger
-          </button>
+          <h1>
+            {greeting(new Date().getHours())}
+            {props.userName ? ", " + props.userName.split(" ")[0] : ""}
+          </h1>
+          <p className="briefing">
+            {lateInvoices.length + lateBills.length === 0 ? (
+              "Nothing is overdue."
+            ) : (
+              <>
+                {lateInvoices.length > 0 && (
+                  <button
+                    className="link"
+                    onClick={() => drill(arPage, { view: "Overdue", through })}
+                  >
+                    ₹{money(remaining(lateInvoices))} overdue from customers
+                  </button>
+                )}
+                {lateInvoices.length > 0 && lateBills.length > 0 && " and "}
+                {lateBills.length > 0 && (
+                  <button
+                    className="link"
+                    onClick={() => drill(apPage, { view: "Overdue", through })}
+                  >
+                    ₹{money(remaining(lateBills))} overdue to vendors
+                  </button>
+                )}
+              </>
+            )}
+          </p>
         </div>
         <div className="overviewScope">
           <CalendarDays />
@@ -318,6 +330,20 @@ export function FinanceHome(props: HomeProps) {
           </select>
         </div>
       </section>
+      <div className="bcShortcuts">
+        <Pin aria-label="Shortcuts" />
+        {prefs.shortcuts
+          .filter((p) => p !== "User Setup" || data.role === "Owner")
+          .map((p) => (
+            <button key={p} onClick={() => drill(p, dates)}>
+              {titleFor(p, data)}
+            </button>
+          ))}
+        <button onClick={() => go(settingsPage)}>
+          <SlidersHorizontal />
+          Customise
+        </button>
+      </div>
       {has("Balances") && (
         <div className="financeMetrics">
           {kpi(
@@ -372,6 +398,58 @@ export function FinanceHome(props: HomeProps) {
         </div>
       )}
       <div className="financeColumns">
+        {has("To review") && (
+          <section>
+            <div className="activityTitle">
+              <h2>To review</h2>
+              <button
+                className="link"
+                onClick={() =>
+                  drill(reviewPage, { through: through || today() })
+                }
+              >
+                Accounting Review <ChevronRight />
+              </button>
+              <button
+                className="link"
+                onClick={() => drill(agingPage, { through })}
+              >
+                Aging <ChevronRight />
+              </button>
+            </div>
+            <p className={openChecks ? "reviewState" : "reviewState clear"}>
+              <CircleCheck />
+              {openChecks
+                ? checksDone + " of " + reviewChecks.length + " checks clear"
+                : "All clear. Your books are up to date."}
+            </p>
+            {task(
+              "Overdue invoices",
+              lateInvoices.length,
+              () => drill(arPage, { view: "Overdue", through }),
+              true,
+            )}
+            {task(
+              "Overdue Bills",
+              lateBills.length,
+              () => drill(apPage, { view: "Overdue", through }),
+              true,
+            )}
+            {task("Unposted batches", pending, () => go("Journal Batches"))}
+            {task(
+              "Unlinked entries",
+              entries,
+              () => drill(reconciliation, { through }),
+              true,
+            )}
+            {task(
+              "Control differences",
+              issues,
+              () => drill(reviewPage, { through: through || today() }),
+              true,
+            )}
+          </section>
+        )}
         {has("Cash & bank") && (
           <section>
             <div className="activityTitle">
@@ -452,54 +530,19 @@ export function FinanceHome(props: HomeProps) {
             </small>
           </section>
         )}
-        {has("To review") && (
-          <section>
-            <div className="activityTitle">
-              <h2>To review</h2>
-              <button
-                className="link"
-                onClick={() =>
-                  drill(reviewPage, { through: through || today() })
-                }
-              >
-                Accounting Review <ChevronRight />
-              </button>
-              <button
-                className="link"
-                onClick={() => drill(agingPage, { through })}
-              >
-                Aging <ChevronRight />
-              </button>
-            </div>
-            {task(
-              "Overdue invoices",
-              lateInvoices.length,
-              () => drill(arPage, { view: "Overdue", through }),
-              true,
-            )}
-            {task(
-              "Overdue Bills",
-              lateBills.length,
-              () => drill(apPage, { view: "Overdue", through }),
-              true,
-            )}
-            {task("Unposted batches", pending, () => go("Journal Batches"))}
-            {task(
-              "Unlinked entries",
-              entries,
-              () => drill(reconciliation, { through }),
-              true,
-            )}
-            {issues > 0 &&
-              task(
-                "Control differences",
-                issues,
-                () => drill(reviewPage, { through: through || today() }),
-                true,
-              )}
-          </section>
-        )}
       </div>
+      {has("Six-month trend") && (
+        <FinanceInsights
+          labels={shared}
+          asOf={cutoff}
+          accounts={data.accounts}
+          docs={docs}
+          go={go}
+          month={(from, through) => drill(pl, { from, through })}
+          ledger={(account) => drill(glPage, { account })}
+          showCash={!has("Cash & bank")}
+        />
+      )}
       {has("Recent transactions") && (
         <section className="recentPanel">
           <div className="activityTitle">
@@ -510,20 +553,6 @@ export function FinanceHome(props: HomeProps) {
           </div>
           <DayRows docs={nominated.slice(0, 8)} open={open} data={data} />
         </section>
-      )}
-      {has("Six-month trend") && (
-        <details className="trend">
-          <summary>Six-month trend</summary>
-          <FinanceInsights
-            labels={shared}
-            asOf={cutoff}
-            accounts={data.accounts}
-            docs={docs}
-            go={go}
-            month={(from, through) => drill(pl, { from, through })}
-            ledger={(account) => drill(glPage, { account })}
-          />
-        </details>
       )}
     </div>
   );

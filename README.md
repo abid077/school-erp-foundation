@@ -11,6 +11,15 @@ for you to build with Codex.
 - No ERP tables or row access policies were added; the public schema was empty during setup.
 - Never expose a service-role key in browser code.
 
+## Interface
+
+- Colours, light and dark, are tokens at the top of `src/erp/design.css`. Use a token, not a hex
+  value, so both themes stay correct.
+- `src/erp/shell.tsx` and `shell.css` hold the frame: top bar, navigation, favourites, recent pages,
+  confirmations and keyboard help.
+- Each page has its own address, such as `#/trial-balance`. New pages get one from
+  `src/erp/navigation.ts`.
+
 ## Development
 
 Use Bun to install and run the project locally:

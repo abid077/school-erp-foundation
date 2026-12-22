@@ -26,18 +26,40 @@ export function Loading({ session = false }: { session?: boolean }) {
     </div>
   );
 }
+export type Theme = "light" | "dark" | "system";
+export type Display = ReturnType<typeof useDisplay>;
 export function useDisplay() {
   const [settings, set] = useState({ still: false, compact: false });
+  const [theme, chooseTheme] = useState<Theme>("system");
+  const [night, setNight] = useState(false);
   useEffect(() => {
     try {
       set({
         still: localStorage.getItem("school:still") === "1",
         compact: localStorage.getItem("school:compact") === "1",
       });
+      const saved = localStorage.getItem("school:theme");
+      if (saved === "light" || saved === "dark") chooseTheme(saved);
     } catch {
       /* Storage may be unavailable. */
     }
   }, []);
+  useEffect(() => {
+    const device = window.matchMedia("(prefers-color-scheme: dark)");
+    const follow = () => setNight(device.matches);
+    follow();
+    device.addEventListener("change", follow);
+    return () => device.removeEventListener("change", follow);
+  }, []);
+  function setTheme(next: Theme) {
+    chooseTheme(next);
+    try {
+      localStorage.setItem("school:theme", next);
+    } catch {
+      /* Private browsing can restrict local preferences. */
+    }
+  }
+  const dark = theme === "dark" || (theme === "system" && night);
   function toggle(option: keyof typeof settings) {
     const next = { ...settings, [option]: !settings[option] };
     set(next);
@@ -57,6 +79,7 @@ export function useDisplay() {
       onClick={() => toggle("still")}
     >
       {settings.still ? <Play /> : <Pause />}
+      <span>Reduce motion</span>
     </button>
   );
   const density = (
@@ -68,13 +91,17 @@ export function useDisplay() {
       onClick={() => toggle("compact")}
     >
       {settings.compact ? <Rows3 /> : <Rows4 />}
+      <span>Compact tables</span>
     </button>
   );
   return {
     motion,
     density,
+    theme,
+    setTheme,
     className:
       "erp" +
+      (dark ? " night" : "") +
       (settings.still ? " still" : "") +
       (settings.compact ? " dense" : ""),
   };

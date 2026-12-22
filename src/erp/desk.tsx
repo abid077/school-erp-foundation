@@ -112,12 +112,14 @@ export function LedgerLookup({
   data,
   drill,
   auto = false,
+  initial = "",
 }: {
   data: Workspace;
   drill: Drill;
   auto?: boolean;
+  initial?: string;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initial);
   const [group, filter] = useState<Kind | "All">("All");
   const [limit, more] = useState(30);
   const [through, end] = useState(today);
