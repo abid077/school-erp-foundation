@@ -16,6 +16,8 @@ export type Vendor = {
   name: string;
   posting_group: string;
   terms: number;
+  blocked?: boolean;
+  revision?: number;
 };
 export type Group = Named & { party: "Customer" | "Vendor"; account: string };
 export type Kind =
@@ -25,7 +27,12 @@ export type Customer = {
   name: string;
   posting_group: string;
   terms: number;
+  blocked?: boolean;
+  revision?: number;
 };
+// A blocked party can still settle and be refunded, but starts nothing new.
+export const activeParties = <T extends { blocked?: boolean }>(parties: T[]) =>
+  parties.filter((p) => !p.blocked);
 export type BankAccount = {
   number: string;
   name: string;
@@ -41,6 +48,7 @@ export type PostingRules = {
   allow_future: boolean;
   require_approval: boolean;
   independent_review?: boolean;
+  block_negative_cash?: boolean;
   owner_reverse: boolean;
   owner_reconcile: boolean;
   customer_terms: number;
@@ -85,7 +93,7 @@ export type Application = {
 };
 export type Preview = {
   dimensions?: Record<string,string>;
-  trade_type?: "Advance" | "Credit Note" | null;
+  trade_type?: "Advance" | "Credit Note" | "Refund" | null;
   allocations?: Allocation[];
   document_no?: string;
   reversed?: boolean;

@@ -125,7 +125,7 @@ function onLine(
   const applying = kind === "Receipt" || kind === "Payment";
   const parties = customer ? (data.customers) : data.vendors;
   const names = party
-    ? parties.map((p) => ({ code: p.number, name: p.name }))
+    ? parties.filter((p) => applying || !p.blocked).map((p) => ({ code: p.number, name: p.name }))
     : [];
   const options = kind !== "Journal"
     ? direct.filter((a) => {
@@ -189,6 +189,9 @@ export function journalIssue(form: Sheet, data: Workspace) {
     const problem = dateIssue(data, date, [r.account ?? "", r.bal ?? ""]);
     const prefix = "Line " + (i + 1) + " · ";
     if (problem) return prefix + problem;
+    if (line.party && !line.applying &&
+        (line.customer ? data.customers : data.vendors).some((p) => p.number === line.partyNo && p.blocked))
+      return prefix + line.partyNo + " is blocked for new transactions.";
     if (!line.accounts.some((a) => a.code === r.account))
       return prefix + "Select an available account.";
     if (!(paired ? r.memo?.trim() || form.memo.trim() : form.memo.trim()))

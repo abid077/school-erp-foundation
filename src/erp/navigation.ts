@@ -155,7 +155,7 @@ const aliases: Record<string, string> = {
   [apPage]: "ap payable vle supplier ledger",
   "General Journals":
     "gj journal voucher debit credit transfer expense income contra",
-  "Open Entries": "advance credit note unapply application allocation outstanding",
+  "Open Entries": "advance credit note refund unapply application allocation outstanding",
   Dimensions: "department project cost centre mandatory",
   "Trial Balance": "tb",
   "Balance Sheet": "bs",
@@ -166,11 +166,13 @@ const aliases: Record<string, string> = {
   [packagePage]: "config packages import export csv setup",
   [bankLedgerPage]: "ble bank movements register",
   [bankCheckPage]: "bank control reconciliation tie out",
-  [rulesPage]: "approval security posting dates terms",
+  [rulesPage]: "approval security posting dates terms negative cash",
   [bankPage]: "brs reconcile bank",
   [settingsPage]: "customise customize preferences templates",
   "New Purchase Invoice": "purchase bill",
-  Vendors: "suppliers",
+  Vendors: "suppliers block rename",
+  Customers: "block rename",
+  "User Setup": "owner access member accountant viewer",
 };
 export function navigation(role: Workspace["role"]) {
   return departments.map((m) => ({

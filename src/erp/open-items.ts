@@ -46,11 +46,12 @@ export function creditSource(d: Posted) {
   );
 }
 
+// The target is an open invoice or an opposite journal, such as an opening balance.
 export function compatible(source: Posted, invoice: Posted) {
   return (
     creditSource(source) &&
-    invoice.kind === (source.vendor ? "Purchase" : "Invoice") &&
-    !!invoice.remaining &&
+    [source.vendor ? "Purchase" : "Invoice", "Journal"].includes(invoice.kind) &&
+    openMovement(invoice) * (source.vendor ? -1 : 1) > 0 &&
     source.control === invoice.control &&
     source.posting_group === invoice.posting_group &&
     (source.customer ?? null) === (invoice.customer ?? null) &&
