@@ -287,8 +287,8 @@
 @media screen {
   .erp .work[data-screen="General Journals"] {
     background: var(--surface);
-    padding: 0 clamp(12px, 2vw, 40px) 8px;
-    min-height: calc(100dvh - 110px);
+    padding: 20px var(--gutter) 8px;
+    min-height: calc(100dvh - var(--bar) - var(--menu));
   }
   .erp .generalJournal {
     --jl: var(--rule);

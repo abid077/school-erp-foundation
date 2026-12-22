@@ -28,7 +28,22 @@ const books = (role: Workspace["role"]): Workspace => ({
 async function open(role: Workspace["role"] = "Owner") {
   vi.mocked(call).mockReset().mockResolvedValue(books(role));
   const view = render(
-    <RoleCenter company={{ id: "school", name: "School" }} userName="Asha" userId="1" />,
+    <RoleCenter
+      company={{ id: "school", name: "School" }}
+      userName="Asha"
+      userId="1"
+      top={{
+        email: "asha@school.test",
+        signOut() {},
+        display: {
+          theme: "light",
+          setTheme() {},
+          motion: <i />,
+          density: <i />,
+          className: "erp",
+        },
+      }}
+    />,
   );
   await act(async () => {});
   return {
@@ -104,14 +119,65 @@ it("does not open an owner page from an address for a viewer", async () => {
   expect(screen.queryByLabelText("Create")).toBeNull();
 });
 
+it("offers the New menu to people who can post", async () => {
+  await open("Accountant");
+  expect(screen.getByLabelText("Create")).toBeInTheDocument();
+});
+
+it("opens one menu at a time and follows the pointer", async () => {
+  const { nav, container, page } = await open();
+  const shown = () =>
+    [...container.querySelectorAll<HTMLElement>(".menuBar details[open]")].map(
+      (el) => el.dataset["menu"],
+    );
+  const tab = (name: string) => nav.getByText(name, { selector: "summary" });
+  const point = (name: string) =>
+    fireEvent(
+      tab(name),
+      Object.assign(new MouseEvent("pointerover", { bubbles: true }), { pointerType: "mouse" }),
+    );
+  point("Purchase");
+  expect(shown()).toEqual([]);
+  fireEvent.click(tab("Accounting"));
+  expect(shown()).toEqual(["Accounting"]);
+  point("School");
+  expect(shown()).toEqual(["School"]);
+  // The click that follows the pointer in keeps the menu open.
+  fireEvent.click(tab("School"));
+  expect(shown()).toEqual(["School"]);
+  fireEvent.click(nav.getByText("Students"));
+  expect(shown()).toEqual([]);
+  expect(page()).toBe("Students");
+});
+
+it("works the menu bar from the keyboard", async () => {
+  const { nav, container } = await open();
+  const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+  const focused = () => document.activeElement?.textContent;
+  nav.getByText("Accounting", { selector: "summary" }).focus();
+  press("ArrowRight");
+  expect(focused()).toBe("Receivable");
+  press("ArrowDown");
+  expect(focused()).toBe("Customers");
+  press("ArrowRight");
+  expect(focused()).toBe("Payable");
+  expect(container.querySelector<HTMLElement>("details[open]")?.dataset["menu"]).toBe("Payable");
+  press("Escape");
+  expect(focused()).toBe("Payable");
+  expect(container.querySelector(".menuBar details[open]")).toBeNull();
+});
+
 it("keeps favourites for the same person and company", async () => {
   window.history.replaceState(null, "", "#/trial-balance");
   const first = await open();
-  fireEvent.click(screen.getByLabelText("Favourite this page"));
-  expect(first.nav.getByText("Favourites")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Favourites" })).toBeNull();
+  fireEvent.click(screen.getByText("Add this page"));
   first.unmount();
-  const second = await open();
-  expect(second.nav.getByText("Favourites")).toBeInTheDocument();
+  await open();
+  const favourites = screen.getByRole("region", { name: "Favourites" });
+  expect(within(favourites).getByText("Trial Balance")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Remove this page"));
+  expect(screen.queryByRole("region", { name: "Favourites" })).toBeNull();
 });
 
 it("hands a name that is not a page to the ledger search", async () => {

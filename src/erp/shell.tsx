@@ -1,26 +1,28 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import {
   ArrowDownLeft,
   ArrowUpRight,
   BookOpen,
-  Calculator,
+  BookSearch,
+  ChartColumn,
   ChevronDown,
   CircleCheck,
   Clock3,
   FileInput,
   FilePlus2,
-  GraduationCap,
   Keyboard,
-  LayoutDashboard,
-  LayoutGrid,
+  Landmark,
   List,
   LogOut,
-  Menu,
   Monitor,
   Moon,
   Plus,
+  ReceiptIndianRupee,
   Search,
+  ShieldCheck,
   ShoppingBag,
+  SlidersHorizontal,
   Star,
   Sun,
   Truck,
@@ -56,7 +58,7 @@ export function pageAt(hash: string) {
   if (!hash.startsWith("#/")) return undefined;
   return pagesFor("Owner").find((p) => pagePath(p) === hash);
 }
-export function moduleOf(page: string) {
+function moduleOf(page: string) {
   return navigation("Owner").find((m) => m.sections.some((s) => s.pages.includes(page)))?.name;
 }
 
@@ -149,16 +151,16 @@ export function TopBar({
   display,
   signOut,
   company,
+  role,
   search,
-  toggle,
   children,
 }: {
   email: string;
   display: Display;
   signOut: () => void;
   company?: string;
+  role?: string;
   search?: () => void;
-  toggle?: () => void;
   children?: ReactNode;
 }) {
   const production = ["", "-abidnasim2016-7349"].some(
@@ -166,16 +168,6 @@ export function TopBar({
   );
   return (
     <header className="appbar">
-      {toggle && (
-        <button
-          className="iconButton"
-          aria-label="Show or hide navigation"
-          title="Show or hide navigation"
-          onClick={toggle}
-        >
-          <Menu />
-        </button>
-      )}
       <Brand />
       {company && (
         <strong className="schoolName" title={company}>
@@ -200,6 +192,7 @@ export function TopBar({
           <p className="menuWho">
             <small>Signed in as</small>
             {email}
+            {role && <small>{role}</small>}
           </p>
           <div className="themePick" role="group" aria-label="Theme">
             {(
@@ -233,13 +226,6 @@ export function TopBar({
   );
 }
 
-const moduleIcons: Record<string, typeof List> = {
-  Purchase: ShoppingBag,
-  Accounting: Calculator,
-  Receivable: ArrowDownLeft,
-  Payable: ArrowUpRight,
-  School: GraduationCap,
-};
 const creations = [
   { page: "New Customer Invoice", label: "Customer invoice", icon: FilePlus2 },
   { page: "New Purchase Invoice", label: "Purchase invoice", icon: FileInput },
@@ -249,36 +235,107 @@ const creations = [
   { page: "New Customer", label: "Customer", icon: UserPlus },
   { page: "New Vendor", label: "Vendor", icon: Truck },
 ];
+export const CreateMenu = ({ page, go }: { page: string; go: (page: string) => void }) => (
+  <Popover
+    className="createMenu"
+    label="Create"
+    trigger={
+      <>
+        <Plus />
+        <span>New</span>
+      </>
+    }
+  >
+    {creations.map(({ page: target, label, icon: Icon, key }) => (
+      <button
+        key={target}
+        onClick={(e) => {
+          closeMenu(e.currentTarget);
+          go(target);
+        }}
+      >
+        <Icon />
+        {label}
+        {key && page === desk && <kbd>{key}</kbd>}
+      </button>
+    ))}
+  </Popover>
+);
 
-export function Sidebar({
+const sectionIcons: Record<string, typeof List> = {
+  "General ledger": BookOpen,
+  "Cash & bank": Landmark,
+  Reports: ChartColumn,
+  Setup: SlidersHorizontal,
+  Administration: ShieldCheck,
+  Purchasing: ShoppingBag,
+  Receivables: ArrowDownLeft,
+  Payables: ArrowUpRight,
+  "Student fees": ReceiptIndianRupee,
+};
+
+/* The menu bar. One menu is open at a time. While one is open, the pointer or
+   the arrow keys move straight to the next. */
+export function MenuBar({
   data,
   page,
   go,
   starred,
   recent,
-  open,
-  close,
+  star,
+  children,
 }: {
   data: Workspace;
   page: string;
   go: (page: string) => void;
   starred: string[];
   recent: string[];
-  open: boolean;
-  close: () => void;
+  star: (page: string) => void;
+  children?: ReactNode;
 }) {
-  const allowed = new Set(pagesFor(data.role));
-  const list = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState<string>();
+  const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // Keep the current page in view inside a long, open group.
-    const links = list.current?.querySelectorAll<HTMLElement>(".modules .active[aria-current]");
-    links?.[0]?.scrollIntoView?.({ block: "nearest" });
-  }, [page]);
-  const visit = (target: string) => {
-    close();
+    if (!open) return;
+    const leave = (e: PointerEvent) => {
+      if (e.target instanceof Node && !bar.current?.contains(e.target)) setOpen(undefined);
+    };
+    document.addEventListener("pointerdown", leave);
+    return () => document.removeEventListener("pointerdown", leave);
+  }, [open]);
+
+  function visit(target: string) {
+    setOpen(undefined);
     go(target);
-  };
-  const link = (target: string, icon?: ReactNode, hint?: string) => (
+  }
+  function keys(e: KeyboardEvent<HTMLDivElement>) {
+    const from = e.target as HTMLElement;
+    const menu = from.closest("details");
+    const tab = menu?.querySelector("summary") ?? from;
+    if (e.key === "Escape" && open) {
+      e.stopPropagation();
+      setOpen(undefined);
+      tab.focus();
+      return;
+    }
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
+    const next = (list: HTMLElement[], item: HTMLElement) =>
+      list[(list.indexOf(item) + step + list.length) % list.length];
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      const tabs = e.currentTarget.querySelectorAll<HTMLElement>("nav > button, summary");
+      const target = next([...tabs], tab);
+      e.preventDefault();
+      target?.focus();
+      if (open) setOpen(target?.closest("details")?.dataset["menu"]);
+    } else if (menu) {
+      e.preventDefault();
+      flushSync(() => setOpen(menu.dataset["menu"]));
+      next([tab, ...menu.querySelectorAll<HTMLElement>(".menuPanel button")], from)?.focus();
+    }
+  }
+
+  const link = (target: string, icon?: ReactNode) => (
     <button
       key={target}
       className={page === target ? "active" : undefined}
@@ -286,120 +343,174 @@ export function Sidebar({
       onClick={() => visit(target)}
     >
       {icon}
-      <span>{titleFor(target, data)}</span>
-      {hint && <kbd>{hint}</kbd>}
+      {titleFor(target, data)}
     </button>
   );
-  const favourites = starred.filter((p) => allowed.has(p));
+  const allowed = pagesFor(data.role);
+  const favourites = starred.filter((p) => allowed.includes(p));
   const latest = recent
-    .filter((p) => allowed.has(p) && p !== page && !favourites.includes(p))
-    .slice(0, 4);
+    .filter((p) => allowed.includes(p) && p !== page && !favourites.includes(p))
+    .slice(0, 5);
+  const isStarred = favourites.includes(page);
+  const shared = { open, setOpen };
   return (
-    <>
+    <div
+      ref={bar}
+      className="menuBar"
+      onKeyDown={keys}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(undefined);
+      }}
+    >
       {open && (
-        <button className="navScrim" aria-label="Close navigation" tabIndex={-1} onClick={close} />
+        <button
+          type="button"
+          className="popScrim"
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={() => setOpen(undefined)}
+        />
       )}
-      <div ref={list} className={open ? "side open" : "side"}>
-        {data.role !== "Viewer" && (
-          <Popover
-            className="createMenu"
-            label="Create"
+      <div className="menuTrack">
+        <nav aria-label="Departments">
+          {link(home)}
+          {link(desk)}
+          {navigation(data.role).map((m) => {
+            // The desk and the ledger search are always in the bar itself.
+            const lists = m.sections
+              .filter((s) => s.type !== "Actions")
+              .map((s) => ({
+                ...s,
+                pages: s.pages.filter((p) => p !== desk && p !== "Find a ledger"),
+              }));
+            const actions = m.sections.filter((s) => s.type === "Actions");
+            return (
+              <Menu
+                key={m.name}
+                {...shared}
+                name={m.name}
+                current={page !== desk && m.name === moduleOf(page)}
+                trigger={m.name}
+                size={lists.length}
+              >
+                <div className="menuColumns">
+                  {lists.map((s) => {
+                    const Icon = sectionIcons[s.label] ?? List;
+                    return (
+                      <section key={s.label} aria-label={s.label}>
+                        {lists.length > 1 && (
+                          <strong>
+                            <Icon />
+                            {s.label}
+                          </strong>
+                        )}
+                        {s.pages.map((p) => link(p))}
+                      </section>
+                    );
+                  })}
+                </div>
+                {actions.length > 0 && (
+                  <div className="menuActions">
+                    {actions.flatMap((s) => s.pages).map((p) => link(p, <Plus />))}
+                  </div>
+                )}
+              </Menu>
+            );
+          })}
+        </nav>
+        <div className="menuTools">
+          <button title="Find a ledger (Alt+L)" onClick={() => visit("Find a ledger")}>
+            <BookSearch />
+            <span>Find a ledger</span>
+          </button>
+          <Menu
+            {...shared}
+            name="Favourites"
+            current={false}
             trigger={
               <>
-                <Plus />
-                <span>New</span>
+                <Star className={isStarred ? "starred" : undefined} />
+                <span>Favourites</span>
               </>
             }
           >
-            {creations.map(({ page: target, label, icon: Icon, key }) => (
-              <button
-                key={target}
-                onClick={(e) => {
-                  closeMenu(e.currentTarget);
-                  visit(target);
-                }}
-              >
-                <Icon />
-                {label}
-                {key && page === desk && <kbd>{key}</kbd>}
+            {page !== home && (
+              <button aria-pressed={isStarred} onClick={() => star(page)}>
+                <Star className={isStarred ? "starred" : undefined} />
+                {isStarred ? "Remove this page" : "Add this page"}
               </button>
-            ))}
-          </Popover>
-        )}
-        <nav aria-label="Departments">
-          <div className="sideGroup">
-            {link(home, <LayoutDashboard />)}
-            {link(desk, <LayoutGrid />, "Alt A")}
-            <button onClick={() => visit("Find a ledger")}>
-              <Search />
-              <span>Find a ledger</span>
-              <kbd>Alt L</kbd>
-            </button>
-          </div>
-          {favourites.length > 0 && (
-            <div className="sideGroup">
-              <h2>Favourites</h2>
-              {favourites.map((p) => link(p, <Star className="starred" />))}
-            </div>
-          )}
-          {latest.length > 0 && (
-            <div className="sideGroup">
-              <h2>Recent</h2>
-              {latest.map((p) => link(p, <Clock3 />))}
-            </div>
-          )}
-          <div className="sideGroup modules">
-            <h2>All pages</h2>
-            {navigation(data.role).map((m) => {
-              const Icon = moduleIcons[m.name] ?? List;
-              const current = m.name === moduleOf(page);
-              return (
-                <Module key={m.name} name={m.name} current={current} icon={<Icon />}>
-                  {m.sections
-                    .map((s) => ({
-                      ...s,
-                      pages: s.pages.filter((p) => allowed.has(p) && p !== desk),
-                    }))
-                    .filter((s) => s.pages.length)
-                    .map((s, _, all) => (
-                      <section key={s.label}>
-                        {all.length > 1 && <strong>{s.label}</strong>}
-                        {s.pages.map((p) => link(p))}
-                      </section>
-                    ))}
-                </Module>
-              );
-            })}
-          </div>
-        </nav>
+            )}
+            {favourites.length > 0 ? (
+              <section aria-label="Favourites">
+                <strong>Favourites</strong>
+                {favourites.map((p) => link(p))}
+              </section>
+            ) : (
+              <p>Open a page and add it here to reach it in one click.</p>
+            )}
+            {latest.length > 0 && (
+              <section aria-label="Recent">
+                <strong>Recent</strong>
+                {latest.map((p) => link(p, <Clock3 />))}
+              </section>
+            )}
+          </Menu>
+          {children}
+        </div>
       </div>
-    </>
+    </div>
   );
 }
-function Module({
+function Menu({
   name,
+  open,
+  setOpen,
   current,
-  icon,
+  trigger,
+  size = 1,
   children,
 }: {
   name: string;
+  open: string | undefined;
+  setOpen: (name?: string) => void;
   current: boolean;
-  icon: ReactNode;
+  trigger: ReactNode;
+  size?: number;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(current);
-  // Reveal the page a person lands on, and leave their other groups alone.
-  useEffect(() => {
-    if (current) setOpen(true);
-  }, [current]);
+  const entered = useRef(-Infinity);
   return (
-    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className={current ? "active" : undefined}>
-        {icon}
-        {name}
+    <details
+      data-menu={name}
+      open={open === name}
+      onToggle={(e) => {
+        // The browser opens a menu by itself when Find on page matches inside it.
+        if (e.currentTarget.open) setOpen(name);
+      }}
+    >
+      <summary
+        className={current ? "active" : undefined}
+        aria-current={current ? "true" : undefined}
+        title={typeof trigger === "string" ? undefined : name}
+        onPointerEnter={(e) => {
+          if (!open || open === name || e.pointerType !== "mouse") return;
+          entered.current = e.timeStamp;
+          setOpen(name);
+        }}
+        onClick={(e) => {
+          e.preventDefault();
+          e.currentTarget.focus();
+          // A click that follows the pointer in must not close what it just opened.
+          if (open === name && e.timeStamp - entered.current < 400) return;
+          setOpen(open === name ? undefined : name);
+        }}
+      >
+        {trigger}
         <ChevronDown />
       </summary>
-      <div className="moduleMenu">{children}</div>
+      <div className="menuPanel" data-size={Math.min(size, 3)}>
+        {children}
+      </div>
     </details>
   );
 }

@@ -7,7 +7,7 @@
     display: flex;
     align-items: center;
     height: var(--bar);
-    padding: 0 16px 0 12px;
+    padding: 0 var(--gutter);
     gap: 10px;
     background: var(--surface);
     border-bottom: 1px solid var(--rule);
@@ -118,6 +118,9 @@
   .erp .popScrim:not(:disabled):active {
     transform: none;
   }
+  .erp .popScrim:hover {
+    background: none;
+  }
   .erp .popPanel {
     position: absolute;
     z-index: 20;
@@ -203,220 +206,215 @@
     background: var(--surface);
   }
 
-  /* Navigation */
-  .erp .shell {
-    display: grid;
-    grid-template-columns: 244px minmax(0, 1fr);
-    align-items: start;
-  }
-  .erp .shell.rail {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .erp .side {
-    position: sticky;
-    top: var(--bar);
-    height: calc(100dvh - var(--bar));
-    overflow-y: auto;
-    overflow-x: clip;
-    scrollbar-width: thin;
-    scrollbar-color: var(--rule-strong) transparent;
-    padding: 14px 10px 28px;
-    background: var(--surface);
-    border-right: 1px solid var(--rule);
-  }
-  .erp .rail .side:not(.open) {
-    display: none;
-  }
-  .erp .side button,
-  .erp .side .modules summary {
-    width: 100%;
-    justify-content: flex-start;
-    gap: 11px;
-    min-height: 34px;
-    padding: 5px 10px;
-    font-size: 13.5px;
-    font-weight: 400;
-    color: var(--ink-2);
-    text-align: left;
-    white-space: normal;
-    line-height: 1.3;
-  }
-  .erp .side svg {
-    color: var(--muted);
-    width: 16px;
-    height: 16px;
-  }
-  .erp .side button:hover,
-  .erp .side .modules summary:hover {
-    background: var(--sunken);
-    color: var(--ink);
-  }
-  .erp .side button.active {
-    background: var(--pale);
-    color: var(--dark);
-    font-weight: 600;
-  }
-  .erp .side button.active svg,
-  .erp .side .modules summary.active svg:first-child {
-    color: var(--teal);
-  }
-  .erp .side .modules summary.active {
-    background: none;
-    font-weight: 600;
-    color: var(--ink);
-  }
-  .erp .side kbd {
-    margin-left: auto;
-    border: 0;
-    box-shadow: none;
-    background: none;
-    padding: 0;
-  }
-  .erp .side .createMenu {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    width: max-content;
-  }
   .erp table {
     background: var(--surface);
   }
-  .erp .sideGroup {
-    margin-top: 14px;
-    display: grid;
-    gap: 1px;
-  }
-  .erp .sideGroup h2 {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0;
-    color: var(--muted);
-    margin: 0;
-    padding: 4px 10px;
-  }
-  .erp .side svg.starred {
+  .erp svg.starred {
     fill: var(--series-2);
     color: var(--series-2);
   }
-  .erp .modules summary svg:last-child {
+
+  /* New */
+  .erp .createMenu > summary {
+    min-height: 38px;
+    padding: 0 16px 0 11px;
+    gap: 7px;
+    border-radius: 19px;
+    font-weight: 600;
+    color: var(--on-fill);
+    background: var(--fill);
+  }
+  .erp .createMenu > summary:hover,
+  .erp .createMenu[open] > summary {
+    background: var(--fill-hover);
+    color: var(--on-fill);
+  }
+  .erp .createMenu .popPanel {
+    right: 0;
+    width: 232px;
+  }
+  .erp .createMenu kbd {
     margin-left: auto;
+  }
+
+  /* Menu bar */
+  .erp .menuBar {
+    position: sticky;
+    top: var(--bar);
+    z-index: 10;
+    height: var(--menu);
+    background: var(--surface);
+    border-bottom: 1px solid var(--rule);
+  }
+  .erp .menuBar > .popScrim {
+    position: absolute;
+    z-index: 0;
+    top: 100%;
+    bottom: auto;
+    width: 100%;
+    height: calc(100dvh - var(--bar) - var(--menu));
+  }
+  .erp :is(.menuTrack, .menuTrack nav, .menuTools) {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 100%;
+  }
+  .erp .menuTrack {
+    padding: 0 calc(var(--gutter) - 12px);
+  }
+  .erp .menuTools {
+    margin-left: auto;
+    padding-left: 12px;
+  }
+  .erp .menuTrack details {
+    position: relative;
+  }
+  .erp :is(.menuTrack nav > button, .menuTools > button:not(.iconButton), .menuTrack summary) {
+    position: relative;
+    min-height: 34px;
+    padding: 0 12px;
+    gap: 6px;
+    font-weight: 500;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .erp .menuTrack summary > svg:last-child {
     width: 14px;
+    color: var(--muted);
     transition: transform 0.18s var(--ease);
   }
-  .erp .modules details[open] summary svg:last-child {
+  .erp .menuTrack details[open] > summary {
+    color: var(--dark);
+    background: var(--pale);
+  }
+  .erp .menuTrack details[open] > summary > svg:last-child {
     transform: rotate(180deg);
   }
-  .erp .moduleMenu {
-    margin: 2px 0 8px 17px;
-    padding-left: 9px;
-    border-left: 1px solid var(--rule);
-  }
-  .erp .moduleMenu section > strong {
-    display: block;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--muted);
-    padding: 8px 10px 3px;
-  }
-  .erp .side .moduleMenu button {
-    min-height: 31px;
-    font-size: 13px;
-  }
-  .erp .side .createMenu > summary {
-    display: inline-flex;
-    width: auto;
-    min-height: 42px;
-    padding: 0 20px 0 14px;
-    gap: 9px;
-    border-radius: 14px;
-    background: var(--fill);
-    color: var(--on-fill);
+  .erp .menuTrack :is(nav > button, summary).active {
+    color: var(--dark);
     font-weight: 600;
-    box-shadow: 0 2px 6px #0f2a2626;
   }
-  .erp .side .createMenu > summary:hover,
-  .erp .side .createMenu[open] > summary {
-    background: var(--fill-hover);
+  .erp .menuTrack :is(nav > button.active, details:not([open]) > summary.active):not(:hover) {
+    background: var(--surface);
   }
-  .erp .side .createMenu > summary svg {
-    color: inherit;
-    width: 19px;
-    height: 19px;
-  }
-  .erp .side .createMenu .popPanel {
+  .erp .menuTrack :is(nav > button, summary).active::after {
+    content: "";
     position: absolute;
-    width: 222px;
+    left: 12px;
+    right: 12px;
+    bottom: -6px;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--teal);
   }
-  .erp .side .popPanel svg {
+  .erp .menuPanel {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 1;
+    width: 264px;
+    max-height: calc(100dvh - var(--bar) - var(--menu) - 16px);
+    overflow: auto;
+    padding: 8px;
+    background: var(--raised);
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    box-shadow: var(--float);
+    animation: menuIn 0.14s var(--ease);
+  }
+  .erp .menuTools .menuPanel {
+    left: auto;
+    right: 0;
+  }
+  .erp .menuPanel[data-size="2"] {
+    width: 480px;
+  }
+  .erp .menuPanel[data-size="3"] {
+    width: 800px;
+  }
+  .erp .menuPanel:is([data-size="2"], [data-size="3"]) {
+    padding: 16px;
+  }
+  .erp .menuPanel[data-size="2"] .menuColumns {
+    columns: 2;
+  }
+  .erp .menuPanel[data-size="3"] .menuColumns {
+    columns: 3;
+  }
+  .erp .menuColumns {
+    column-gap: 16px;
+  }
+  .erp .menuColumns section {
+    break-inside: avoid;
+    padding-bottom: 14px;
+  }
+  .erp .menuPanel strong {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .erp .menuPanel strong svg {
     color: var(--teal);
   }
-  .erp .side .popScrim {
-    width: auto;
+  .erp .menuPanel button {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 34px;
+    padding: 6px 10px;
+    font-weight: 400;
+    line-height: 1.3;
+    text-align: left;
+    white-space: normal;
+    color: var(--ink-2);
   }
-  .erp .side .popScrim:hover {
-    background: none;
+  .erp .menuPanel button svg:not(.starred) {
+    color: var(--muted);
+  }
+  .erp .menuPanel button:is(:hover, .active) {
+    background: var(--pale);
+    color: var(--dark);
+  }
+  .erp .menuPanel button.active {
+    font-weight: 600;
+  }
+  .erp .menuPanel p {
+    margin: 0;
+    padding: 6px 10px 10px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .erp .menuPanel > section {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--rule);
+  }
+  .erp .menuActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    border-top: 1px solid var(--rule);
+    padding-top: 8px;
+  }
+  .erp .menuPanel .menuActions button {
+    width: auto;
+    font-weight: 500;
+    color: var(--teal);
+  }
+  .erp .menuPanel .menuActions svg {
+    color: inherit;
   }
 
   /* Page frame */
   .erp .work {
     min-width: 0;
     width: 100%;
-    padding: 0 var(--gutter) 40px;
-  }
-  .erp .pageBar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 44px;
-    padding-top: 4px;
-  }
-  .erp .crumbs {
-    display: flex;
-    align-items: center;
-    font-size: 13px;
-    color: var(--muted);
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-  }
-  .erp .crumbs button {
-    font-size: 13px;
-    font-weight: 400;
-    padding: 2px 4px;
-    margin-left: -4px;
-    min-height: 28px;
-    color: var(--teal);
-  }
-  .erp .crumbs > * + *::before {
-    content: "/";
-    margin: 0 8px;
-    color: var(--rule-strong);
-  }
-  .erp .crumbs [aria-current] {
-    color: var(--ink);
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .erp .pageTools {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-  }
-  .erp .pageTools small {
-    font-size: 12px;
-    color: var(--muted);
-    margin-right: 8px;
-    white-space: nowrap;
-  }
-  .erp .pageTools .iconButton {
-    width: 32px;
-    min-height: 32px;
-  }
-  .erp .isStarred svg {
-    fill: var(--series-2);
-    color: var(--series-2);
+    padding: 20px var(--gutter) 40px;
   }
   .erp .work > .heading {
     min-height: 0;
@@ -430,8 +428,8 @@
   .erp .work:has(> .register) {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - var(--bar));
-    padding-bottom: 0;
+    height: calc(100dvh - var(--bar) - var(--menu));
+    padding-block: 14px 0;
   }
   .erp .register {
     display: flex;
@@ -1122,73 +1120,102 @@
     border-top: 1px solid var(--rule);
   }
 }
-@media screen and (max-width: 1010px) {
-  .erp .shell,
-  .erp .shell.rail {
-    display: block;
-  }
-  .erp .side:not(.open) {
+@media screen and (min-width: 1011px) and (max-width: 1180px) {
+  .erp .menuTools span {
     display: none;
   }
-  .erp .side.open {
-    position: fixed;
-    z-index: 31;
-    top: 0;
+  .erp .menuTrack details:has([data-size="3"]) {
+    position: static;
+  }
+  .erp .menuPanel[data-size="3"] {
+    top: calc(100% + 2px);
+    left: auto;
+    right: var(--gutter);
+  }
+}
+@media screen and (max-width: 1010px) {
+  .erp .menuTrack {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .erp .menuTrack > * {
+    flex: none;
+  }
+  .erp .menuTrack details {
+    position: static;
+  }
+  /* The tabs scroll sideways. The current one stays in sight at the edge. */
+  .erp .menuTrack :is(nav > button.active, details:has(> summary.active)) {
+    position: sticky;
     left: 0;
-    width: min(300px, 86vw);
-    height: 100dvh;
-    border-right: 0;
-    box-shadow: var(--float);
-    animation: drawerIn 0.22s var(--ease);
+    right: 0;
+    z-index: 1;
+    background: var(--surface);
+    box-shadow: 0 0 10px 8px var(--surface);
   }
-  .erp .navScrim {
+  .erp .menuTrack .menuPanel {
     position: fixed;
-    inset: 0;
-    z-index: 30;
-    border-radius: 0;
-    background: #0b1a1773;
+    top: calc(var(--bar) + var(--menu));
+    left: 0;
+    right: 0;
+    width: auto;
+    border-width: 0 0 1px;
+    border-radius: 0 0 16px 16px;
   }
-  .erp .navScrim:hover {
-    background: #0b1a1773;
-  }
-  .erp .side button,
-  .erp .side .moduleMenu button,
-  .erp .side .modules summary {
+  .erp .menuPanel button {
     min-height: 42px;
-    font-size: 15px;
   }
-  .erp .side kbd,
-  .erp .helpButton,
-  .erp .appbar .schoolName {
+  .erp .menuBar > .popScrim,
+  .erp .menuBar > .popScrim:hover {
+    background: #0b1a1759;
+  }
+  .erp .helpButton {
     display: none;
   }
   .erp .insights,
   .erp .insights:has(> :nth-child(3)) {
     grid-template-columns: 1fr;
   }
-  @keyframes drawerIn {
-    from {
-      transform: translateX(-100%);
-    }
-  }
 }
 @media screen and (max-width: 760px) {
   .erp .appbar {
-    padding: 0 10px 0 6px;
-    gap: 6px;
+    padding: 0 12px;
+    gap: 8px;
   }
-  .erp .appbar .tell {
+  .erp .appbar:has(.schoolName) .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .erp .appbar .schoolName {
+    flex: 1;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .erp .appbar .tell,
+  .erp .createMenu > summary {
     flex: none;
     width: 38px;
-    margin: 0 0 0 auto;
+    margin: 0;
     padding: 0;
     justify-content: center;
   }
-  .erp .appbar .tell :is(span, kbd) {
+  .erp .appbar .tell :is(span, kbd),
+  .erp .createMenu > summary span {
     display: none;
   }
-  .erp .pageTools small {
-    display: none;
+  .erp .menuPanel[data-size="3"] .menuColumns {
+    columns: 2;
+  }
+  .erp .menuPanel:is([data-size="2"], [data-size="3"]) {
+    padding: 12px 8px;
+  }
+  .erp .menuColumns {
+    column-gap: 4px;
   }
   .erp .work > .heading h1 {
     font-size: 23px;
@@ -1214,10 +1241,10 @@
   }
   .erp .work:has(> .register) {
     height: auto;
-    min-height: calc(100dvh - var(--bar));
+    min-height: calc(100dvh - var(--bar) - var(--menu));
   }
   .erp .register:not(.wide) {
-    height: calc(100dvh - var(--bar) - 48px);
+    height: calc(100dvh - var(--bar) - var(--menu) - 28px);
     flex: none;
     min-height: 520px;
   }
@@ -1230,9 +1257,8 @@
   }
 }
 @media print {
-  .erp .pageBar,
-  .erp .toast,
-  .erp .side {
+  .erp .menuBar,
+  .erp .toast {
     display: none !important;
   }
 }

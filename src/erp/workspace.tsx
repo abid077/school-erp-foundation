@@ -7,16 +7,15 @@ import {
   ArrowRight,
   BookSearch,
   CornerDownLeft,
-  Star,
 } from "lucide-react";
 import {
+  CreateMenu,
   HelpButton,
-  moduleOf,
+  MenuBar,
   pageAt,
   pagePath,
   pagesFor,
   ShortcutHelp,
-  Sidebar,
   Toast,
   TopBar,
   useShortcuts,
@@ -206,26 +205,6 @@ export function RoleCenter({
     company.id + ":" + userId,
     page,
   );
-  const [drawer, openDrawer] = useState(false);
-  const [rail, setRail] = useState(() => {
-    try {
-      return localStorage.getItem("school:rail") === "1";
-    } catch {
-      return false;
-    }
-  });
-  function toggleNavigation() {
-    if (window.matchMedia("(max-width: 1010px)").matches) {
-      openDrawer(!drawer);
-      return;
-    }
-    setRail(!rail);
-    try {
-      localStorage.setItem("school:rail", rail ? "0" : "1");
-    } catch {
-      /* Private browsing can restrict local preferences. */
-    }
-  }
   const [panel, show] = useState<Panel | null>(null);
   const [inspection, inspect] = useState<Target | null>(null);
   function toggleInspection() {
@@ -438,12 +417,10 @@ export function RoleCenter({
       {...top}
       company={company.name}
       {...(data
-        ? {
-            search: () => show({ type: "search" }),
-            toggle: toggleNavigation,
-          }
+        ? { role: data.role, search: () => show({ type: "search" }) }
         : {})}
     >
+      {data && data.role !== "Viewer" && <CreateMenu {...{ page, go }} />}
       {data && <HelpButton open={() => show({ type: "shortcuts" })} />}
     </TopBar>
   );
@@ -457,13 +434,14 @@ export function RoleCenter({
             <button onClick={() => refresh((v) => v + 1)}>Retry</button>
           </section>
         ) : (
-          <Loading />
+          <>
+            <div className="menuBar" />
+            <Loading />
+          </>
         )}
       </>
     );
   const pages = pagesFor(data.role).filter((p) => p !== home);
-  const module = moduleOf(page);
-  const isStarred = starred.includes(page);
   // A confirmation that names a posting offers to open it.
   const mentioned =
     notice &&
@@ -471,6 +449,34 @@ export function RoleCenter({
   return (
     <>
       {bar}
+      <MenuBar {...{ data, page, go, starred, recent, star }}>
+        {!top && (
+          <button
+            className="iconButton tell"
+            aria-label="Tell Me"
+            onClick={() => show({ type: "search" })}
+          >
+            <Search />
+          </button>
+        )}
+        <button
+          className="iconButton"
+          onClick={toggleInspection}
+          title="Page Inspection (Ctrl+Alt+F1)"
+          aria-label="Page Inspection"
+        >
+          <PanelRight />
+        </button>
+        <button
+          className="iconButton"
+          aria-label="Refresh workspace"
+          title="Refresh"
+          disabled={loading}
+          onClick={() => done("")}
+        >
+          <RefreshCw className={loading ? "spin" : undefined} />
+        </button>
+      </MenuBar>
       {loading && (
         <div
           className="refreshLine"
@@ -478,90 +484,28 @@ export function RoleCenter({
           role="progressbar"
         />
       )}
-      <div className={rail ? "shell rail" : "shell"}>
-        <Sidebar
-          {...{ data, page, go, starred, recent }}
-          open={drawer}
-          close={() => openDrawer(false)}
-        />
-        <main
-          data-screen={page}
-          className={
-            "work" +
-            (registers.includes(page) || page === accounts ? " ledgerWork" : "")
-          }
-        >
-          <div className="pageBar">
-            {page === home ? (
-              <span className="crumbs">{company.name}</span>
-            ) : (
-              <span className="crumbs">
-                <button onClick={() => go(home)}>{home}</button>
-                {module && <span>{module}</span>}
-                {(registers.includes(page) || page === accounts) && (
-                  <span aria-current="page">{titleFor(page, data)}</span>
-                )}
-              </span>
-            )}
-            <span className="pageTools">
-              <small>{data.role} · INR</small>
-              {page !== home && (
-                <button
-                  className={isStarred ? "iconButton isStarred" : "iconButton"}
-                  aria-pressed={isStarred}
-                  aria-label="Favourite this page"
-                  title={
-                    isStarred ? "Remove from favourites" : "Add to favourites"
-                  }
-                  onClick={() => star(page)}
-                >
-                  <Star />
-                </button>
-              )}
-              {!top && (
-                <button
-                  className="iconButton tell"
-                  aria-label="Tell Me"
-                  onClick={() => show({ type: "search" })}
-                >
-                  <Search />
-                </button>
-              )}
-              <button
-                className="iconButton"
-                onClick={toggleInspection}
-                title="Page Inspection (Ctrl+Alt+F1)"
-                aria-label="Page Inspection"
-              >
-                <PanelRight />
-              </button>
-              <button
-                className="iconButton"
-                aria-label="Refresh workspace"
-                title="Refresh"
-                disabled={loading}
-                onClick={() => done("")}
-              >
-                <RefreshCw className={loading ? "spin" : undefined} />
-              </button>
-            </span>
+      <main
+        data-screen={page}
+        className={
+          "work" +
+          (registers.includes(page) || page === accounts ? " ledgerWork" : "")
+        }
+      >
+        {page !== home && page !== accounts && !registers.includes(page) && (
+          <div className="heading">
+            <h1>{titleFor(page, data)}</h1>
           </div>
-          {page !== home && page !== accounts && !registers.includes(page) && (
-            <div className="heading">
-              <h1>{titleFor(page, data)}</h1>
-            </div>
-          )}
-          <Books
-            {...{ company, data, page, go, panel, show, done, loading }}
-            userName={userName}
-            userId={userId}
-            pages={pages}
-            pinned={pinned}
-            pin={pin}
-            recent={recent}
-          />
-        </main>
-      </div>
+        )}
+        <Books
+          {...{ company, data, page, go, panel, show, done, loading }}
+          userName={userName}
+          userId={userId}
+          pages={pages}
+          pinned={pinned}
+          pin={pin}
+          recent={recent}
+        />
+      </main>
       {notice && (
         <Toast
           key={notice}

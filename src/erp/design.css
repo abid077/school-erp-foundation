@@ -32,6 +32,7 @@
   --float: 0 1px 3px #0f2a2614, 0 12px 32px #0f2a2621;
   --radius: 12px;
   --bar: 56px;
+  --menu: 47px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --gutter: clamp(16px, 2.4vw, 40px);
   color-scheme: light;
