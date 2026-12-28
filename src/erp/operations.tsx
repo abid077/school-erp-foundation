@@ -108,7 +108,11 @@ export function OperationsBar({ go }: { go: (s: string) => void }) {
 export function Operations(props: Props) {
   const kind = props.page as Kind;
   const [rows, setRows] = useState<Work[]>([]);
-  const [focus, select] = useState("");
+  const [focus, select] = useState<string>(() => window.history.state?.operationsId ?? "");
+  function follow(destination: Kind, id: string) {
+    props.go(destination);
+    window.history.replaceState({ ...window.history.state, operationsId: id }, "");
+  }
   const [filter, setFilter] = useState("");
   const [search, query] = useState("");
   const [version, reload] = useState(0);
@@ -286,7 +290,7 @@ export function Operations(props: Props) {
         {r.source && (
           <p>
             From{" "}
-            <button className="link" onClick={() => go(r.source!.kind)}>
+            <button className="link" onClick={() => follow(r.source!.kind, r.parent!)}>
               {code(r.source)} · {r.source.title}
             </button>
           </p>
@@ -340,7 +344,7 @@ export function Operations(props: Props) {
         {r.details.notes && <p className="opNotes">{r.details.notes}</p>}
         {r.children.map((child) => (
           <p key={child.id}>
-            <button className="link" onClick={() => go(child.kind)}>
+            <button className="link" onClick={() => follow(child.kind, child.id)}>
               {code(child)} · {child.title}
             </button>{" "}
             · {child.stage}
@@ -489,7 +493,9 @@ export function Operations(props: Props) {
         <div className="opSplit">
           <section>
             <div className="opSummary">
-              <span>{visible.length} records</span>
+              <span>
+                {visible.length} {visible.length === 1 ? "record" : "records"}
+              </span>
               {(showAmount || showTime) && (
                 <span>
                   Excluding cancelled · <b>{showTime ? time(duration) : cash(total)}</b>
@@ -524,10 +530,20 @@ export function Operations(props: Props) {
                           <span className="opTag">{note(r)}</span>
                         </td>
                         <td className={late(r) ? "opLate" : ""}>
+                          <span className="opMobileLabel">Due </span>
                           {r.due ? dateLabel(r.due) : "—"}
                         </td>
                         {(showAmount || showTime) && (
-                          <td>{showTime ? time(r.details.minutes ?? 0) : money(r.amount)}</td>
+                          <td>
+                            {showTime ? (
+                              time(r.details.minutes ?? 0)
+                            ) : (
+                              <>
+                                <span className="opMobileLabel">₹</span>
+                                {money(r.amount)}
+                              </>
+                            )}
+                          </td>
                         )}
                       </tr>
                     ))}
@@ -573,7 +589,7 @@ export function Operations(props: Props) {
           saved={(r) => {
             editor(null);
             if (r.kind !== kind) {
-              go(r.kind);
+              follow(r.kind, r.id);
               return;
             }
             query("");

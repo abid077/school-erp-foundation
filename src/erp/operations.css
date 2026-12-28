@@ -358,3 +358,45 @@
     border: 0;
   }
 }
+.erp .opMobileLabel {
+  display: none;
+}
+@media screen and (max-width: 620px) {
+  .erp .opMobileLabel {
+    display: inline;
+  }
+  .erp .opTable thead {
+    display: none;
+  }
+  .erp .opTable :is(table, tbody) {
+    display: block;
+  }
+  .erp .opTable tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 8px;
+    padding: 12px 14px;
+    border-top: 1px solid var(--rule);
+  }
+  .erp .opTable tbody td,
+  .erp .opTable tbody td:first-child {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  .erp .opTable tbody td:nth-child(even) {
+    text-align: right;
+  }
+  .erp .opTable tbody td:nth-child(3) {
+    font-size: 12px;
+  }
+  .erp .opTable tbody td:nth-child(4) {
+    font-weight: 600;
+  }
+  .erp .opTable tbody td .opTag {
+    display: inline-block;
+  }
+}
