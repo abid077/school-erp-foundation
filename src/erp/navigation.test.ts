@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 import { navigation, findCommands } from "./navigation";
-it("has five functional modules and a stable accounting catalogue", () => {
+it("has six functional modules and a stable accounting catalogue", () => {
   const modules = navigation("Owner");
   expect(modules.map((x) => x.name)).toEqual([
+    "Operations",
     "Purchase",
     "Accounting",
     "Receivable",

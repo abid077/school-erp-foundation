@@ -50,6 +50,14 @@ const reports = (...pages: string[]): Section => ({
 
 const departments = [
   {
+    name: "Operations",
+    sections: [
+      list("Sales & CRM", "Leads", "Opportunities", "Quotations", "Sales Orders", "Service Agreements", "Support Tickets"),
+      list("Purchasing", "Purchase Requests", "Requests for Quotation", "Supplier Quotations", "Purchase Orders", "Expense Claims", "Budgets"),
+      list("Projects & assets", "Projects", "Tasks", "Timesheets", "Fixed Assets", "Maintenance"),
+    ],
+  },
+  {
     name: "Purchase",
     sections: [
       actions("New Purchase Invoice", "New Vendor"),

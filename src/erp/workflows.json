@@ -1,0 +1,265 @@
+{
+  "Leads": {
+    "noun": "Lead",
+    "prefix": "LD",
+    "stages": [
+      "New",
+      "Contacted",
+      "Qualified"
+    ],
+    "next": [
+      "Opportunities"
+    ],
+    "fields": [
+      "contact"
+    ]
+  },
+  "Opportunities": {
+    "noun": "Opportunity",
+    "prefix": "OP",
+    "stages": [
+      "Open",
+      "Proposal",
+      "Won"
+    ],
+    "next": [
+      "Quotations"
+    ],
+    "fields": [
+      "contact",
+      "amount"
+    ]
+  },
+  "Quotations": {
+    "noun": "Quotation",
+    "prefix": "QT",
+    "stages": [
+      "Draft",
+      "Sent",
+      "Accepted"
+    ],
+    "next": [
+      "Sales Orders"
+    ],
+    "fields": [
+      "customer",
+      "lines"
+    ]
+  },
+  "Sales Orders": {
+    "noun": "Sales order",
+    "prefix": "SO",
+    "stages": [
+      "Draft",
+      "Confirmed",
+      "Fulfilled"
+    ],
+    "next": [],
+    "fields": [
+      "customer",
+      "lines",
+      "order"
+    ]
+  },
+  "Purchase Requests": {
+    "noun": "Purchase request",
+    "prefix": "PR",
+    "stages": [
+      "Draft",
+      "Submitted",
+      "Approved"
+    ],
+    "next": [
+      "Requests for Quotation",
+      "Purchase Orders"
+    ],
+    "fields": [
+      "lines",
+      "approve"
+    ]
+  },
+  "Requests for Quotation": {
+    "noun": "Request for quotation",
+    "prefix": "RFQ",
+    "stages": [
+      "Draft",
+      "Sent",
+      "Received"
+    ],
+    "next": [
+      "Supplier Quotations"
+    ],
+    "fields": [
+      "vendor",
+      "lines"
+    ]
+  },
+  "Supplier Quotations": {
+    "noun": "Supplier quotation",
+    "prefix": "SQ",
+    "stages": [
+      "Draft",
+      "Received",
+      "Accepted"
+    ],
+    "next": [
+      "Purchase Orders"
+    ],
+    "fields": [
+      "vendor",
+      "lines"
+    ]
+  },
+  "Purchase Orders": {
+    "noun": "Purchase order",
+    "prefix": "PO",
+    "stages": [
+      "Draft",
+      "Submitted",
+      "Approved"
+    ],
+    "next": [],
+    "fields": [
+      "vendor",
+      "lines",
+      "order",
+      "approve"
+    ]
+  },
+  "Projects": {
+    "noun": "Project",
+    "prefix": "PJ",
+    "stages": [
+      "Planned",
+      "Active",
+      "Completed"
+    ],
+    "next": [
+      "Tasks",
+      "Timesheets"
+    ],
+    "fields": [
+      "amount"
+    ]
+  },
+  "Tasks": {
+    "noun": "Task",
+    "prefix": "TSK",
+    "stages": [
+      "Open",
+      "In progress",
+      "Done"
+    ],
+    "next": [
+      "Timesheets"
+    ],
+    "fields": [
+      "priority"
+    ]
+  },
+  "Timesheets": {
+    "noun": "Timesheet",
+    "prefix": "TIME",
+    "stages": [
+      "Draft",
+      "Submitted",
+      "Approved"
+    ],
+    "next": [],
+    "fields": [
+      "minutes",
+      "approve"
+    ]
+  },
+  "Support Tickets": {
+    "noun": "Support ticket",
+    "prefix": "ISS",
+    "stages": [
+      "Open",
+      "In progress",
+      "Resolved"
+    ],
+    "next": [
+      "Tasks"
+    ],
+    "fields": [
+      "priority",
+      "contact"
+    ]
+  },
+  "Service Agreements": {
+    "noun": "Service agreement",
+    "prefix": "AGR",
+    "stages": [
+      "Draft",
+      "Active",
+      "Expired"
+    ],
+    "next": [
+      "Support Tickets"
+    ],
+    "fields": [
+      "customer",
+      "amount"
+    ]
+  },
+  "Fixed Assets": {
+    "noun": "Fixed asset",
+    "prefix": "FA",
+    "stages": [
+      "Draft",
+      "In use",
+      "Retired"
+    ],
+    "next": [
+      "Maintenance"
+    ],
+    "fields": [
+      "asset",
+      "amount"
+    ]
+  },
+  "Maintenance": {
+    "noun": "Maintenance job",
+    "prefix": "MT",
+    "stages": [
+      "Scheduled",
+      "In progress",
+      "Completed"
+    ],
+    "next": [],
+    "fields": [
+      "priority",
+      "amount"
+    ]
+  },
+  "Expense Claims": {
+    "noun": "Expense claim",
+    "prefix": "EC",
+    "stages": [
+      "Draft",
+      "Submitted",
+      "Approved"
+    ],
+    "next": [],
+    "fields": [
+      "amount",
+      "approve"
+    ]
+  },
+  "Budgets": {
+    "noun": "Budget",
+    "prefix": "BD",
+    "stages": [
+      "Draft",
+      "Submitted",
+      "Approved"
+    ],
+    "next": [],
+    "fields": [
+      "amount",
+      "account",
+      "approve"
+    ]
+  }
+}

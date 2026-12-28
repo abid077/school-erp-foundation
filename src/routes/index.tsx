@@ -17,6 +17,7 @@ import { RoleCenter } from "../erp/workspace";
 import { Brand, Loading, useDisplay, type Display } from "../erp/experience";
 import { Campus } from "../erp/campus";
 import { TopBar } from "../erp/shell";
+import operationsCss from "../erp/operations.css?url";
 import shellCss from "../erp/shell.css?url";
 import design from "../erp/design.css?url";
 import erpCss from "../erp/erp.css?url";
@@ -36,6 +37,7 @@ export const Route = createFileRoute("/")({
       { rel: "stylesheet", href: design },
       { rel: "stylesheet", href: deskCss },
       { rel: "stylesheet", href: shellCss },
+      { rel: "stylesheet", href: operationsCss },
     ],
   }),
   component: Index,

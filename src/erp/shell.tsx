@@ -146,22 +146,6 @@ function Popover({
   );
 }
 
-function erpNextDeskUrl() {
-  const value = import.meta.env["VITE_ERPNEXT_ORIGIN"];
-  if (!value) return;
-  try {
-    const url = new URL(value);
-    if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) return;
-    if (url.protocol === "https:" ||
-        (import.meta.env.DEV && url.protocol === "http:" && url.hostname === "school.localhost")) {
-      return new URL("/app", url).href;
-    }
-  } catch {
-    return undefined;
-  }
-  return undefined;
-}
-
 export function TopBar({
   email,
   display,
@@ -232,14 +216,6 @@ export function TopBar({
           {display.density}
           {display.motion}
           <hr />
-          {erpNextDeskUrl() && (
-            <button
-              type="button"
-              onClick={() => window.open(erpNextDeskUrl(), "_blank", "noopener,noreferrer")}
-            >
-              ERPNext · Separate login ↗
-            </button>
-          )}
           <button type="button" onClick={signOut}>
             <LogOut />
             Sign out
