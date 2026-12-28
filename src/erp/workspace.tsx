@@ -58,6 +58,7 @@ import { OpenEntries } from "./open-entries";
 import { openPage } from "./open-items";
 import { Bank } from "./bank";
 import { Settings } from "./settings";
+import { Operations, opPages } from "./operations";
 import { Book, FinanceHome } from "./finance";
 import {
   dayBook,
@@ -1526,7 +1527,8 @@ Invoice:"General Journals",
         <BatchList key={page + props.initialStatus} {...props} />
       )}
 {schoolPages.includes(page) && <SchoolModule key={company.id+page} page={page} company={company.id} role={data.role} go={go} loading={loading}/>}
-{!isBook && !schoolPages.includes(page) && (
+{opPages.includes(page) && <Operations key={company.id+page} page={page} company={company.id} data={data} go={go} open={common.open} bill={(draft)=>show({type:"draft",draft})}/>}
+{!isBook && !opPages.includes(page) && !schoolPages.includes(page) && (
         <Setup
           review={(through) =>
             drill(reviewPage, { through: through || today() })

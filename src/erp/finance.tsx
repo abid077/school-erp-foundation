@@ -1,3 +1,4 @@
+import { OperationsBar } from "./operations";
 import { CircleCheck } from "lucide-react";
 import { documentNo, reversedText } from "./model";
 import { useState, useMemo } from "react";
@@ -330,6 +331,7 @@ export function FinanceHome(props: HomeProps) {
           </select>
         </div>
       </section>
+      <OperationsBar go={go} />
       <div className="bcShortcuts">
         <Pin aria-label="Shortcuts" />
         {prefs.shortcuts

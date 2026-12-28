@@ -273,7 +273,7 @@ it("keeps the global menu separate from ledger records and opens the GL by alias
     );
     expect(
       [...host.querySelectorAll("nav summary")].map((x) => x.textContent),
-    ).toEqual(["Purchase", "Accounting", "Receivable", "Payable", "School"]);
+    ).toEqual(["Operations", "Purchase", "Accounting", "Receivable", "Payable", "School"]);
     expect(host.textContent).not.toMatch(/Branch|Campus/i);
     await act(async () =>
       host.querySelector<HTMLButtonElement>("button.tell")!.click(),

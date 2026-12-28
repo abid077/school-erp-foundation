@@ -1,0 +1,44 @@
+-- Rollback only. Use the local auth fixture.
+begin;
+insert into auth.users(id,email,email_confirmed_at) select ('00000000-0000-4000-8000-00000000000'||n)::uuid,'ops'||n||'@example.invalid',now() from generate_series(1,4) n;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+select set_config('test.org',public.school_erp('create',null,'{"name":"Native tests","starts":"2026-04-01"}')->>'id',true);
+insert into school.members select current_setting('test.org')::uuid, id,case when email like 'ops2%' then 'Viewer' else 'Accountant' end from auth.users where email in ('ops2@example.invalid','ops3@example.invalid');
+set local role authenticated;
+do $$
+declare c uuid:=current_setting('test.org')::uuid; i uuid:=gen_random_uuid(); cust text; ven text; r jsonb; b jsonb; n text; inv text;
+ h jsonb:='{"title":"Service contract","dated":"2026-05-01","details":{"lines":[{"description":"Training","qty":2,"rate":5000}]}}';
+begin
+ cust:=public.school_erp('customer',c,'{"name":"Customer"}')->>'number';
+ ven:=public.school_erp('vendor',c,'{"name":"Vendor"}')->>'number';
+ r:=public.school_operations('save',c,h||jsonb_build_object('kind','Quotations','id',i,'party',cust));
+ if r->>'amount'<>'10000' then raise exception 'line totals'; end if;
+ begin perform public.school_operations('save',c,r||'{"revision":0}'); raise exception 'stale save permitted'; exception when others then if sqlerrm not like 'Record changed%' then raise; end if; end;
+ for j in 1..2 loop r:=public.school_operations('change',c,r||'{"action":"advance"}'); end loop;
+ if r->>'stage'<>'Accepted' then raise exception 'wrong stage'; end if;
+ r:=public.school_operations('save',c,h||jsonb_build_object('kind','Sales Orders','parent',i,'id',gen_random_uuid(),'party',cust));
+ begin perform public.school_operations('save',c,h||jsonb_build_object('kind','Sales Orders','parent',i,'id',gen_random_uuid(),'party',cust)); raise exception 'duplicate conversion'; exception when others then if sqlerrm not like 'Already converted%' then raise; end if; end;
+ for j in 1..2 loop r:=public.school_operations('change',c,r||'{"action":"advance"}'); end loop;
+ b:=jsonb_build_object('request',gen_random_uuid(),'kind','Invoice','customer',cust,'memo','Service contract','date','2026-05-03','lines','[{"account":"410100","amount":10000}]'::jsonb);
+ begin perform public.school_operations('bill',c,r||jsonb_build_object('body',jsonb_set(b,'{lines,0,amount}','5'))); raise exception 'Wrong amount accepted'; exception when others then if sqlerrm not like 'Order, party%' then raise; end if; end;
+ inv:=public.school_operations('bill',c,r||jsonb_build_object('body',b))->>'number';
+ n:=public.school_operations('bill',c,r||jsonb_build_object('body',b))->>'number';
+ if n is distinct from inv or inv is null then raise exception 'duplicate billing'; end if;
+ if public.school_operations('list',c,'{"kind":"Sales Orders"}')#>>'{0,invoice}' is distinct from inv then raise exception 'missing invoice'; end if;
+ if jsonb_array_length(public.school_operations('history',c,r))<>4 then raise exception 'audit history'; end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',true);
+ begin perform public.school_operations('change',c,r); raise exception 'viewer write'; exception when others then if sqlerrm not like 'Read only%' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',true);
+ begin perform public.school_operations('list',c,r); raise exception 'cross company read'; exception when others then if sqlerrm not like 'No company%' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',true);
+ r:=public.school_operations('save',c,h||jsonb_build_object('kind','Purchase Orders','id',gen_random_uuid(),'party',ven));
+ r:=public.school_operations('change',c,r||'{"action":"advance"}');
+ begin perform public.school_operations('change',c,r||'{"action":"advance"}'); raise exception 'self approval'; exception when others then if sqlerrm not like 'Owner approval%' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+ r:=public.school_operations('change',c,r||'{"action":"advance"}');
+ b:=jsonb_build_object('request',gen_random_uuid(),'kind','Purchase','vendor',ven,'external','V-001','memo','Service contract','date','2026-05-03','lines','[{"account":"510200","amount":10000}]'::jsonb);
+ perform public.school_operations('bill',c,r||jsonb_build_object('body',b));
+ r:=public.school_operations('save',c,jsonb_build_object('id',gen_random_uuid(),'title','Training budget','kind','Budgets','dated','2026-04-01','due','2027-03-31','amount',15000,'details',jsonb_build_object('account','510200')));
+ if public.school_operations('list',c,r)#>>'{0,actual}' is distinct from '10000' then raise exception 'budget actual'; end if;
+end $$;
+rollback;

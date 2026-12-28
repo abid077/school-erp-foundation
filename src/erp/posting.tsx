@@ -24,7 +24,9 @@ import {
   type Body,
   type Preview,
 } from "./model";
+import {operations} from "./operations-api";
 export type Draft = {
+  order?: { id:string; revision:number; memo:string; amount:number };
   kind: Exclude<Kind, "Journal">;
   reference?: string;
   vendor?: string;
@@ -101,11 +103,10 @@ const [party,selectParty]=useState(draft.customer??"");
     setError("");
     try {
       if (preview) {
-        const posted = await call<{ number: string }>(
-          "post",
-          company,
-          reviewedBody(preview.body, preview.result, confirmed),
-        );
+        const body = reviewedBody(preview.body, preview.result, confirmed);
+        const posted = draft.order
+          ? await operations<{number:string}>("bill", company, {id:draft.order.id,revision:draft.order.revision,body})
+          : await call<{number:string}>("post", company, body);
         done(posted.number);
         return;
       }
@@ -125,7 +126,7 @@ const [party,selectParty]=useState(draft.customer??"");
           body["external"] = get("external");
         }
         if (kind === "Invoice")
-body["customer"]=get("customer");
+body["customer"]=party;
         body["lines"] = ids.map((id) => ({
 account:get("code"+id),
           amount: paise(voucherAmount(get("amount" + id))),
@@ -143,6 +144,8 @@ account:get("code"+id),
             );
         }
       }
+      if (draft.order && (body["lines"] as {amount:number}[]).reduce((sum,l)=>sum+l.amount,0)!==draft.order.amount)
+        throw Error("Invoice lines must match the order total of ₹"+money(draft.order.amount)+".");
       const result = await call<Preview>("preview", company, body);
       if (result.control) body["expectedControl"] = result.control;
       if (result.control_impact) body["expectedImpact"] = result.control_impact;
@@ -185,7 +188,7 @@ labels[kind] +
               <input
                 required
                 maxLength={180}
-                name="memo"
+                name="memo" defaultValue={draft.order?.memo??""}
                 data-entry-focus={settling}
                 placeholder={
 kind==="Receipt"
@@ -201,7 +204,7 @@ Customer
                 <select
 name="customer"
                   required
-                  value={party}
+                  value={party} disabled={!!draft.order}
                   onChange={(e) => selectParty(e.target.value)}
                 >
                   <option value="" disabled>
@@ -222,7 +225,7 @@ Select customer…
                 <label>
                   Buy-from Vendor
                   <select
-                    value={vendor}
+                    value={vendor} disabled={!!draft.order}
                     onChange={(e) => setVendor(e.target.value)}
                     required
                   >
@@ -352,7 +355,7 @@ Select G/L account…
                     ))}
                   </select>
                   <input
-                    name={"amount" + id}
+                    name={"amount" + id} defaultValue={draft.order && i===0 ? (draft.order.amount/100).toFixed(2) : ""}
                     aria-label={"Amount " + (i + 1)}
                     required
                     inputMode="decimal"
