@@ -372,6 +372,7 @@
     display: block;
   }
   .erp .opTable tbody tr {
+    height: auto;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -381,6 +382,8 @@
   }
   .erp .opTable tbody td,
   .erp .opTable tbody td:first-child {
+    height: auto !important;
+    max-height: none;
     display: block;
     min-width: 0;
     padding: 0;
