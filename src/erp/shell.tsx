@@ -147,7 +147,7 @@ function Popover({
 }
 
 function erpNextDeskUrl() {
-  const value = import.meta.env.VITE_ERPNEXT_ORIGIN;
+  const value = import.meta.env["VITE_ERPNEXT_ORIGIN"];
   if (!value) return;
   try {
     const url = new URL(value);
@@ -157,8 +157,9 @@ function erpNextDeskUrl() {
       return new URL("/app", url).href;
     }
   } catch {
-    return;
+    return undefined;
   }
+  return undefined;
 }
 
 export function TopBar({
