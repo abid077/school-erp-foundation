@@ -37,10 +37,10 @@ function setup(page: string, role: Workspace["role"] = "Owner", approval = false
 beforeEach(() => {
   vi.mocked(operations).mockReset().mockResolvedValue([row]);
   Object.assign(HTMLDialogElement.prototype, {
-    showModal() {
+    showModal(this: HTMLDialogElement) {
       this.open = true;
     },
-    close() {
+    close(this: HTMLDialogElement) {
       this.open = false;
     },
   });
