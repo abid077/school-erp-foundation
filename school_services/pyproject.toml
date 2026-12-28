@@ -1,0 +1,11 @@
+[project]
+name = "school_services"
+version = "0.1.0"
+description = "Non-inventory workflows for the School ERP trial"
+requires-python = ">=3.11"
+[build-system]
+requires = ["flit_core>=3.4,<4"]
+build-backend = "flit_core.buildapi"
+[tool.bench.frappe-dependencies]
+frappe = ">=15.111.0,<16"
+erpnext = ">=15,<16"
